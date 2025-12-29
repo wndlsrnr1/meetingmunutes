@@ -1,0 +1,161 @@
+import { FileText, Edit2, Trash2, Eye, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Template } from '../../../../api/modules/templates';
+import { useState } from 'react';
+
+interface TemplateListProps {
+  templates: Template[];
+  onEdit: (template: Template) => void;
+  onDelete: (id: string) => void;
+  onPreview: (template: Template) => void;
+}
+
+const ITEMS_PER_PAGE = 5;
+
+export default function TemplateList({ templates, onEdit, onDelete, onPreview }: TemplateListProps) {
+  const [currentPage, setCurrentPage] = useState(1);
+
+  if (templates.length === 0) {
+    return (
+      <div className="text-center py-12 text-gray-500">
+        등록된 양식이 없습니다. 새 양식을 만들어보세요.
+      </div>
+    );
+  }
+
+  // 페이지네이션 계산
+  const totalPages = Math.ceil(templates.length / ITEMS_PER_PAGE);
+  const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+  const endIndex = startIndex + ITEMS_PER_PAGE;
+  const currentTemplates = templates.slice(startIndex, endIndex);
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+    // 페이지 변경 시 스크롤을 최상단으로
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  return (
+    <div className="h-full flex flex-col">
+      {/* Template List */}
+      <div className="space-y-4 flex-1 overflow-y-auto custom-scrollbar pr-2">
+        {currentTemplates.map((template) => {
+          return (
+            <div
+              key={template.id}
+              onClick={() => onPreview(template)}
+              className="p-6 rounded-lg transition-all cursor-pointer border-2 border-gray-200 hover:shadow-md hover:border-[#0088FF]"
+            >
+              <div className="flex items-start justify-between">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 mb-2 flex-wrap">
+                    <FileText className="w-5 h-5 flex-shrink-0 text-indigo-600" />
+                    <h3 className="flex-shrink-0 text-gray-900">
+                      {template.name}
+                    </h3>
+                    {template.isDefault && (
+                      <span className="flex-shrink-0 px-2 py-1 bg-indigo-100 text-indigo-600 rounded text-sm whitespace-nowrap">
+                        기본
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-gray-600 mb-1">{template.department}</p>
+                  <p className="text-gray-600 mb-3">{template.description}</p>
+                  <div className="flex flex-wrap gap-2">
+                    {template.sections.map((section, index) => (
+                      <span
+                        key={index}
+                        className="px-3 py-1 rounded-full text-sm whitespace-nowrap bg-gray-100 text-gray-700"
+                      >
+                        {section}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex gap-2 ml-4 flex-shrink-0">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onPreview(template);
+                    }}
+                    className="p-2 bg-gray-100 text-gray-600 rounded-lg hover:bg-gray-200 transition-colors"
+                    aria-label="미리보기"
+                  >
+                    <Eye className="w-5 h-5" />
+                  </button>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onEdit(template);
+                    }}
+                    className="p-2 bg-blue-100 text-blue-600 rounded-lg hover:bg-blue-200 transition-colors"
+                    aria-label="편집"
+                  >
+                    <Edit2 className="w-5 h-5" />
+                  </button>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDelete(template.id);
+                    }}
+                    className="p-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 transition-colors"
+                    aria-label="삭제"
+                  >
+                    <Trash2 className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-center gap-2 mt-6">
+          {/* Previous Button */}
+          <button
+            onClick={() => handlePageChange(currentPage - 1)}
+            disabled={currentPage === 1}
+            className={`flex items-center justify-center w-9 h-9 rounded-lg transition-colors ${
+              currentPage === 1
+                ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'
+            }`}
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+
+          {/* Page Numbers */}
+          <div className="flex items-center gap-1">
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+              <button
+                key={page}
+                onClick={() => handlePageChange(page)}
+                className={`w-9 h-9 rounded-lg font-['SF_Pro:Medium',sans-serif] text-[14px] transition-colors ${
+                  currentPage === page
+                    ? 'bg-[#0088FF] text-white'
+                    : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                {page}
+              </button>
+            ))}
+          </div>
+
+          {/* Next Button */}
+          <button
+            onClick={() => handlePageChange(currentPage + 1)}
+            disabled={currentPage === totalPages}
+            className={`flex items-center justify-center w-9 h-9 rounded-lg transition-colors ${
+              currentPage === totalPages
+                ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'
+            }`}
+          >
+            <ChevronRight className="w-5 h-5" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
