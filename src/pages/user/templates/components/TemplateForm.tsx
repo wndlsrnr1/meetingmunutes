@@ -1,5 +1,5 @@
-import { Save, Trash2 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { Save, Trash2, Plus } from "lucide-react";
+import { useRef, useState } from "react";
 
 interface TemplateFormData {
   name: string;
@@ -10,14 +10,27 @@ interface TemplateFormData {
   logoPreview?: string;
   logoPositions?: string[]; // 여러 위치 선택 가능
   authorEmail?: string;
+  recipientEmails?: string[]; // 회의록 수신자 이메일 목록
 }
 
 type TemplateFormAction =
-  | { type: 'UPDATE_FIELD'; field: 'name' | 'description' | 'department' | 'isDefault' | 'logoPreview' | 'logoPositions' | 'authorEmail'; value: string | boolean | string[] }
-  | { type: 'ADD_SECTION' }
-  | { type: 'UPDATE_SECTION'; index: number; value: string }
-  | { type: 'TOGGLE_SECTION'; index: number }
-  | { type: 'REMOVE_SECTION'; index: number };
+  | {
+      type: "UPDATE_FIELD";
+      field:
+        | "name"
+        | "description"
+        | "department"
+        | "isDefault"
+        | "logoPreview"
+        | "logoPositions"
+        | "authorEmail"
+        | "recipientEmails";
+      value: string | boolean | string[];
+    }
+  | { type: "ADD_SECTION" }
+  | { type: "UPDATE_SECTION"; index: number; value: string }
+  | { type: "TOGGLE_SECTION"; index: number }
+  | { type: "REMOVE_SECTION"; index: number };
 
 interface TemplateFormProps {
   formData: TemplateFormData;
@@ -37,8 +50,10 @@ export default function TemplateForm({
   userEmail,
 }: TemplateFormProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [logoPreview, setLogoPreview] = useState<string | null>(formData.logoPreview || null);
-  const logoPositions = formData.logoPositions || ['top-left'];
+  const [logoPreview, setLogoPreview] = useState<string | null>(
+    formData.logoPreview || null
+  );
+  const logoPositions = formData.logoPositions || ["top-left"];
 
   const handleLogoClick = () => {
     fileInputRef.current?.click();
@@ -51,7 +66,11 @@ export default function TemplateForm({
       reader.onloadend = () => {
         const preview = reader.result as string;
         setLogoPreview(preview);
-        dispatch({ type: 'UPDATE_FIELD', field: 'logoPreview', value: preview });
+        dispatch({
+          type: "UPDATE_FIELD",
+          field: "logoPreview",
+          value: preview,
+        });
       };
       reader.readAsDataURL(file);
     }
@@ -59,9 +78,9 @@ export default function TemplateForm({
 
   const handleRemoveLogo = () => {
     setLogoPreview(null);
-    dispatch({ type: 'UPDATE_FIELD', field: 'logoPreview', value: '' });
+    dispatch({ type: "UPDATE_FIELD", field: "logoPreview", value: "" });
     if (fileInputRef.current) {
-      fileInputRef.current.value = '';
+      fileInputRef.current.value = "";
     }
   };
 
@@ -69,7 +88,42 @@ export default function TemplateForm({
     const newPositions = logoPositions.includes(position)
       ? logoPositions.filter((p) => p !== position)
       : [...logoPositions, position];
-    dispatch({ type: 'UPDATE_FIELD', field: 'logoPositions', value: newPositions });
+    dispatch({
+      type: "UPDATE_FIELD",
+      field: "logoPositions",
+      value: newPositions,
+    });
+  };
+
+  // 수신자 이메일 핸들러
+  const recipientEmails = formData.recipientEmails || [];
+
+  const handleAddRecipient = () => {
+    const newRecipients = [...recipientEmails, ""];
+    dispatch({
+      type: "UPDATE_FIELD",
+      field: "recipientEmails",
+      value: newRecipients,
+    });
+  };
+
+  const handleRemoveRecipient = (index: number) => {
+    const newRecipients = recipientEmails.filter((_, i) => i !== index);
+    dispatch({
+      type: "UPDATE_FIELD",
+      field: "recipientEmails",
+      value: newRecipients,
+    });
+  };
+
+  const handleRecipientChange = (index: number, value: string) => {
+    const newRecipients = [...recipientEmails];
+    newRecipients[index] = value;
+    dispatch({
+      type: "UPDATE_FIELD",
+      field: "recipientEmails",
+      value: newRecipients,
+    });
   };
 
   return (
@@ -81,7 +135,11 @@ export default function TemplateForm({
             type="text"
             value={formData.name}
             onChange={(e) =>
-              dispatch({ type: 'UPDATE_FIELD', field: 'name', value: e.target.value })
+              dispatch({
+                type: "UPDATE_FIELD",
+                field: "name",
+                value: e.target.value,
+              })
             }
             className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
             placeholder="예: 프로젝트 회의"
@@ -94,7 +152,11 @@ export default function TemplateForm({
             type="text"
             value={formData.department}
             onChange={(e) =>
-              dispatch({ type: 'UPDATE_FIELD', field: 'department', value: e.target.value })
+              dispatch({
+                type: "UPDATE_FIELD",
+                field: "department",
+                value: e.target.value,
+              })
             }
             className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
             placeholder="예: 개발팀"
@@ -106,7 +168,11 @@ export default function TemplateForm({
           <textarea
             value={formData.description}
             onChange={(e) =>
-              dispatch({ type: 'UPDATE_FIELD', field: 'description', value: e.target.value })
+              dispatch({
+                type: "UPDATE_FIELD",
+                field: "description",
+                value: e.target.value,
+              })
             }
             className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
             rows={2}
@@ -121,16 +187,26 @@ export default function TemplateForm({
               <div key={index} className="flex gap-2 items-center">
                 <button
                   type="button"
-                  onClick={() => dispatch({ type: 'TOGGLE_SECTION', index })}
+                  onClick={() => dispatch({ type: "TOGGLE_SECTION", index })}
                   className={`flex items-center justify-center w-5 h-5 border-2 rounded transition-colors flex-shrink-0 ${
                     section.selected
-                      ? 'bg-indigo-600 border-indigo-600'
-                      : 'bg-white border-gray-300'
+                      ? "bg-indigo-600 border-indigo-600"
+                      : "bg-white border-gray-300"
                   }`}
                 >
                   {section.selected && (
-                    <svg className="w-3 h-3 text-white" viewBox="0 0 12 10" fill="none">
-                      <path d="M1 5L4.5 8.5L11 1.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                    <svg
+                      className="w-3 h-3 text-white"
+                      viewBox="0 0 12 10"
+                      fill="none"
+                    >
+                      <path
+                        d="M1 5L4.5 8.5L11 1.5"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
                     </svg>
                   )}
                 </button>
@@ -138,16 +214,20 @@ export default function TemplateForm({
                   type="text"
                   value={section.name}
                   onChange={(e) =>
-                    dispatch({ type: 'UPDATE_SECTION', index, value: e.target.value })
+                    dispatch({
+                      type: "UPDATE_SECTION",
+                      index,
+                      value: e.target.value,
+                    })
                   }
                   className={`flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent ${
-                    !section.selected ? 'opacity-50' : ''
+                    !section.selected ? "opacity-50" : ""
                   }`}
                   placeholder="섹션 이름"
                 />
                 <button
                   type="button"
-                  onClick={() => dispatch({ type: 'REMOVE_SECTION', index })}
+                  onClick={() => dispatch({ type: "REMOVE_SECTION", index })}
                   className="px-3 py-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 transition-colors flex-shrink-0"
                 >
                   <Trash2 className="w-5 h-5" />
@@ -156,7 +236,7 @@ export default function TemplateForm({
             ))}
             <button
               type="button"
-              onClick={() => dispatch({ type: 'ADD_SECTION' })}
+              onClick={() => dispatch({ type: "ADD_SECTION" })}
               className="w-full px-4 py-2 border-2 border-dashed border-gray-300 rounded-lg text-gray-600 hover:border-indigo-500 hover:text-indigo-600 transition-colors"
             >
               + 섹션 추가
@@ -208,12 +288,12 @@ export default function TemplateForm({
           <label className="block text-gray-700 mb-2">로고 위치</label>
           <div className="grid grid-cols-3 gap-2">
             {[
-              { key: 'top-left', label: '상단 좌' },
-              { key: 'top-center', label: '상단 중' },
-              { key: 'top-right', label: '상단 우' },
-              { key: 'bottom-left', label: '하단 좌' },
-              { key: 'bottom-center', label: '하단 중' },
-              { key: 'bottom-right', label: '하단 우' },
+              { key: "top-left", label: "상단 좌" },
+              { key: "top-center", label: "상단 중" },
+              { key: "top-right", label: "상단 우" },
+              { key: "bottom-left", label: "하단 좌" },
+              { key: "bottom-center", label: "하단 중" },
+              { key: "bottom-right", label: "하단 우" },
             ].map((position) => {
               const isSelected = logoPositions.includes(position.key);
               return (
@@ -223,8 +303,8 @@ export default function TemplateForm({
                   onClick={() => handleLogoPositionChange(position.key)}
                   className={`px-4 py-2 rounded-lg transition-colors ${
                     isSelected
-                      ? 'bg-indigo-600 text-white'
-                      : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                      ? "bg-indigo-600 text-white"
+                      : "bg-gray-200 text-gray-700 hover:bg-gray-300"
                   }`}
                 >
                   {position.label}
@@ -239,10 +319,47 @@ export default function TemplateForm({
           <label className="block text-gray-700 mb-2">작성자</label>
           <input
             type="email"
-            value={userEmail || ''}
+            value={userEmail || ""}
             readOnly
             className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-gray-100 text-gray-700 cursor-not-allowed"
           />
+        </div>
+
+        {/* 회의록 수신자 */}
+        <div>
+          <label className="block text-gray-700 mb-2">회의록 수신자</label>
+          <div className="space-y-2">
+            {recipientEmails.length > 0
+              ? recipientEmails.map((email, index) => (
+                  <div key={index} className="flex gap-2 items-center">
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) =>
+                        handleRecipientChange(index, e.target.value)
+                      }
+                      className="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
+                      placeholder="이메일 주소를 입력하세요"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveRecipient(index)}
+                      className="px-3 py-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 transition-colors flex-shrink-0"
+                    >
+                      <Trash2 className="w-5 h-5" />
+                    </button>
+                  </div>
+                ))
+              : null}
+            <button
+              type="button"
+              onClick={handleAddRecipient}
+              className="w-full px-4 py-3 border-2 border-dashed border-gray-300 rounded-lg text-gray-600 hover:border-indigo-500 hover:text-indigo-600 transition-colors flex items-center justify-center gap-2"
+            >
+              <Plus className="w-5 h-5" />
+              수신자 추가
+            </button>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">
@@ -251,11 +368,17 @@ export default function TemplateForm({
             id="isDefault"
             checked={formData.isDefault}
             onChange={(e) =>
-              dispatch({ type: 'UPDATE_FIELD', field: 'isDefault', value: e.target.checked })
+              dispatch({
+                type: "UPDATE_FIELD",
+                field: "isDefault",
+                value: e.target.checked,
+              })
             }
             className="w-4 h-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500"
           />
-          <label htmlFor="isDefault" className="text-gray-700">기본 양식으로 설정</label>
+          <label htmlFor="isDefault" className="text-gray-700">
+            기본 양식으로 설정
+          </label>
         </div>
 
         <div className="flex gap-2">
@@ -265,7 +388,7 @@ export default function TemplateForm({
             className="flex-1 flex items-center justify-center gap-2 bg-indigo-600 text-white py-3 rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50"
           >
             <Save className="w-5 h-5" />
-            {isSubmitting ? '저장 중...' : '저장'}
+            {isSubmitting ? "저장 중..." : "저장"}
           </button>
           <button
             onClick={onCancel}
