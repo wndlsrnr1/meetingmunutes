@@ -1,7 +1,3 @@
-const isDev = import.meta.env.DEV;
-
 export const urlSettings = {
-  apiBaseUrl: isDev ? 'http://localhost:9300/api' : '/api',
-  wsUrl: isDev ? 'ws://localhost:9300/ws' : `wss://${window.location.host}/ws`,
-  frontendUrl: isDev ? 'http://localhost:9300' : window.location.origin,
+  apiBaseUrl: (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) || "http://localhost:8080/api/v1",
 };
