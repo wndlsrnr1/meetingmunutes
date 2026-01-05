@@ -5,21 +5,36 @@ export interface Template {
   id: string;
   name: string;
   description: string;
-  department: string;
+  departmentName: string; // department -> departmentName
   sections: string[];
   isDefault: boolean;
   createdAt: string;
   logoUrl?: string;
-  logoPositions?: (
-    | "top-left"
-    | "top-center"
-    | "top-right"
-    | "bottom-left"
-    | "bottom-center"
-    | "bottom-right"
-  )[]; // 여러 위치 선택 가능
+  logoPosition?: string;
+  emailRecipientsJson?: string; // JSON string
   authorEmail?: string;
-  recipientEmails?: string[]; // 회의록 수신자 이메일 목록
+  // Swagger 필수 필드들
+  useMeetingOverview?: boolean;
+  useAuthor?: boolean;
+  useParticipants?: boolean;
+  useTitle?: boolean;
+  useSummary?: boolean;
+  useDecisions?: boolean;
+  useFutureSchedule?: boolean;
+  useMeetingDate?: boolean;
+  fieldsSchemaJsonString?: string;
+}
+
+// 백엔드 페이지네이션 응답 타입
+interface PaginatedResponse<T> {
+  errorCode: string | null;
+  errorMessage: string | null;
+  body: {
+    count: number;
+    next: string | null;
+    previous: string | null;
+    results: T[];
+  };
 }
 
 const templates = {
@@ -34,8 +49,9 @@ const templates = {
   > => ({
     queryKey: ["templates"],
     queryFn: async () => {
-      const { data } = await axiosInstance.get<Template[]>("/templates");
-      return data;
+      const { data } =
+        await axiosInstance.get<PaginatedResponse<Template>>("/templates");
+      return data.body.results; // results 배열 반환
     },
     staleTime: 5 * 60 * 1000, // 5분
   }),
@@ -56,36 +72,46 @@ const templates = {
   }),
 
   /**
-   * 템플릿 생성
+   * 템플릿 생성 (multipart/form-data)
    */
   createTemplate: (): UseMutationOptions<
     Template,
     Error,
-    Omit<Template, "id" | "createdAt">,
+    FormData,
     unknown
   > => ({
-    mutationFn: async (templateData) => {
+    mutationFn: async (formData) => {
       const { data } = await axiosInstance.post<Template>(
         "/templates",
-        templateData
+        formData,
+        {
+          headers: {
+            "Content-Type": "multipart/form-data",
+          },
+        }
       );
       return data;
     },
   }),
 
   /**
-   * 템플릿 수정
+   * 템플릿 수정 (multipart/form-data)
    */
   updateTemplate: (): UseMutationOptions<
     Template,
     Error,
-    { id: string } & Partial<Template>,
+    { id: string; formData: FormData },
     unknown
   > => ({
-    mutationFn: async ({ id, ...templateData }) => {
-      const { data } = await axiosInstance.patch<Template>(
+    mutationFn: async ({ id, formData }) => {
+      const { data } = await axiosInstance.put<Template>(
         `/templates/${id}`,
-        templateData
+        formData,
+        {
+          headers: {
+            "Content-Type": "multipart/form-data",
+          },
+        }
       );
       return data;
     },

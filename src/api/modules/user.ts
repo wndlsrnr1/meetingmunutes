@@ -1,10 +1,32 @@
 import { UseQueryOptions, UseMutationOptions } from "@tanstack/react-query";
 import axiosInstance from "../axiosInstance";
 
+// 백엔드 API 응답 래퍼 타입
+interface ApiResponse<T> {
+  errorCode: string | null;
+  errorMessage: string | null;
+  body: T;
+}
+
+// 백엔드 User 응답 타입
+interface BackendUser {
+  id: number;
+  email: string;
+  username: string;
+  type: string;
+  isActive: boolean;
+  phone?: string;
+  credit?: number;
+  totalMinutes?: number;
+  profileImage?: string;
+  hasReceivedWelcomeCredit?: boolean;
+}
+
 export interface User {
   id: string;
   email: string;
   name: string;
+  username?: string; // 백엔드가 username 필드를 사용
   phone: string;
   credit: number;
   totalMinutes?: number; // 총 이용 가능 시간 (분 단위)
@@ -14,6 +36,21 @@ export interface User {
     isActive: boolean;
     expiryDate?: string; // ISO 8601 format
     capacity: string; // e.g., "1TB"
+  };
+}
+
+// 백엔드 응답을 프론트엔드 User 타입으로 변환
+function mapBackendUserToUser(backendUser: BackendUser): User {
+  return {
+    id: String(backendUser.id),
+    email: backendUser.email,
+    name: backendUser.username, // username을 name으로 매핑
+    username: backendUser.username,
+    phone: backendUser.phone || "",
+    credit: backendUser.credit || 0,
+    totalMinutes: backendUser.totalMinutes,
+    profileImage: backendUser.profileImage,
+    hasReceivedWelcomeCredit: backendUser.hasReceivedWelcomeCredit,
   };
 }
 
@@ -33,6 +70,11 @@ export interface CreditTransaction {
   description: string;
 }
 
+export interface ChangePasswordData {
+  currentPassword: string;
+  newPassword: string;
+}
+
 const user = {
   /**
    * 프로필 조회
@@ -40,8 +82,9 @@ const user = {
   getProfile: (): UseQueryOptions<User, Error, User, string[]> => ({
     queryKey: ["user", "profile"],
     queryFn: async () => {
-      const { data } = await axiosInstance.get<User>("/user/profile");
-      return data;
+      const { data } =
+        await axiosInstance.get<ApiResponse<BackendUser>>("/users/me/profile");
+      return mapBackendUserToUser(data.body);
     },
     staleTime: 5 * 60 * 1000, // 5분
   }),
@@ -57,7 +100,7 @@ const user = {
   > => ({
     mutationFn: async (data) => {
       const { data: result } = await axiosInstance.patch<User>(
-        "/user/profile",
+        "/users/me",
         data
       );
       return result;
@@ -128,7 +171,21 @@ const user = {
    */
   deleteAccount: (): UseMutationOptions<void, Error, void, unknown> => ({
     mutationFn: async () => {
-      await axiosInstance.delete("/user/account");
+      await axiosInstance.post("/users/account/delete");
+    },
+  }),
+
+  /**
+   * 비밀번호 변경
+   */
+  changePassword: (): UseMutationOptions<
+    void,
+    Error,
+    ChangePasswordData,
+    unknown
+  > => ({
+    mutationFn: async (data) => {
+      await axiosInstance.post("/users/password/change", data);
     },
   }),
 };

@@ -11,10 +11,10 @@ import { useAppSelector } from '../../../store/hooks';
 import { Template } from '../../../api/modules/templates';
 import { alert, confirm } from '../../../utils/alertService';
 import { getKoreanDateString, getKoreanDate } from '../../../utils/dateUtils';
+import { getFullImageUrl } from '../../../utils/imageUrl';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import svgPaths from '../../../imports/svg-tmpp8oqopu';
-import logoImg from '@/assets/219813deda7d218c030e490612865690a2081f47.png';
 
 export default function DashboardPage() {
   const navigate = useNavigate();
@@ -33,12 +33,12 @@ export default function DashboardPage() {
   const totalMinutes = user?.totalMinutes || 0;
   const remainingHours = Math.floor(totalMinutes / 60);
   const remainingMinutes = totalMinutes % 60;
-  
+
   const usedPercentage = 45;
   const isStorageActive = user?.storageSubscription?.isActive || false; // Redux store에서 가져오기
   const totalStorage = 1024; // GB
   const usedStorage = 0; // 초기 상태: 0TB (백엔드 연결 전)
-  
+
   // 플랜 종료까지 남은 일수 계산
   const daysUntilExpiry = (() => {
     if (!isStorageActive || !user?.storageSubscription?.expiryDate) return 0;
@@ -80,15 +80,15 @@ export default function DashboardPage() {
       // 회의 날짜와 같은 달의 일정만 필터링
       const filterSchedulesByMonth = () => {
         if (!meeting.schedules || !includeItems.schedule) return [];
-        
+
         const meetingDate = new Date(meeting.date);
         const meetingYear = meetingDate.getFullYear();
         const meetingMonth = meetingDate.getMonth();
 
         return meeting.schedules.filter((schedule: any) => {
           const scheduleDate = new Date(schedule.date);
-          return scheduleDate.getFullYear() === meetingYear && 
-                 scheduleDate.getMonth() === meetingMonth;
+          return scheduleDate.getFullYear() === meetingYear &&
+            scheduleDate.getMonth() === meetingMonth;
         });
       };
 
@@ -97,7 +97,7 @@ export default function DashboardPage() {
       // 로고 위치 스타일 계산
       const getLogoPositionStyle = () => {
         if (!template?.logoPreview) return '';
-        
+
         const positions: Record<string, string> = {
           'top-left': 'top: 20px; left: 20px;',
           'top-center': 'top: 20px; left: 50%; transform: translateX(-50%);',
@@ -106,7 +106,7 @@ export default function DashboardPage() {
           'bottom-center': 'bottom: 20px; left: 50%; transform: translateX(-50%);',
           'bottom-right': 'bottom: 20px; right: 20px;',
         };
-        
+
         return positions[template.logoPosition] || positions['top-left'];
       };
 
@@ -118,11 +118,14 @@ export default function DashboardPage() {
         return '0px';
       };
 
+      // 로고 URL 변환 (백엔드 도메인 추가)
+      const logoUrl = getFullImageUrl(template?.logoPreview);
+
       tempContainer.innerHTML = `
         <div style="background: white; position: relative; width: 100%; padding: 30px 20px; font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif;" data-name="A4 - 1">
           ${template?.logoPreview ? `
             <div style="position: absolute; width: 60px; height: 40px; z-index: 10; ${getLogoPositionStyle()}">
-              <img src="${template.logoPreview}" alt="Company Logo" style="width: 100%; height: 100%; object-fit: contain;" />
+              <img src="${logoUrl}" alt="Company Logo" style="width: 100%; height: 100%; object-fit: contain;" />
             </div>
           ` : ''}
 
@@ -201,12 +204,12 @@ export default function DashboardPage() {
 
               <div style="display: flex; flex-direction: column; gap: 8px;">
                 ${meeting.transcript && meeting.transcript.length > 0 ? meeting.transcript.map((segment: any) => {
-                  const colors = ['#0088FF', '#FF5F57', '#FEBC2F'];
-                  const speakerMatch = segment.speaker.match(/(\d+)/);
-                  const speakerNumber = speakerMatch ? parseInt(speakerMatch[1], 10) : 1;
-                  const color = colors[(speakerNumber - 1) % colors.length];
+        const colors = ['#0088FF', '#FF5F57', '#FEBC2F'];
+        const speakerMatch = segment.speaker.match(/(\d+)/);
+        const speakerNumber = speakerMatch ? parseInt(speakerMatch[1], 10) : 1;
+        const color = colors[(speakerNumber - 1) % colors.length];
 
-                  return `
+        return `
                     <div style="display: flex; gap: 7.8px; align-items: flex-start; page-break-inside: avoid;">
                       <div style="display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 0; min-height: 24px;">
                         <div style="transform: rotate(90deg);">
@@ -228,7 +231,7 @@ export default function DashboardPage() {
                       </div>
                     </div>
                   `;
-                }).join('') : `
+      }).join('') : `
                   <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.4; color: #111; font-size: 9.6px;">
                     회의 내용이 없습니다.
                   </p>
@@ -288,7 +291,7 @@ export default function DashboardPage() {
 
       // Canvas를 이미지로 변환
       const imgData = canvas.toDataURL('image/png', 1.0);
-      
+
       // PDF 생성
       const pdf = new jsPDF({
         orientation: 'portrait',
@@ -296,14 +299,14 @@ export default function DashboardPage() {
         format: 'a4',
         compress: true,
       });
-      
+
       const pdfWidth = pdf.internal.pageSize.getWidth();
       const pdfHeight = pdf.internal.pageSize.getHeight();
-      
+
       // 이미지 크기 계산 (픽셀 -> mm)
       const imgWidthPx = canvas.width / 2; // scale 2이므로 나누기 2
       const imgHeightPx = canvas.height / 2;
-      
+
       // PDF 너비에 맞춰 이미지 크기 조정
       const ratio = pdfWidth / imgWidthPx;
       const imgWidth = pdfWidth;
@@ -324,10 +327,10 @@ export default function DashboardPage() {
         pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight, undefined, 'FAST');
         heightLeft -= pdfHeight;
       }
-      
+
       // 파일명 생성
       const fileName = `${meeting.title || '회의록'}_${getKoreanDateString()}.pdf`;
-      
+
       // PDF 저장
       pdf.save(fileName);
     } catch (error) {
@@ -408,9 +411,9 @@ export default function DashboardPage() {
             onClick={() => navigate('/main')}
             className="flex items-center"
           >
-            <img 
-              src={logoImg} 
-              alt="Core Meet Logo" 
+            <img
+              src="/coremeetlogo.png"
+              alt="Core Meet Logo"
               className="h-[50px] w-auto object-contain"
             />
           </button>
@@ -459,7 +462,7 @@ export default function DashboardPage() {
                 {remainingHours}시간 {remainingMinutes}분
               </p>
               <div className="mt-auto w-full h-[4px] bg-[#e9ecef] rounded-full overflow-hidden">
-                <div 
+                <div
                   className="h-full bg-[#0088FF] rounded-full transition-all duration-300"
                   style={{ width: `${usedPercentage}%` }}
                 ></div>
@@ -545,7 +548,7 @@ export default function DashboardPage() {
                   <span className="font-['SF_Pro:Medium',sans-serif] font-medium text-[12px] text-[#111] leading-[1.2] tracking-[-0.08px]">
                     요약:{' '}
                   </span>
-                  <span 
+                  <span
                     className="font-['SF_Pro:Regular',sans-serif] text-[11px] text-[#343a40] tracking-[-0.08px]"
                     style={{
                       display: '-webkit-box',
@@ -788,7 +791,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* 데이터 보관 활성화 알��� 모달 */}
+      {/* 데이터 보관 활성화 알 모달 */}
       {showStorageAlert && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[100] px-4">
           <div className="bg-white rounded-[14px] w-full max-w-[270px] overflow-hidden">
@@ -798,17 +801,17 @@ export default function DashboardPage() {
                 데이터 보관
               </p>
             </div>
-            
+
             {/* 메시지 */}
             <div className="px-4 pb-5 text-center">
               <p className="font-['SF_Pro:Regular',sans-serif] text-[13px] text-[#111] leading-[16px]">
                 크레딧을 충전해주세요
               </p>
             </div>
-            
+
             {/* 구분선 */}
             <div className="h-[0.5px] bg-[#c6c6c8]" />
-            
+
             {/* 버튼들 */}
             <div className="flex">
               {/* 취소 버튼 */}
@@ -819,7 +822,7 @@ export default function DashboardPage() {
               >
                 취소
               </button>
-              
+
               {/* 확인 버튼 */}
               <button
                 type="button"
