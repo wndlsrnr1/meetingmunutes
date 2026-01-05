@@ -16,7 +16,6 @@ import TemplatePreview from "./components/TemplatePreview";
 import { alert, confirm } from "../../../utils/alertService";
 import svgPaths from "../../../imports/svg-7p9jyejf2l";
 import svgPathsProfile from "../../../imports/svg-tmpp8oqopu";
-import logoImg from "@/assets/219813deda7d218c030e490612865690a2081f47.png";
 
 // State types
 type TemplateFormMode = "list" | "create" | "edit" | "preview";
@@ -32,9 +31,10 @@ interface TemplateFormState {
     sections: Array<{ name: string; selected: boolean }>;
     isDefault: boolean;
     logoPreview?: string;
-    logoPositions?: string[]; // 여러 위치 선택 가능
+    logoFile?: File; // 실제 파일 객체 저장
+    logoPosition?: string; // 단일 위치 (Swagger 스펙대로 수정)
     authorEmail?: string;
-    recipientEmails?: string[]; // 회의록 수신자 이메일 목록 ← 이 줄 추가
+    emailRecipients?: string[]; // recipientEmails 대신 emailRecipients (Swagger 대로 수정)
   };
 }
 
@@ -52,9 +52,11 @@ type TemplateFormAction =
         | "department"
         | "isDefault"
         | "logoPreview"
-        | "logoPositions"
-        | "authorEmail";
-      value: string | boolean | string[];
+        | "logoFile"
+        | "logoPosition"
+        | "authorEmail"
+        | "emailRecipients";
+      value: string | boolean | string[] | File;
     }
   | { type: "ADD_SECTION" }
   | { type: "UPDATE_SECTION"; index: number; value: string }
@@ -93,9 +95,9 @@ function templateFormReducer(
           department: "",
           sections: [
             { name: "회의 개요", selected: true },
-            { name: "참석자", selected: true },
+            { name: "참자", selected: true },
             { name: "주요 요약", selected: true },
-            { name: "결정 사��", selected: true },
+            { name: "결정 항목", selected: true },
             { name: "향후 일정", selected: true },
           ],
           isDefault: false,
@@ -110,17 +112,18 @@ function templateFormReducer(
         formData: {
           name: action.template.name,
           description: action.template.description,
-          department: action.template.department,
+          department: action.template.departmentName || "", // departmentName으로 읽기
           sections: action.template.sections.map((section) => ({
             name: section,
             selected: true,
           })),
           isDefault: action.template.isDefault,
           logoPreview: action.template.logoUrl,
-          logoPositions: action.template.logoPosition
-            ? [action.template.logoPosition]
-            : [],
+          logoPosition: action.template.logoPosition || "",
           authorEmail: action.template.authorEmail,
+          emailRecipients: action.template.emailRecipientsJson
+            ? JSON.parse(action.template.emailRecipientsJson)
+            : [], // JSON string 파싱
         },
       };
 
@@ -212,43 +215,120 @@ export default function TemplatesPage() {
   const [state, dispatch] = useReducer(templateFormReducer, initialState);
 
   const handleSave = () => {
+    // 입력 유효성 검증
+    if (!state.formData.name || !state.formData.name.trim()) {
+      alert("양식 이름을 입력해주세요.");
+      return;
+    }
+
     // 선택된 섹션만 필터링
     const selectedSections = state.formData.sections
-      .filter((section) => section.selected)
-      .map((section) => section.name);
+      .filter((section) => section.selected && section.name.trim())
+      .map((section) => section.name.trim());
 
-    const saveData = {
-      name: state.formData.name,
-      description: state.formData.description,
-      department: state.formData.department,
-      sections: selectedSections,
-      isDefault: state.formData.isDefault,
-      logoUrl: state.formData.logoPreview,
-      logoPositions: state.formData.logoPositions || [], // 여러 위치 저장
-      authorEmail: state.formData.authorEmail || user?.email || "",
+    if (selectedSections.length === 0) {
+      alert("최소 1개 이상의 섹션을 선택해주세요.");
+      return;
+    }
+
+    // Swagger 스펙에 맞게 FormData 생성
+    const formData = new FormData();
+
+    // 필수 필드
+    formData.append("name", state.formData.name.trim());
+
+    // 섹션별 사용 여부 boolean 필드 (필수)
+    const sectionMap: Record<string, string> = {
+      "회의 개요": "useMeetingOverview",
+      참석자: "useParticipants",
+      "주요 요약": "useSummary",
+      "결정 항목": "useDecisions",
+      "향후 일정": "useFutureSchedule",
     };
+
+    // 모든 섹션 필드 초기화 (필수이므로 모두 false로라도 보내야 함)
+    formData.append("useMeetingOverview", "false");
+    formData.append("useParticipants", "false");
+    formData.append("useTitle", "true"); // 제목은 항상 사용
+    formData.append("useSummary", "false");
+    formData.append("useDecisions", "false");
+    formData.append("useFutureSchedule", "false");
+    formData.append("useMeetingDate", "true"); // 회의 날짜는 항상 사용
+    formData.append("useAuthor", "true"); // 작성자는 항상 사용
+
+    // 선택된 섹션에 따라 true로 변경
+    selectedSections.forEach((sectionName) => {
+      const fieldName = sectionMap[sectionName];
+      if (fieldName) {
+        formData.set(fieldName, "true");
+      }
+    });
+
+    // 선택 필드도 모두 명시적으로 전송 (무조건 생성되게)
+    formData.append("departmentName", state.formData.department?.trim() || "");
+    formData.append("description", state.formData.description?.trim() || "");
+
+    // 로고 파일과 로고 위치 (파일이 있을 때만 둘 다 전송)
+    if (state.formData.logoFile) {
+      formData.append("logoFile", state.formData.logoFile);
+      // 로고 파일이 있을 때만 logoPosition 전송
+      const position = state.formData.logoPosition?.trim() || "top-left";
+      const enumPosition = position.toUpperCase().replace("-", "_");
+      formData.append("logoPosition", enumPosition);
+    }
+
+    // 이메일 수신자 - 값이 있을 때만 전송
+    const emailRecipients =
+      state.formData.emailRecipients?.filter((email) => email.trim()) || [];
+    if (emailRecipients.length > 0) {
+      formData.append("emailRecipientsJson", JSON.stringify(emailRecipients));
+    }
+
+    // isDefault - true일 때만 전송
+    if (state.formData.isDefault) {
+      formData.append("isDefault", "true");
+    }
+
+    console.log("=== 템플릿 저장 시도 (선택 필드 최소화) ===");
+    console.log("FormData 내용:");
+    for (const [key, value] of formData.entries()) {
+      console.log(`  ${key}:`, value);
+    }
+    console.log("====================");
 
     if (state.mode === "edit" && state.editingId) {
       updateTemplate(
-        { id: state.editingId, ...saveData },
+        { id: state.editingId, formData },
         {
           onSuccess: async () => {
             dispatch({ type: "RESET" });
             await alert("템플릿이 수정되었습니다.");
           },
-          onError: async () => {
-            await alert("템플릿 수정에 실패했습니다.");
+          onError: async (error: any) => {
+            console.error("템플릿 수정 실패:", error);
+            console.error("응답 데이터:", error?.response?.data);
+            const errorMessage =
+              error?.response?.data?.errorMessage ||
+              error?.message ||
+              "템플릿 수정에 실패했습니다.";
+            await alert(errorMessage);
           },
         }
       );
     } else if (state.mode === "create") {
-      createTemplate(saveData, {
+      createTemplate(formData, {
         onSuccess: async () => {
           dispatch({ type: "RESET" });
           await alert("템플릿이 생성되었습니다.");
         },
-        onError: async () => {
-          await alert("템플릿 생성에 실패했습니다.");
+        onError: async (error: any) => {
+          console.error("템플릿 생성 실패:", error);
+          console.error("응답 데이터:", error?.response?.data);
+          const errorMessage =
+            error?.response?.data?.errorMessage ||
+            error?.message ||
+            "템플릿 생성에 실패했습니다.";
+          await alert(errorMessage);
         },
       });
     }
@@ -263,7 +343,7 @@ export default function TemplatesPage() {
         await alert("템플릿이 삭제되었습니다.");
       },
       onError: async () => {
-        await alert("템플릿 삭제에 실패했습니다.");
+        await alert("템릿 삭제에 실패했습니다.");
       },
     });
   };
@@ -287,7 +367,7 @@ export default function TemplatesPage() {
             className="flex items-center"
           >
             <img
-              src={logoImg}
+              src="/coremeetlogo.png"
               alt="Core Meet Logo"
               className="h-[50px] w-auto object-contain"
             />

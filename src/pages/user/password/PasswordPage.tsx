@@ -1,9 +1,13 @@
-import { useForm } from 'react-hook-form';
-import { Save } from 'lucide-react';
-import { useChangePassword } from '../../../hooks/auth/useLogin';
-import { validatePasswordDetailed, passwordComplexValidation, confirmPasswordValidation } from '../../../utils/formValidation';
-import { FormPasswordInput } from '../../../components/form/FormPasswordInput';
-import { alert } from '../../../utils/alertService';
+import { useForm } from "react-hook-form";
+import { Save } from "lucide-react";
+import { useChangePassword } from "../../../hooks/auth/useLogin";
+import {
+  validatePasswordDetailed,
+  passwordComplexValidation,
+  confirmPasswordValidation,
+} from "../../../utils/formValidation";
+import { FormPasswordInput } from "../../../components/form/FormPasswordInput";
+import { alert } from "../../../utils/alertService";
 
 interface PasswordFormData {
   currentPassword: string;
@@ -12,38 +16,40 @@ interface PasswordFormData {
 }
 
 export default function PasswordPage() {
-  const { 
-    register, 
-    handleSubmit, 
-    watch, 
+  const {
+    register,
+    handleSubmit,
+    watch,
     reset,
-    formState: { errors, isSubmitting } 
+    formState: { errors, isSubmitting },
   } = useForm<PasswordFormData>({
     defaultValues: {
-      currentPassword: '',
-      newPassword: '',
-      confirmPassword: ''
-    }
+      currentPassword: "",
+      newPassword: "",
+      confirmPassword: "",
+    },
   });
 
   const { mutate: changePassword, isPending } = useChangePassword();
 
   // Watch passwords for validation
-  const newPassword = watch('newPassword');
-  const confirmPassword = watch('confirmPassword');
-  const passwordStrength = validatePasswordDetailed(newPassword || '');
-  
-  const passwordsMatch = newPassword && confirmPassword && newPassword === confirmPassword;
-  const passwordsDontMatch = newPassword && confirmPassword && newPassword !== confirmPassword;
+  const newPassword = watch("newPassword");
+  const confirmPassword = watch("confirmPassword");
+  const passwordStrength = validatePasswordDetailed(newPassword || "");
+
+  const passwordsMatch =
+    newPassword && confirmPassword && newPassword === confirmPassword;
+  const passwordsDontMatch =
+    newPassword && confirmPassword && newPassword !== confirmPassword;
 
   const onSubmit = (data: PasswordFormData) => {
     if (data.newPassword !== data.confirmPassword) {
-      alert('새 비밀번호가 일치하지 않습니다.');
+      alert("새 비밀번호가 일치하지 않습니다.");
       return;
     }
 
     if (!passwordStrength.isValid) {
-      alert('비밀번호는 8자 이상, 영문, 숫자, 특수문자를 포함해야 합니다.');
+      alert("비밀번호는 8자 이상, 영문, 숫자, 특수문자를 포함해야 합니다.");
       return;
     }
 
@@ -51,11 +57,11 @@ export default function PasswordPage() {
       { oldPassword: data.currentPassword, newPassword: data.newPassword },
       {
         onSuccess: async () => {
-          await alert('비밀번호가 변경되었습니다.');
+          await alert("비밀번호가 변경되었습니다.");
           reset();
         },
         onError: async () => {
-          await alert('비밀번호 변경에 실패했습니다.');
+          await alert("비밀번호 변경에 실패했습니다.");
         },
       }
     );
@@ -106,7 +112,8 @@ export default function PasswordPage() {
             )}
             {passwordsDontMatch && (
               <p className="text-error mt-2 text-sm flex items-center gap-1">
-                <span className="text-error">✗</span> 비밀번호가 일치하지 않습니다
+                <span className="text-error">✗</span> 비밀번호가 일치하지
+                않습니다
               </p>
             )}
           </div>
@@ -114,11 +121,16 @@ export default function PasswordPage() {
           {/* Submit Button */}
           <button
             type="submit"
-            disabled={isPending || isSubmitting || !passwordStrength.isValid || passwordsDontMatch}
+            disabled={
+              isPending ||
+              isSubmitting ||
+              !passwordStrength.isValid ||
+              passwordsDontMatch
+            }
             className="w-full flex items-center justify-center gap-2 bg-brand-primary text-white py-3 rounded-lg hover:bg-brand-primary-hover transition-colors disabled:opacity-50"
           >
             <Save className="w-5 h-5" />
-            {isPending || isSubmitting ? '변경 중...' : '비밀번호 변경'}
+            {isPending || isSubmitting ? "변경 중..." : "비밀번호 변경"}
           </button>
         </form>
 

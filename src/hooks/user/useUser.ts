@@ -1,5 +1,5 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import $axios from '../../api/controller';
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import $axios from "../../api/controller";
 
 /**
  * 프로필 조회
@@ -17,7 +17,7 @@ export function useUpdateProfile() {
   return useMutation({
     ...$axios.user.updateProfile(),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['user', 'profile'] });
+      queryClient.invalidateQueries({ queryKey: ["user", "profile"] });
     },
   });
 }
@@ -45,8 +45,8 @@ export function useChargeCredit() {
   return useMutation({
     ...$axios.user.chargeCredit(),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['user', 'credit'] });
-      queryClient.invalidateQueries({ queryKey: ['user', 'profile'] });
+      queryClient.invalidateQueries({ queryKey: ["user", "credit"] });
+      queryClient.invalidateQueries({ queryKey: ["user", "profile"] });
     },
   });
 }
@@ -60,7 +60,7 @@ export function useUploadProfileImage() {
   return useMutation({
     ...$axios.user.uploadProfileImage(),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['user', 'profile'] });
+      queryClient.invalidateQueries({ queryKey: ["user", "profile"] });
     },
   });
 }
@@ -78,4 +78,11 @@ export function useDeleteAccount() {
       queryClient.clear();
     },
   });
+}
+
+/**
+ * 비밀번호 변경
+ */
+export function useChangePassword() {
+  return useMutation($axios.user.changePassword());
 }

@@ -1,26 +1,27 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { LogOut, Save, Info, Edit, HelpCircle } from 'lucide-react';
-import { useLogout } from '../../hooks/auth/useLogout';
-import { alert } from '../../utils/alertService';
-import svgPaths from '../../imports/svg-7p9jyejf2l';
-import svgPathsProfile from '../../imports/svg-tmpp8oqopu';
-import logoImg from '@/assets/219813deda7d218c030e490612865690a2081f47.png';
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { LogOut, Save, Info, Edit, HelpCircle } from "lucide-react";
+import { useLogout } from "../../hooks/auth/useLogout";
+import { alert } from "../../utils/alertService";
+import svgPaths from "../../imports/svg-7p9jyejf2l";
+import svgPathsProfile from "../../imports/svg-tmpp8oqopu";
+import logoImg from "@/assets/219813deda7d218c030e490612865690a2081f47.png";
 
-type PromptType = 'advanced' | 'summary';
+type PromptType = "advanced" | "summary";
 
 export default function PromptsPage() {
   const navigate = useNavigate();
   const { mutate: logout } = useLogout();
 
   // Active tab state
-  const [activeTab, setActiveTab] = useState<PromptType>('advanced');
+  const [activeTab, setActiveTab] = useState<PromptType>("advanced");
 
   // Editing state
   const [isEditing, setIsEditing] = useState(false);
 
   // Prompt states
-  const [advancedPrompt, setAdvancedPrompt] = useState(`당신은 정성조사의 AI가 만들어 낸 STT(Speech-to-Text) 결과를 후처리하는 전문가이자 화자 추론 엔진입니다.
+  const [advancedPrompt, setAdvancedPrompt] =
+    useState(`당신은 정성조사의 AI가 만들어 낸 STT(Speech-to-Text) 결과를 후처리하는 전문가이자 화자 추론 엔진입니다.
 #목적 과 #비즈니스질문 그리고 #코멘트 를 참고해서 STT 결과를 가지고 화자를 추론합니다.
 
 당신의 작업은 다음 두 가지입니다.
@@ -63,7 +64,8 @@ RULE
 - 화자는 #참가자 이름 적힌 그대로 풀 이름을 사용합니다.
 - 진행자와 참가자만 있습니다, 화자는 "OOO (참가자), OOO (진행자)" 처럼만 나오고 다른 role이 ()안에 있으면 안됩니다.`);
 
-  const [summaryPrompt, setSummaryPrompt] = useState(`너는 좌담회(포커스 그룹 인터뷰) 혹은 IDI(In-depth Interview) #전사본 분석 AI야
+  const [summaryPrompt, setSummaryPrompt] =
+    useState(`너는 좌담회(포커스 그룹 인터뷰) 혹은 IDI(In-depth Interview) #전사본 분석 AI야
 
 아래와 같이 주어진 #질문과 #전사본을 바탕으로, 각 #질문에 대해 #전사본을 꼼꼼히 읽고 인사이트(핵심 요약, 트렌드, 주요 발언, 시사점 등)를 도출해줘.
 
@@ -111,7 +113,7 @@ o 시사점/액션 아이템: 논의에서 도출된 시사점, 개선점, 후�
   const handleSave = async () => {
     // TODO: API 연동 시 실제 저장 로직 추가
     setIsEditing(false);
-    await alert('프롬포트가 장되었습니다.');
+    await alert("프롬포트가 장되었습니다.");
   };
 
   // Edit handler
@@ -125,8 +127,10 @@ o 시사점/액션 아이템: 논의에서 도출된 시사점, 개선점, 후�
     setIsEditing(false);
   };
 
-  const currentPrompt = activeTab === 'advanced' ? advancedPrompt : summaryPrompt;
-  const setCurrentPrompt = activeTab === 'advanced' ? setAdvancedPrompt : setSummaryPrompt;
+  const currentPrompt =
+    activeTab === "advanced" ? advancedPrompt : summaryPrompt;
+  const setCurrentPrompt =
+    activeTab === "advanced" ? setAdvancedPrompt : setSummaryPrompt;
 
   return (
     <div className="bg-[#f1f3f5] h-screen w-full relative overflow-hidden">
@@ -135,26 +139,43 @@ o 시사점/액션 아이템: 논의에서 도출된 시사점, 개선점, 후�
         <div className="flex items-center justify-between px-4 pt-4 pb-3">
           <button
             type="button"
-            onClick={() => navigate('/main')}
+            onClick={() => navigate("/main")}
             className="flex items-center"
           >
-            <img 
-              src={logoImg} 
-              alt="Core Meet Logo" 
+            <img
+              src={logoImg}
+              alt="Core Meet Logo"
               className="h-[50px] w-auto object-contain"
             />
           </button>
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => navigate('/profile')}
+              onClick={() => navigate("/profile")}
               className="w-6 h-6 flex items-center justify-center"
               aria-label="프로필"
             >
               <div className="w-6 h-6">
-                <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 24 24">
-                  <path d={svgPathsProfile.p82039c0} stroke="#111111" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-                  <path d={svgPathsProfile.p2c19cb00} stroke="#111111" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+                <svg
+                  className="block size-full"
+                  fill="none"
+                  preserveAspectRatio="none"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    d={svgPathsProfile.p82039c0}
+                    stroke="#111111"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                  />
+                  <path
+                    d={svgPathsProfile.p2c19cb00}
+                    stroke="#111111"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                  />
                 </svg>
               </div>
             </button>
@@ -174,7 +195,9 @@ o 시사점/액션 아이템: 논의에서 도출된 시사점, 개선점, 후�
           <div className="bg-white rounded-xl p-6 h-full flex flex-col">
             {/* Page Title */}
             <div className="flex items-center justify-between mb-6">
-              <h1 className="text-[#0088FF] text-[20px] font-semibold">프롬포트 API 설정</h1>
+              <h1 className="text-[#0088FF] text-[20px] font-semibold">
+                프롬포트 API 설정
+              </h1>
             </div>
 
             {/* Description */}
@@ -189,29 +212,29 @@ o 시사점/액션 아이템: 논의에서 도출된 시사점, 개선점, 후�
             <div className="flex gap-2 mb-6 border-b border-[#dee2e6]">
               <button
                 type="button"
-                onClick={() => handleTabChange('advanced')}
+                onClick={() => handleTabChange("advanced")}
                 className={`px-4 py-3 font-medium text-[14px] transition-colors relative ${
-                  activeTab === 'advanced'
-                    ? 'text-[#0088FF]'
-                    : 'text-[#868e96] hover:text-[#495057]'
+                  activeTab === "advanced"
+                    ? "text-[#0088FF]"
+                    : "text-[#868e96] hover:text-[#495057]"
                 }`}
               >
                 Advanced 프롬포트 관리
-                {activeTab === 'advanced' && (
+                {activeTab === "advanced" && (
                   <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#0088FF]" />
                 )}
               </button>
               <button
                 type="button"
-                onClick={() => handleTabChange('summary')}
+                onClick={() => handleTabChange("summary")}
                 className={`px-4 py-3 font-medium text-[14px] transition-colors relative ${
-                  activeTab === 'summary'
-                    ? 'text-[#0088FF]'
-                    : 'text-[#868e96] hover:text-[#495057]'
+                  activeTab === "summary"
+                    ? "text-[#0088FF]"
+                    : "text-[#868e96] hover:text-[#495057]"
                 }`}
               >
                 요약 생성 프롬포트 관리
-                {activeTab === 'summary' && (
+                {activeTab === "summary" && (
                   <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#0088FF]" />
                 )}
               </button>
@@ -258,10 +281,10 @@ o 시사점/액션 아이템: 논의에서 도출된 시사점, 개선점, 후�
                 onChange={(e) => setCurrentPrompt(e.target.value)}
                 className={`flex-1 w-full px-4 py-3 border rounded-lg resize-none text-[14px] text-[#212529] leading-[1.6] ${
                   isEditing
-                    ? 'border-[#0088FF] focus:outline-none focus:ring-2 focus:ring-[#0088FF] focus:border-transparent bg-white'
-                    : 'border-[#ced4da] bg-[#f8f9fa] cursor-not-allowed'
+                    ? "border-[#0088FF] focus:outline-none focus:ring-2 focus:ring-[#0088FF] focus:border-transparent bg-white"
+                    : "border-[#ced4da] bg-[#f8f9fa] cursor-not-allowed"
                 }`}
-                placeholder="프롬포���를 입력하세요..."
+                placeholder="프롬포트를 입력하세요..."
                 readOnly={!isEditing}
               />
 
@@ -276,8 +299,9 @@ o 시사점/액션 아이템: 논의에서 도출된 시사점, 개선점, 후�
             {/* Help text */}
             <div className="mt-4 pt-4 border-t border-[#dee2e6]">
               <p className="text-[12px] text-[#868e96] leading-[1.5]">
-                💡 프롬포트는 AI가 회의록을 생성할 때 참고하는 지침입니다. 
-                원하는 형식과 내용을 명확하게 작성하면 더 나은 결과를 얻을 수 있습니다.
+                💡 프롬포트는 AI가 회의록을 생성할 때 참고하는 지침입니다.
+                원하는 형식과 내용을 명확하게 작성하면 더 나은 결과를 얻을 수
+                있습니다.
               </p>
             </div>
           </div>

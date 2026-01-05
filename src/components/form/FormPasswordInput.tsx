@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { UseFormRegister, FieldError } from 'react-hook-form';
-import { Eye, EyeOff, Lock } from 'lucide-react';
+import { useState } from "react";
+import { UseFormRegister, FieldError } from "react-hook-form";
+import { Eye, EyeOff, Lock } from "lucide-react";
 
 interface FormPasswordInputProps {
   label: string;
@@ -23,16 +23,16 @@ interface FormPasswordInputProps {
 /**
  * React Hook Form용 비밀번호 Input 컴포넌트
  */
-export function FormPasswordInput({ 
-  label, 
-  name, 
-  register, 
-  error, 
+export function FormPasswordInput({
+  label,
+  name,
+  register,
+  error,
   placeholder,
   required,
   helpText,
   showStrength,
-  strength
+  strength,
 }: FormPasswordInputProps) {
   const [showPassword, setShowPassword] = useState(false);
 
@@ -45,12 +45,12 @@ export function FormPasswordInput({
       <div className="relative">
         <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
         <input
-          type={showPassword ? 'text' : 'password'}
+          type={showPassword ? "text" : "password"}
           {...register(name)}
           className={`w-full pl-10 pr-12 py-3 border ${
-            error 
-              ? 'border-error focus:ring-error' 
-              : 'border-neutral-300 focus:ring-brand-primary'
+            error
+              ? "border-error focus:ring-error"
+              : "border-neutral-300 focus:ring-brand-primary"
           } rounded-lg focus:ring-2 focus:border-transparent transition-colors`}
           placeholder={placeholder}
         />
@@ -66,32 +66,21 @@ export function FormPasswordInput({
           )}
         </button>
       </div>
-      
-      {error && (
-        <p className="text-error mt-1 text-sm">{error.message}</p>
-      )}
-      
+
+      {error && <p className="text-error mt-1 text-sm">{error.message}</p>}
+
       {showStrength && strength && !error && (
         <div className="mt-2 space-y-1">
-          <StrengthIndicator 
-            label="8자 이상" 
-            valid={strength.hasMinLength} 
-          />
-          <StrengthIndicator 
-            label="영문 포함" 
-            valid={strength.hasLetter} 
-          />
-          <StrengthIndicator 
-            label="숫자 포함" 
-            valid={strength.hasNumber} 
-          />
-          <StrengthIndicator 
-            label="특수문자 포함" 
-            valid={strength.hasSpecial} 
+          <StrengthIndicator label="8자 이상" valid={strength.hasMinLength} />
+          <StrengthIndicator label="영문 포함" valid={strength.hasLetter} />
+          <StrengthIndicator label="숫자 포함" valid={strength.hasNumber} />
+          <StrengthIndicator
+            label="특수문자 포함"
+            valid={strength.hasSpecial}
           />
         </div>
       )}
-      
+
       {helpText && !error && !showStrength && (
         <p className="text-neutral-500 mt-1 text-sm">{helpText}</p>
       )}
@@ -99,14 +88,24 @@ export function FormPasswordInput({
   );
 }
 
-function StrengthIndicator({ label, valid }: { label: string; valid: boolean }) {
+function StrengthIndicator({
+  label,
+  valid,
+}: {
+  label: string;
+  valid: boolean;
+}) {
   return (
-    <div className={`flex items-center gap-2 text-sm ${
-      valid ? 'text-success' : 'text-neutral-500'
-    }`}>
-      <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
-        valid ? 'bg-success border-success' : 'border-neutral-300'
-      }`}>
+    <div
+      className={`flex items-center gap-2 text-sm ${
+        valid ? "text-success" : "text-neutral-500"
+      }`}
+    >
+      <div
+        className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
+          valid ? "bg-success border-success" : "border-neutral-300"
+        }`}
+      >
         {valid && <span className="text-white text-xs">✓</span>}
       </div>
       {label}

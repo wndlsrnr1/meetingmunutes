@@ -12,7 +12,7 @@ const axiosInstance = axios.create({
 // 요청 인터셉터: 모든 요청에 토큰 추가
 axiosInstance.interceptors.request.use(
   function (config: InternalAxiosRequestConfig) {
-    const token = localStorage.getItem('accessToken');
+    const token = localStorage.getItem("accessToken");
 
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
@@ -31,17 +31,19 @@ axiosInstance.interceptors.response.use(
     return response;
   },
   async function (error: AxiosError) {
-    const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
+    const originalRequest = error.config as InternalAxiosRequestConfig & {
+      _retry?: boolean;
+    };
 
     // 401 에러이고 재시도하지 않은 경우
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true;
 
       try {
-        const refreshToken = localStorage.getItem('refreshToken');
+        const refreshToken = localStorage.getItem("refreshToken");
 
         if (!refreshToken) {
-          throw new Error('No refresh token');
+          throw new Error("No refresh token");
         }
 
         // 토큰 갱신 요청
@@ -51,7 +53,7 @@ axiosInstance.interceptors.response.use(
         );
 
         // 새 토큰 저장
-        localStorage.setItem('accessToken', data.accessToken);
+        localStorage.setItem("accessToken", data.accessToken);
 
         // 원래 요청 재시도
         if (originalRequest.headers) {
@@ -61,9 +63,9 @@ axiosInstance.interceptors.response.use(
         return axiosInstance(originalRequest);
       } catch (refreshError) {
         // 토큰 갱신 실패 시 로그아웃
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('refreshToken');
-        window.location.href = '/login';
+        localStorage.removeItem("accessToken");
+        localStorage.removeItem("refreshToken");
+        window.location.href = "/login";
         return Promise.reject(refreshError);
       }
     }

@@ -1,15 +1,27 @@
-import { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { ChevronLeft, X, Check, Eye, EyeOff, AlertCircle, LogOut } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
-import { useAppSelector, useAppDispatch } from '../../../store/hooks';
-import { useLogout } from '../../../hooks/auth/useLogout';
-import { updateUser, clearUser } from '../../../store/slices/userSlice';
-import { useUpdateProfile, useUploadProfileImage, useDeleteAccount } from '../../../hooks/user/useUser';
-import { alert, confirm } from '../../../utils/alertService';
-import svgPaths from '../../../imports/svg-ut6neqta1i';
-import svgPathsProfile from '../../../imports/svg-tmpp8oqopu';
-import logoImg from '@/assets/219813deda7d218c030e490612865690a2081f47.png';
+import { useEffect, useState } from "react";
+import { useForm } from "react-hook-form";
+import {
+  ChevronLeft,
+  X,
+  Check,
+  Eye,
+  EyeOff,
+  AlertCircle,
+  LogOut,
+} from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { useAppSelector, useAppDispatch } from "../../../store/hooks";
+import { useLogout } from "../../../hooks/auth/useLogout";
+import { updateUser, clearUser } from "../../../store/slices/userSlice";
+import {
+  useUpdateProfile,
+  useUploadProfileImage,
+  useDeleteAccount,
+  useChangePassword,
+} from "../../../hooks/user/useUser";
+import { alert, confirm } from "../../../utils/alertService";
+import svgPaths from "../../../imports/svg-ut6neqta1i";
+import svgPathsProfile from "../../../imports/svg-tmpp8oqopu";
 
 interface ProfileFormData {
   name: string;
@@ -28,24 +40,25 @@ export default function ProfilePage() {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const { mutate: logout } = useLogout();
-  const user = useAppSelector(state => state.user.currentUser);
+  const user = useAppSelector((state) => state.user.currentUser);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  
-  const { 
-    register, 
-    handleSubmit, 
+
+  const {
+    register,
+    handleSubmit,
     setValue,
-    formState: { errors, isSubmitting } 
+    watch,
+    formState: { errors, isSubmitting },
   } = useForm<ProfileFormData>({
     defaultValues: {
-      name: user?.name || '',
-      email: user?.email || '',
-      phone: user?.phone || '',
-      profileImage: user?.profileImage
-    }
+      name: user?.name || "",
+      email: user?.email || "",
+      phone: user?.phone || "",
+      profileImage: user?.profileImage,
+    },
   });
 
   const {
@@ -53,42 +66,61 @@ export default function ProfilePage() {
     handleSubmit: handlePasswordSubmit,
     watch: watchPassword,
     reset: resetPassword,
-    formState: { errors: passwordErrors }
+    formState: { errors: passwordErrors },
   } = useForm<PasswordChangeData>();
 
   const { mutate: updateProfile, isPending: isUpdating } = useUpdateProfile();
-  const { mutate: uploadImage, isPending: isUploading } = useUploadProfileImage();
+  const { mutate: uploadImage, isPending: isUploading } =
+    useUploadProfileImage();
   const { mutate: deleteAccount, isPending: isDeleting } = useDeleteAccount();
+  const { mutate: changePassword, isPending: isChangingPassword } =
+    useChangePassword();
 
   // Password validation regex - 8자 이상, 영문, 숫자, 특수문자 포함
-  const passwordRegex = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[@$!%*#?&])[A-Za-z\d@$!%*#?&]{8,}$/;
+  const passwordRegex =
+    /^(?=.*[A-Za-z])(?=.*\d)(?=.*[@$!%*#?&])[A-Za-z\d@$!%*#?&]{8,}$/;
 
   // Watch password values
-  const newPassword = watchPassword('newPassword');
-  const confirmPassword = watchPassword('confirmPassword');
-  
+  const newPassword = watchPassword("newPassword");
+  const confirmPassword = watchPassword("confirmPassword");
+
   // Check if passwords match and new password is valid
   const isPasswordValid = newPassword && passwordRegex.test(newPassword);
-  const doPasswordsMatch = newPassword && confirmPassword && newPassword === confirmPassword && isPasswordValid;
-  
+  const doPasswordsMatch =
+    newPassword &&
+    confirmPassword &&
+    newPassword === confirmPassword &&
+    isPasswordValid;
+
   // Update form when user data changes
   useEffect(() => {
     if (user) {
-      setValue('name', user.name);
-      setValue('email', user.email);
-      setValue('phone', user.phone);
-      setValue('profileImage', user.profileImage);
+      console.log("ProfilePage - User data:", user);
+      console.log("ProfilePage - User email:", user.email);
+      setValue("name", user.name);
+      setValue("email", user.email);
+      setValue("phone", user.phone);
+      setValue("profileImage", user.profileImage);
     }
   }, [user, setValue]);
+
+  // Watch form values for debugging
+  const formEmail = watch("email");
+  const formName = watch("name");
+  const formPhone = watch("phone");
+
+  useEffect(() => {
+    console.log("ProfilePage - Form email value:", formEmail);
+  }, [formEmail]);
 
   const onSubmit = (data: ProfileFormData) => {
     updateProfile(data, {
       onSuccess: async (updatedUser) => {
         dispatch(updateUser(updatedUser));
-        await alert('프로필이 저장되었습니다.');
+        await alert("프로필이 저장되었습니다.");
       },
       onError: async () => {
-        await alert('프로필 저장에 실패했습니다.');
+        await alert("프로필 저장에 실패했습니다.");
       },
     });
   };
@@ -98,11 +130,11 @@ export default function ProfilePage() {
     if (file) {
       uploadImage(file, {
         onSuccess: (imageUrl) => {
-          setValue('profileImage', imageUrl);
+          setValue("profileImage", imageUrl);
           dispatch(updateUser({ profileImage: imageUrl }));
         },
         onError: async () => {
-          await alert('이미지 업로드에 실패했습니다.');
+          await alert("이미지 업로드에 실패했습니다.");
         },
       });
     }
@@ -110,27 +142,34 @@ export default function ProfilePage() {
 
   const onPasswordSubmit = async (data: PasswordChangeData) => {
     if (data.newPassword !== data.confirmPassword) {
-      await alert('새 비밀번호가 일치하지 않습니다.');
+      await alert("새 비밀번호가 일치하지 않습니다.");
       return;
     }
 
-    // TODO: Implement password change API call
-    // For now, just show success message
-    await alert('비밀번호가 변경되었습니다.');
-    setShowPasswordModal(false);
-    resetPassword();
+    changePassword(data, {
+      onSuccess: () => {
+        setShowPasswordModal(false);
+        resetPassword();
+        alert("비밀번호가 변경되었습니다.");
+      },
+      onError: async () => {
+        await alert("비밀번호 변경에 실패했습니다.");
+      },
+    });
   };
 
   const handleDeleteAccount = async () => {
-    const confirmed = await confirm('정말 탈퇴하시겠어요?\n\n탈퇴 버튼 선택 시, 계정은 삭제되어 복구되지 않습니다.');
+    const confirmed = await confirm(
+      "정말 탈퇴하시겠어요?\n\n탈퇴 버튼 선택 시, 계정은 삭제되어 복구되지 않습니다."
+    );
     if (confirmed) {
       deleteAccount(undefined, {
         onSuccess: () => {
           dispatch(clearUser());
-          navigate('/login');
+          navigate("/login");
         },
         onError: async () => {
-          await alert('계정 삭제에 실패했습니다.');
+          await alert("계정 삭제에 실패했습니다.");
         },
       });
     }
@@ -144,26 +183,43 @@ export default function ProfilePage() {
       <div className="flex items-center justify-between px-4 pt-4 pb-3">
         <button
           type="button"
-          onClick={() => navigate('/main')}
+          onClick={() => navigate("/main")}
           className="flex items-center"
         >
-          <img 
-            src={logoImg} 
-            alt="Core Meet Logo" 
+          <img
+            src="/coremeetlogo.png"
+            alt="Core Meet Logo"
             className="h-[50px] w-auto object-contain"
           />
         </button>
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => navigate('/profile')}
+            onClick={() => navigate("/profile")}
             className="w-6 h-6 flex items-center justify-center"
             aria-label="프로필"
           >
             <div className="w-6 h-6">
-              <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 24 24">
-                <path d={svgPathsProfile.p82039c0} stroke="#111111" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-                <path d={svgPathsProfile.p2c19cb00} stroke="#111111" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+              <svg
+                className="block size-full"
+                fill="none"
+                preserveAspectRatio="none"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  d={svgPathsProfile.p82039c0}
+                  stroke="#111111"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                />
+                <path
+                  d={svgPathsProfile.p2c19cb00}
+                  stroke="#111111"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                />
               </svg>
             </div>
           </button>
@@ -185,12 +241,33 @@ export default function ProfilePage() {
           <div className="relative">
             <div className="w-[110px] h-[110px] bg-[#d9e9f6] rounded-full flex items-center justify-center overflow-hidden">
               {user.profileImage ? (
-                <img src={user.profileImage} alt="Profile" className="w-full h-full object-cover" />
+                <img
+                  src={user.profileImage}
+                  alt="Profile"
+                  className="w-full h-full object-cover"
+                />
               ) : (
                 <div className="w-[70px] h-[70px]">
-                  <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 70 70">
-                    <path d={svgPaths.p26c06180} stroke="#0088FF" strokeLinecap="round" strokeLinejoin="round" strokeWidth="6" />
-                    <path d={svgPaths.p2ff16e80} stroke="#0088FF" strokeLinecap="round" strokeLinejoin="round" strokeWidth="6" />
+                  <svg
+                    className="block size-full"
+                    fill="none"
+                    preserveAspectRatio="none"
+                    viewBox="0 0 70 70"
+                  >
+                    <path
+                      d={svgPaths.p26c06180}
+                      stroke="#0088FF"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="6"
+                    />
+                    <path
+                      d={svgPaths.p2ff16e80}
+                      stroke="#0088FF"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="6"
+                    />
                   </svg>
                 </div>
               )}
@@ -200,9 +277,26 @@ export default function ProfilePage() {
                 <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
               ) : (
                 <div className="w-6 h-6">
-                  <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 24 24">
-                    <path d={svgPaths.p384a6400} stroke="white" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-                    <path d={svgPaths.p34666400} stroke="white" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+                  <svg
+                    className="block size-full"
+                    fill="none"
+                    preserveAspectRatio="none"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      d={svgPaths.p384a6400}
+                      stroke="white"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="2"
+                    />
+                    <path
+                      d={svgPaths.p34666400}
+                      stroke="white"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="2"
+                    />
                   </svg>
                 </div>
               )}
@@ -224,7 +318,8 @@ export default function ProfilePage() {
           </label>
           <input
             type="text"
-            {...register('name', { required: true })}
+            value={formName || ""}
+            onChange={(e) => setValue("name", e.target.value)}
             placeholder="홍길동"
             className="w-full h-[44px] px-[10px] py-[12px] rounded-[8px] border border-[#868e96] text-[14px] text-[#111] placeholder:text-[#868e96] focus:border-[#0088FF] focus:outline-none transition-colors bg-white tracking-[0.25px]"
           />
@@ -238,7 +333,8 @@ export default function ProfilePage() {
           <div className="relative">
             <input
               type="email"
-              {...register('email')}
+              value={formEmail || ""}
+              onChange={(e) => setValue("email", e.target.value)}
               placeholder="example@example.com"
               disabled
               className="w-full h-[44px] px-[10px] py-[12px] pr-10 rounded-[8px] border border-[#868e96] text-[14px] text-[#111] placeholder:text-[#868e96] bg-[#f8f9fa] cursor-not-allowed tracking-[0.25px]"
@@ -247,7 +343,7 @@ export default function ProfilePage() {
               <Check className="w-3 h-3 text-white" strokeWidth={3} />
             </div>
           </div>
-          <p className="text-[12px] text-[#ff6b6b] mt-1.5">이메일은 변경할 수 없습니다</p>
+          {/* 이메일 변경 불가 메시지 제거 */}
         </div>
 
         {/* Phone */}
@@ -257,7 +353,8 @@ export default function ProfilePage() {
           </label>
           <input
             type="tel"
-            {...register('phone')}
+            value={formPhone || ""}
+            onChange={(e) => setValue("phone", e.target.value)}
             placeholder="010-0000-0000"
             className="w-full h-[44px] px-[10px] py-[12px] rounded-[8px] border border-[#868e96] text-[14px] text-[#111] placeholder:text-[#868e96] focus:border-[#0088FF] focus:outline-none transition-colors bg-white tracking-[0.25px]"
           />
@@ -271,12 +368,13 @@ export default function ProfilePage() {
             onClick={() => setShowPasswordModal(true)}
             className="relative flex-1 h-[52px] rounded-full flex items-center justify-center overflow-hidden"
             style={{
-              boxShadow: '0px 0px 2px 0px rgba(0,0,0,0.1), 0px 1px 8px 0px rgba(0,0,0,0.12)'
+              boxShadow:
+                "0px 0px 2px 0px rgba(0,0,0,0.1), 0px 1px 8px 0px rgba(0,0,0,0.12)",
             }}
           >
             {/* Background */}
             <div className="absolute inset-0 rounded-full bg-white border border-[#0088FF]"></div>
-            
+
             {/* Text */}
             <span className="relative text-[#0088FF] text-[16px] font-medium z-10">
               비밀번호 변경
@@ -289,15 +387,16 @@ export default function ProfilePage() {
             disabled={isUpdating || isUploading || isSubmitting}
             className="relative flex-1 h-[52px] rounded-full flex items-center justify-center disabled:opacity-50 overflow-hidden"
             style={{
-              boxShadow: '0px 0px 2px 0px rgba(0,0,0,0.1), 0px 1px 8px 0px rgba(0,0,0,0.12)'
+              boxShadow:
+                "0px 0px 2px 0px rgba(0,0,0,0.1), 0px 1px 8px 0px rgba(0,0,0,0.12)",
             }}
           >
             {/* Liquid Glass Background */}
             <div className="absolute inset-0 rounded-full bg-[#0088FF]"></div>
-            
+
             {/* Text */}
             <span className="relative text-white text-[16px] font-medium z-10">
-              {isUpdating || isSubmitting ? '저장 중...' : '저장하기'}
+              {isUpdating || isSubmitting ? "저장 중..." : "저장하기"}
             </span>
           </button>
         </div>
@@ -310,7 +409,7 @@ export default function ProfilePage() {
             disabled={isDeleting}
             className="text-[#ff6b6b] text-[16px] font-medium hover:text-[#fa5252] transition-colors disabled:opacity-50"
           >
-            {isDeleting ? '삭제 중...' : '회원탈퇴'}
+            {isDeleting ? "삭제 중..." : "회원탈퇴"}
           </button>
         </div>
       </form>
@@ -334,7 +433,10 @@ export default function ProfilePage() {
                 <X className="w-6 h-6" />
               </button>
             </div>
-            <form onSubmit={handlePasswordSubmit(onPasswordSubmit)} className="space-y-4">
+            <form
+              onSubmit={handlePasswordSubmit(onPasswordSubmit)}
+              className="space-y-4"
+            >
               <div>
                 <label className="block text-[14px] text-[#0088FF] mb-2 tracking-[0.25px] font-medium">
                   현재 비밀번호
@@ -342,7 +444,7 @@ export default function ProfilePage() {
                 <div className="relative">
                   <input
                     type={showCurrentPassword ? "text" : "password"}
-                    {...registerPassword('currentPassword', { required: true })}
+                    {...registerPassword("currentPassword", { required: true })}
                     placeholder="현재 비밀번호 입력"
                     className="w-full h-[44px] px-[10px] py-[12px] rounded-[8px] border border-[#e9ecef] text-[14px] text-[#111] placeholder:text-[#adb5bd] focus:border-[#0088FF] focus:outline-none transition-colors bg-white tracking-[0.25px]"
                   />
@@ -371,9 +473,11 @@ export default function ProfilePage() {
                 <div className="relative">
                   <input
                     type={showNewPassword ? "text" : "password"}
-                    {...registerPassword('newPassword', { 
-                      required: '새 비밀번호를 입력하세요.',
-                      validate: (value) => passwordRegex.test(value) || '비밀번호 조건을 만족하지 않습니다.'
+                    {...registerPassword("newPassword", {
+                      required: "새 비밀번호를 입력하세요.",
+                      validate: (value) =>
+                        passwordRegex.test(value) ||
+                        "비밀번호 조건을 만족하지 않습니다.",
                     })}
                     placeholder="새 비밀번호 입력"
                     className="w-full h-[44px] px-[10px] py-[12px] pr-[80px] rounded-[8px] border border-[#e9ecef] text-[14px] text-[#111] placeholder:text-[#adb5bd] focus:border-[#0088FF] focus:outline-none transition-colors bg-white tracking-[0.25px]"
@@ -396,7 +500,8 @@ export default function ProfilePage() {
                   </div>
                 </div>
                 <p className="text-[#868e96] text-[11px] mt-1.5">
-                  * 비밀번호는 8자리 이상 영문,숫자,특수문자가 포함되어야 합니다.
+                  * 비밀번호는 8자리 이상 영문,숫자,특수문자가 포함되어야
+                  합니다.
                 </p>
                 {passwordErrors.newPassword && (
                   <p className="text-[#ff6b6b] text-[12px] mt-1">
@@ -411,18 +516,23 @@ export default function ProfilePage() {
                 <div className="relative">
                   <input
                     type={showConfirmPassword ? "text" : "password"}
-                    {...registerPassword('confirmPassword', { required: true })}
+                    {...registerPassword("confirmPassword", { required: true })}
                     placeholder="새 비밀번호 확인"
                     className="w-full h-[44px] px-[10px] py-[12px] pr-[80px] rounded-[8px] border border-[#e9ecef] text-[14px] text-[#111] placeholder:text-[#adb5bd] focus:border-[#0088FF] focus:outline-none transition-colors bg-white tracking-[0.25px]"
                   />
                   <div className="absolute top-0 right-0 h-full flex items-center gap-1">
                     {doPasswordsMatch && (
-                      <Check className="w-5 h-5 text-[#51cf66]" strokeWidth={2.5} />
+                      <Check
+                        className="w-5 h-5 text-[#51cf66]"
+                        strokeWidth={2.5}
+                      />
                     )}
                     <button
                       type="button"
                       className="px-3 flex items-center"
-                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                      onClick={() =>
+                        setShowConfirmPassword(!showConfirmPassword)
+                      }
                     >
                       {showConfirmPassword ? (
                         <Eye className="w-5 h-5 text-[#0088FF]" />
@@ -437,23 +547,27 @@ export default function ProfilePage() {
                     새 비밀번호를 확인하세요.
                   </p>
                 )}
-                {newPassword && confirmPassword && newPassword !== confirmPassword && !passwordErrors.confirmPassword && (
-                  <p className="text-[#ff6b6b] text-[12px] mt-1">
-                    비밀번호가 일치하지 않습니다.
-                  </p>
-                )}
+                {newPassword &&
+                  confirmPassword &&
+                  newPassword !== confirmPassword &&
+                  !passwordErrors.confirmPassword && (
+                    <p className="text-[#ff6b6b] text-[12px] mt-1">
+                      비밀번호가 일치하지 않습니다.
+                    </p>
+                  )}
               </div>
               <div className="flex justify-center pt-4">
                 <button
                   type="submit"
                   className="relative w-full h-[52px] rounded-full flex items-center justify-center disabled:opacity-50 overflow-hidden"
                   style={{
-                    boxShadow: '0px 0px 2px 0px rgba(0,0,0,0.1), 0px 1px 8px 0px rgba(0,0,0,0.12)'
+                    boxShadow:
+                      "0px 0px 2px 0px rgba(0,0,0,0.1), 0px 1px 8px 0px rgba(0,0,0,0.12)",
                   }}
                 >
                   {/* Liquid Glass Background */}
                   <div className="absolute inset-0 rounded-full bg-[#0088FF]"></div>
-                  
+
                   {/* Text */}
                   <span className="relative text-white text-[17px] font-medium z-10">
                     변경하기

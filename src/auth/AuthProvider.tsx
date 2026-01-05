@@ -1,13 +1,15 @@
-import { createContext, useContext, ReactNode } from "react";
+import { createContext, useContext, ReactNode, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "react-router-dom";
-import $axios from "@/api/controller";
-import { Profile } from "@/api/modules/accounts";
+import $axios from "../api/controller";
+import { useAppDispatch } from "../store/hooks";
+import { setUser, clearUser } from "../store/slices/userSlice";
+import { User } from "../api/modules/user";
 
 interface AuthContextValue {
   isLogin: boolean;
   isStaff: boolean;
-  profile: Profile | null;
+  profile: User | null;
   isLoading: boolean;
 }
 
@@ -32,28 +34,42 @@ interface AuthProviderProps {
 
 export function AuthProvider({ children }: AuthProviderProps) {
   const location = useLocation();
+  const dispatch = useAppDispatch();
   const pathname = location.pathname;
   const isLoginPath = pathname === "/login" || pathname.startsWith("/login/");
+  const isSignupPath =
+    pathname === "/signup" || pathname.startsWith("/signup/");
+  const isFindPath = pathname.startsWith("/find-");
+  const isPublicPath = isLoginPath || isSignupPath || isFindPath;
 
   const {
     data: profile,
     isLoading,
     isError,
   } = useQuery({
-    ...$axios.accounts.getProfile(),
+    ...$axios.user.getProfile(), // 새 API 사용
     staleTime: 5 * 60 * 1000,
     retry: 1,
-    enabled: !isLoginPath,
+    enabled: !isPublicPath, // 공개 페이지에서는 조회하지 않음
   });
 
+  // 사용자 정보를 Redux store에 동기화
+  useEffect(() => {
+    if (profile) {
+      dispatch(setUser(profile));
+    } else if (isError) {
+      dispatch(clearUser());
+    }
+  }, [profile, isError, dispatch]);
+
   const isLogin = !isError && !!profile;
-  const isStaff = isLogin && !!profile?.is_staff;
+  const isStaff = false; // 백엔드에 is_staff 필드가 없으면 false
 
   const value: AuthContextValue = {
     isLogin,
     isStaff,
     profile: profile ?? null,
-    isLoading: isLoginPath ? false : isLoading,
+    isLoading: isPublicPath ? false : isLoading,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

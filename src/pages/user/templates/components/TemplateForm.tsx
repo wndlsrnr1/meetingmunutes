@@ -8,9 +8,10 @@ interface TemplateFormData {
   sections: Array<{ name: string; selected: boolean }>;
   isDefault: boolean;
   logoPreview?: string;
-  logoPositions?: string[]; // 여러 위치 선택 가능
+  logoFile?: File; // 파일 객체 추가
+  logoPosition?: string; // 단일 위치
   authorEmail?: string;
-  recipientEmails?: string[]; // 회의록 수신자 이메일 목록
+  emailRecipients?: string[]; // 필드명 변경
 }
 
 type TemplateFormAction =
@@ -22,10 +23,11 @@ type TemplateFormAction =
         | "department"
         | "isDefault"
         | "logoPreview"
-        | "logoPositions"
+        | "logoFile"
+        | "logoPosition"
         | "authorEmail"
-        | "recipientEmails";
-      value: string | boolean | string[];
+        | "emailRecipients";
+      value: string | boolean | string[] | File;
     }
   | { type: "ADD_SECTION" }
   | { type: "UPDATE_SECTION"; index: number; value: string }
@@ -53,7 +55,7 @@ export default function TemplateForm({
   const [logoPreview, setLogoPreview] = useState<string | null>(
     formData.logoPreview || null
   );
-  const logoPositions = formData.logoPositions || ["top-left"];
+  const logoPosition = formData.logoPosition || "top-left";
 
   const handleLogoClick = () => {
     fileInputRef.current?.click();
@@ -71,6 +73,7 @@ export default function TemplateForm({
           field: "logoPreview",
           value: preview,
         });
+        dispatch({ type: "UPDATE_FIELD", field: "logoFile", value: file });
       };
       reader.readAsDataURL(file);
     }
@@ -79,49 +82,43 @@ export default function TemplateForm({
   const handleRemoveLogo = () => {
     setLogoPreview(null);
     dispatch({ type: "UPDATE_FIELD", field: "logoPreview", value: "" });
+    dispatch({ type: "UPDATE_FIELD", field: "logoFile", value: null });
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
   };
 
   const handleLogoPositionChange = (position: string) => {
-    const newPositions = logoPositions.includes(position)
-      ? logoPositions.filter((p) => p !== position)
-      : [...logoPositions, position];
-    dispatch({
-      type: "UPDATE_FIELD",
-      field: "logoPositions",
-      value: newPositions,
-    });
+    dispatch({ type: "UPDATE_FIELD", field: "logoPosition", value: position });
   };
 
   // 수신자 이메일 핸들러
-  const recipientEmails = formData.recipientEmails || [];
+  const emailRecipients = formData.emailRecipients || [];
 
   const handleAddRecipient = () => {
-    const newRecipients = [...recipientEmails, ""];
+    const newRecipients = [...emailRecipients, ""];
     dispatch({
       type: "UPDATE_FIELD",
-      field: "recipientEmails",
+      field: "emailRecipients",
       value: newRecipients,
     });
   };
 
   const handleRemoveRecipient = (index: number) => {
-    const newRecipients = recipientEmails.filter((_, i) => i !== index);
+    const newRecipients = emailRecipients.filter((_, i) => i !== index);
     dispatch({
       type: "UPDATE_FIELD",
-      field: "recipientEmails",
+      field: "emailRecipients",
       value: newRecipients,
     });
   };
 
   const handleRecipientChange = (index: number, value: string) => {
-    const newRecipients = [...recipientEmails];
+    const newRecipients = [...emailRecipients];
     newRecipients[index] = value;
     dispatch({
       type: "UPDATE_FIELD",
-      field: "recipientEmails",
+      field: "emailRecipients",
       value: newRecipients,
     });
   };
@@ -295,7 +292,7 @@ export default function TemplateForm({
               { key: "bottom-center", label: "하단 중" },
               { key: "bottom-right", label: "하단 우" },
             ].map((position) => {
-              const isSelected = logoPositions.includes(position.key);
+              const isSelected = logoPosition === position.key;
               return (
                 <button
                   key={position.key}
@@ -329,8 +326,8 @@ export default function TemplateForm({
         <div>
           <label className="block text-gray-700 mb-2">회의록 수신자</label>
           <div className="space-y-2">
-            {recipientEmails.length > 0
-              ? recipientEmails.map((email, index) => (
+            {emailRecipients.length > 0
+              ? emailRecipients.map((email, index) => (
                   <div key={index} className="flex gap-2 items-center">
                     <input
                       type="email"

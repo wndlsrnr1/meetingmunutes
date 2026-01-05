@@ -20,7 +20,7 @@ import {
 } from "../../../hooks/auth/useSignup";
 import { alert } from "../../../utils/alertService";
 import { validatePasswordDetailed } from "../../../utils/formValidation";
-import logoImg from "@/assets/219813deda7d218c030e490612865690a2081f47.png";
+import { ImageWithFallback } from "../../../components/figma/ImageWithFallback";
 import { useState } from "react";
 
 // Types
@@ -30,11 +30,18 @@ interface SignupState {
   step: Step;
   email: string;
   timeLeft: number;
+  terms: boolean;
+  privacy: boolean;
+  age: boolean;
+  marketing: boolean;
 }
 
 type SignupAction =
   | { type: "SET_EMAIL"; email: string }
-  | { type: "GO_TO_EMAIL" }
+  | {
+      type: "GO_TO_EMAIL";
+      agreements: { terms: boolean; privacy: boolean; marketing: boolean };
+    }
   | { type: "GO_TO_VERIFICATION" }
   | { type: "GO_TO_PASSWORD" }
   | { type: "GO_TO_COMPLETE" }
@@ -47,6 +54,10 @@ const initialState: SignupState = {
   step: "terms",
   email: "",
   timeLeft: 600, // 10분 = 600초
+  terms: false,
+  privacy: false,
+  age: false,
+  marketing: false,
 };
 
 // Reducer
@@ -56,7 +67,14 @@ function signupReducer(state: SignupState, action: SignupAction): SignupState {
       return { ...state, email: action.email };
 
     case "GO_TO_EMAIL":
-      return { ...state, step: "email" };
+      return {
+        ...state,
+        step: "email",
+        terms: action.agreements.terms,
+        privacy: action.agreements.privacy,
+        marketing: action.agreements.marketing,
+        age: true,
+      };
 
     case "GO_TO_VERIFICATION":
       return { ...state, step: "verification", timeLeft: 600 };
@@ -149,7 +167,7 @@ export default function SignupPage() {
     if (state.step !== "verification") return;
 
     if (state.timeLeft === 0) {
-      alert("인증 시간이 초과되었습니다. 다시 시도해주세요.").then(() => {
+      alert("인증 시간이 초과되었습니다. 다시 시도해주요.").then(() => {
         dispatch({ type: "TIMEOUT" });
       });
       return;
@@ -184,15 +202,28 @@ export default function SignupPage() {
         return;
       }
 
-      // 백엔드 연결 전: 6자리 숫자 입력 시 인증 성공 처리
-      if (data.code.length === 6 && /^\d{6}$/.test(data.code)) {
-        await alert("인증되었습니다.");
-        dispatch({ type: "GO_TO_PASSWORD" });
-        return;
-      }
-
-      // 6자리가 아니거나 숫자가 아닌 경우
-      await alert("올바른 6자리 인증번호를 입력해주세요.");
+      // 백엔드 API 호출하여 인증번호 확인
+      verifyCode(
+        { email: state.email, code: data.code },
+        {
+          onSuccess: async (isVerified) => {
+            if (isVerified) {
+              await alert("인증되었습니다.");
+              dispatch({ type: "GO_TO_PASSWORD" });
+            } else {
+              await alert("인증번호가 일치하지 않습니다.");
+            }
+          },
+          onError: async (error: any) => {
+            console.error("❌ 이메일 인증 에러:", error);
+            const errorMessage =
+              error?.response?.data?.message ||
+              error?.response?.data?.errorMessage ||
+              "인증번호 확인에 실패했습니다.";
+            await alert(errorMessage);
+          },
+        }
+      );
     }
   );
 
@@ -223,7 +254,14 @@ export default function SignupPage() {
       await alert("필수 약관에 동의해주세요.");
       return;
     }
-    dispatch({ type: "GO_TO_EMAIL" });
+    dispatch({
+      type: "GO_TO_EMAIL",
+      agreements: {
+        terms: agreements.terms,
+        privacy: agreements.privacy,
+        marketing: agreements.marketing,
+      },
+    });
   };
 
   const handlePasswordSubmit = passwordForm.handleSubmit((data) => {
@@ -237,22 +275,37 @@ export default function SignupPage() {
       return;
     }
 
-    signup(
-      {
-        email: state.email,
-        password: data.password,
-        name: "홍길동",
-        phone: "010-1234-5678",
+    const signupData = {
+      email: state.email,
+      password: data.password,
+      name: "테스사용자", // 실제로는 폼에서 입력받아야 함
+      termsOfService: state.terms,
+      privacyPolicy: state.privacy,
+      over14: state.age,
+      marketingOptIn: state.marketing,
+    };
+
+    console.log("🚀 회원가입 요청 데이터:", signupData);
+
+    signup(signupData, {
+      onSuccess: (response) => {
+        console.log("✅ 회원가입 성공:", response);
+        dispatch({ type: "GO_TO_COMPLETE" });
       },
-      {
-        onSuccess: () => {
-          dispatch({ type: "GO_TO_COMPLETE" });
-        },
-        onError: async () => {
-          await alert("회원가입에 실패했습니다.");
-        },
-      }
-    );
+      onError: async (error: any) => {
+        console.error("❌ 회원가입 에러 전체:", error);
+        console.error("❌ 에러 응답:", error?.response);
+        console.error("❌ 에러 데이터:", error?.response?.data);
+
+        const errorMessage =
+          error?.response?.data?.message ||
+          error?.response?.data?.errorMessage ||
+          error?.message ||
+          "회원가입에 실패했습니다.";
+
+        await alert(`회원가입 실패: ${errorMessage}`);
+      },
+    });
   });
 
   const handleResendCode = async () => {
@@ -280,8 +333,8 @@ export default function SignupPage() {
           </button>
 
           <div className="flex justify-center mb-6">
-            <img
-              src={logoImg}
+            <ImageWithFallback
+              src="figma:asset/219813deda7d218c030e490612865690a2081f47.png"
               alt="Core Meet Logo"
               className="w-[200px] h-auto object-contain"
             />
@@ -291,7 +344,7 @@ export default function SignupPage() {
             회원가입
           </h1>
           <p className="text-[14px] text-[#6b7280] text-center">
-            {state.step === "terms" && "Core Meet에 오신 것을 환영합니다"}
+            {state.step === "terms" && "Core Meet에 오신 을 환영합니다"}
             {state.step === "email" && "이메일 주소를 입력하세요"}
             {state.step === "verification" &&
               "이메일로 받은 인증번호를 입력하세요"}
@@ -582,7 +635,7 @@ export default function SignupPage() {
                   type="text"
                   autoComplete="off"
                   {...verificationForm.register("code", { required: true })}
-                  placeholder="6자리 인증번호"
+                  placeholder="6자리 인증번"
                   maxLength={6}
                   className="w-full h-[50px] px-4 rounded-[16px] border border-[#e9ecef] text-[14px] text-center tracking-widest text-foreground placeholder:text-[#adb5bd] focus:border-brand-primary focus:outline-none transition-colors bg-white focus:bg-white [&:-webkit-autofill]:bg-white [&:-webkit-autofill]:shadow-[0_0_0_1000px_white_inset]"
                 />

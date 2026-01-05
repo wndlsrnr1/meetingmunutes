@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { alert } from "../../../utils/alertService";
-import logoImg from "@/assets/219813deda7d218c030e490612865690a2081f47.png";
 import { ChevronLeft } from "lucide-react";
 
 interface FindIdFormData {
@@ -61,14 +60,6 @@ export default function FindIdPage() {
             <ChevronLeft className="w-6 h-6" />
             <span className="text-[15px] font-medium">뒤로 가기</span>
           </button>
-
-          <div className="flex justify-center mb-6">
-            <img
-              src={logoImg}
-              alt="Core Meet Logo"
-              className="w-[200px] h-auto object-contain"
-            />
-          </div>
 
           <h1 className="text-[24px] font-semibold text-[#111] text-center mb-2">
             아이디 찾기

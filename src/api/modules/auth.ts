@@ -1,5 +1,5 @@
-import { UseMutationOptions } from '@tanstack/react-query';
-import axiosInstance from '../axiosInstance';
+import { UseMutationOptions } from "@tanstack/react-query";
+import axiosInstance from "../axiosInstance";
 
 export interface User {
   id: string;
@@ -20,20 +20,21 @@ export interface LoginRequest {
 export interface LoginResponse {
   accessToken: string;
   refreshToken: string;
-  user: User;
 }
 
 export interface SignupRequest {
   email: string;
   password: string;
-  name: string;
-  phone: string;
+  name: string; // userName이 아니라 name!
+  termsOfService: boolean; // 이용약관 동의 (필수)
+  privacyPolicy: boolean; // 개인정보 처리 동의 (필수)
+  over14: boolean; // 만 14세 이상 (필수)
+  marketingOptIn: boolean; // 마케팅 수신 동의 (선택) - marketingIn이 아니라 marketingOptIn!
 }
 
 export interface SignupResponse {
   accessToken: string;
   refreshToken: string;
-  user: User;
 }
 
 export interface VerifyEmailRequest {
@@ -68,19 +69,43 @@ const auth = {
   /**
    * 로그인
    */
-  login: (): UseMutationOptions<LoginResponse, Error, LoginRequest, unknown> => ({
+  login: (): UseMutationOptions<
+    LoginResponse,
+    Error,
+    LoginRequest,
+    unknown
+  > => ({
     mutationFn: async (data) => {
-      const { data: result } = await axiosInstance.post<LoginResponse>('/auth/login', data);
+      const { data: result } = await axiosInstance.post<LoginResponse>(
+        "/auth/login",
+        data
+      );
       return result;
     },
   }),
 
   /**
+   * 내 정보 조회
+   */
+  getMe: async (): Promise<User> => {
+    const { data } = await axiosInstance.get<User>("/users/me");
+    return data;
+  },
+
+  /**
    * 회원가입
    */
-  signup: (): UseMutationOptions<SignupResponse, Error, SignupRequest, unknown> => ({
+  signup: (): UseMutationOptions<
+    SignupResponse,
+    Error,
+    SignupRequest,
+    unknown
+  > => ({
     mutationFn: async (data) => {
-      const { data: result } = await axiosInstance.post<SignupResponse>('/auth/signup', data);
+      const { data: result } = await axiosInstance.post<SignupResponse>(
+        "/registration/signup",
+        data
+      );
       return result;
     },
   }),
@@ -88,28 +113,47 @@ const auth = {
   /**
    * 이메일 인증 코드 전송
    */
-  sendVerificationCode: (): UseMutationOptions<void, Error, string, unknown> => ({
+  sendVerificationCode: (): UseMutationOptions<
+    void,
+    Error,
+    string,
+    unknown
+  > => ({
     mutationFn: async (email) => {
-      await axiosInstance.post('/auth/send-verification', { email });
+      await axiosInstance.post("/registration/email-verification/request", {
+        email,
+      });
     },
   }),
 
   /**
    * 이메일 인증
    */
-  verifyEmail: (): UseMutationOptions<boolean, Error, VerifyEmailRequest, unknown> => ({
+  verifyEmail: (): UseMutationOptions<
+    boolean,
+    Error,
+    VerifyEmailRequest,
+    unknown
+  > => ({
     mutationFn: async (data) => {
-      const { data: result } = await axiosInstance.post<{ success: boolean }>('/auth/verify-email', data);
-      return result.success;
+      // 204 No Content 응답 처리
+      await axiosInstance.post("/registration/email-verification/verify", data);
+      // 204 응답이 오면 성공
+      return true;
     },
   }),
 
   /**
    * 비밀번호 변경
    */
-  changePassword: (): UseMutationOptions<void, Error, ChangePasswordRequest, unknown> => ({
+  changePassword: (): UseMutationOptions<
+    void,
+    Error,
+    ChangePasswordRequest,
+    unknown
+  > => ({
     mutationFn: async (data) => {
-      await axiosInstance.post('/auth/change-password', data);
+      await axiosInstance.post("/users/password/change", data);
     },
   }),
 
@@ -118,16 +162,24 @@ const auth = {
    */
   logout: (): UseMutationOptions<void, Error, void, unknown> => ({
     mutationFn: async () => {
-      await axiosInstance.post('/auth/logout');
+      await axiosInstance.post("/auth/logout");
     },
   }),
 
   /**
    * 이메일 찾기
    */
-  findEmail: (): UseMutationOptions<FindEmailResponse, Error, FindEmailRequest, unknown> => ({
+  findEmail: (): UseMutationOptions<
+    FindEmailResponse,
+    Error,
+    FindEmailRequest,
+    unknown
+  > => ({
     mutationFn: async (data) => {
-      const { data: result } = await axiosInstance.post<FindEmailResponse>('/auth/find-email', data);
+      const { data: result } = await axiosInstance.post<FindEmailResponse>(
+        "/auth/find-email",
+        data
+      );
       return result;
     },
   }),
@@ -135,18 +187,28 @@ const auth = {
   /**
    * 비밀번호 재설정 요청
    */
-  resetPassword: (): UseMutationOptions<void, Error, ResetPasswordRequest, unknown> => ({
+  resetPassword: (): UseMutationOptions<
+    void,
+    Error,
+    ResetPasswordRequest,
+    unknown
+  > => ({
     mutationFn: async (data) => {
-      await axiosInstance.post('/auth/reset-password', data);
+      await axiosInstance.post("/auth/password/reset/request", data);
     },
   }),
 
   /**
    * 비밀번호 재설정 확인
    */
-  verifyResetPassword: (): UseMutationOptions<void, Error, VerifyResetPasswordRequest, unknown> => ({
+  verifyResetPassword: (): UseMutationOptions<
+    void,
+    Error,
+    VerifyResetPasswordRequest,
+    unknown
+  > => ({
     mutationFn: async (data) => {
-      await axiosInstance.post('/auth/verify-reset-password', data);
+      await axiosInstance.post("/auth/password/reset/confirm", data);
     },
   }),
 };

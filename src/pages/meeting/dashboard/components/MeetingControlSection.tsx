@@ -1,10 +1,25 @@
-import { useReducer } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useForm } from 'react-hook-form';
-import { Mic, Square, Calendar, Send, Clock, Users, Video, Play, Upload, FileAudio } from 'lucide-react';
-import { useMeetingRecording } from '../../../../hooks/meetings/useMeetingRecording';
-import { alert } from '../../../../utils/alertService';
-import { futureDateValidation, timeValidation, endTimeValidation } from '../../../../utils/formValidation';
+import { useReducer } from "react";
+import { useNavigate } from "react-router-dom";
+import { useForm } from "react-hook-form";
+import {
+  Mic,
+  Square,
+  Calendar,
+  Send,
+  Clock,
+  Users,
+  Video,
+  Play,
+  Upload,
+  FileAudio,
+} from "lucide-react";
+import { useMeetingRecording } from "../../../../hooks/meetings/useMeetingRecording";
+import { alert } from "../../../../utils/alertService";
+import {
+  futureDateValidation,
+  timeValidation,
+  endTimeValidation,
+} from "../../../../utils/formValidation";
 
 // State types
 interface ProcessStep {
@@ -29,37 +44,37 @@ interface MeetingControlState {
 }
 
 type MeetingControlAction =
-  | { type: 'TOGGLE_SCHEDULE_FORM' }
-  | { type: 'TOGGLE_FILE_UPLOAD' }
-  | { type: 'SET_SCHEDULE_FIELD'; field: keyof Schedule; value: string }
-  | { type: 'SUBMIT_SCHEDULE' }
-  | { type: 'CANCEL_SCHEDULE' }
-  | { type: 'SET_FILE'; file: File | null }
-  | { type: 'REMOVE_FILE' }
-  | { type: 'START_PROCESSING' }
-  | { type: 'STOP_PROCESSING' }
-  | { type: 'COMPLETE_STEP'; stepId: string }
-  | { type: 'RESET' };
+  | { type: "TOGGLE_SCHEDULE_FORM" }
+  | { type: "TOGGLE_FILE_UPLOAD" }
+  | { type: "SET_SCHEDULE_FIELD"; field: keyof Schedule; value: string }
+  | { type: "SUBMIT_SCHEDULE" }
+  | { type: "CANCEL_SCHEDULE" }
+  | { type: "SET_FILE"; file: File | null }
+  | { type: "REMOVE_FILE" }
+  | { type: "START_PROCESSING" }
+  | { type: "STOP_PROCESSING" }
+  | { type: "COMPLETE_STEP"; stepId: string }
+  | { type: "RESET" };
 
 // Initial state
 const initialState: MeetingControlState = {
   showScheduleForm: false,
   showFileUpload: false,
   schedule: {
-    date: '',
-    startTime: '',
-    endTime: '',
+    date: "",
+    startTime: "",
+    endTime: "",
   },
   uploadedFile: null,
   isProcessing: false,
   steps: [
-    { id: 'title', label: '제목 생성', completed: false },
-    { id: 'datetime', label: '날짜 및 시간 입력', completed: false },
-    { id: 'participants', label: '참석자 입력', completed: false },
-    { id: 'stt', label: 'STT 변환', completed: false },
-    { id: 'summary', label: '요약 생성', completed: false },
-    { id: 'minutes', label: '회의록 생성', completed: false },
-    { id: 'schedule', label: '일정 생성', completed: false },
+    { id: "title", label: "제목 생성", completed: false },
+    { id: "datetime", label: "날짜 및 시간 입력", completed: false },
+    { id: "participants", label: "참석자 입력", completed: false },
+    { id: "stt", label: "STT 변환", completed: false },
+    { id: "summary", label: "요약 생성", completed: false },
+    { id: "minutes", label: "회의록 생성", completed: false },
+    { id: "schedule", label: "일정 생성", completed: false },
   ],
 };
 
@@ -69,21 +84,21 @@ function meetingControlReducer(
   action: MeetingControlAction
 ): MeetingControlState {
   switch (action.type) {
-    case 'TOGGLE_SCHEDULE_FORM':
+    case "TOGGLE_SCHEDULE_FORM":
       return {
         ...state,
         showScheduleForm: !state.showScheduleForm,
         showFileUpload: false,
       };
 
-    case 'TOGGLE_FILE_UPLOAD':
+    case "TOGGLE_FILE_UPLOAD":
       return {
         ...state,
         showFileUpload: !state.showFileUpload,
         showScheduleForm: false,
       };
 
-    case 'SET_SCHEDULE_FIELD':
+    case "SET_SCHEDULE_FIELD":
       return {
         ...state,
         schedule: {
@@ -92,62 +107,62 @@ function meetingControlReducer(
         },
       };
 
-    case 'SUBMIT_SCHEDULE':
+    case "SUBMIT_SCHEDULE":
       return {
         ...state,
         showScheduleForm: false,
         schedule: {
-          date: '',
-          startTime: '',
-          endTime: '',
+          date: "",
+          startTime: "",
+          endTime: "",
         },
       };
 
-    case 'CANCEL_SCHEDULE':
+    case "CANCEL_SCHEDULE":
       return {
         ...state,
         showScheduleForm: false,
         schedule: {
-          date: '',
-          startTime: '',
-          endTime: '',
+          date: "",
+          startTime: "",
+          endTime: "",
         },
       };
 
-    case 'SET_FILE':
+    case "SET_FILE":
       return {
         ...state,
         uploadedFile: action.file,
         showFileUpload: false,
       };
 
-    case 'REMOVE_FILE':
+    case "REMOVE_FILE":
       return {
         ...state,
         uploadedFile: null,
       };
 
-    case 'START_PROCESSING':
+    case "START_PROCESSING":
       return {
         ...state,
         isProcessing: true,
       };
 
-    case 'STOP_PROCESSING':
+    case "STOP_PROCESSING":
       return {
         ...state,
         isProcessing: false,
       };
 
-    case 'COMPLETE_STEP':
+    case "COMPLETE_STEP":
       return {
         ...state,
-        steps: state.steps.map(step =>
+        steps: state.steps.map((step) =>
           step.id === action.stepId ? { ...step, completed: true } : step
         ),
       };
 
-    case 'RESET':
+    case "RESET":
       return initialState;
 
     default:
@@ -167,30 +182,36 @@ export function MeetingControlSection({
   isRecording,
   onStartRecording,
   onStopRecording,
-  onGenerateMinutes
+  onGenerateMinutes,
 }: MeetingControlSectionProps) {
   const navigate = useNavigate();
   const [state, dispatch] = useReducer(meetingControlReducer, initialState);
-  const { register, handleSubmit, formState: { errors } } = useForm<Schedule>();
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<Schedule>();
 
   const handleStartRecording = () => {
-    navigate('/recording');
+    navigate("/recording");
     onStartRecording();
   };
 
   const handleSubmitSchedule = async () => {
     const { date, startTime, endTime } = state.schedule;
-    
+
     if (date && startTime && endTime) {
-      await alert(`회의가 예약되었습니다:\n날짜: ${date}\n시작: ${startTime}\n종료: ${endTime}`);
-      dispatch({ type: 'SUBMIT_SCHEDULE' });
+      await alert(
+        `회의가 예약되었습니다:\n날짜: ${date}\n시작: ${startTime}\n종료: ${endTime}`
+      );
+      dispatch({ type: "SUBMIT_SCHEDULE" });
     }
   };
 
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (file) {
-      dispatch({ type: 'SET_FILE', file });
+      dispatch({ type: "SET_FILE", file });
     }
   };
 
@@ -237,7 +258,7 @@ export function MeetingControlSection({
       {/* Schedule Meeting */}
       <div className="pb-6 border-b border-neutral-200 mb-6 hidden lg:block flex-shrink-0">
         <button
-          onClick={() => dispatch({ type: 'TOGGLE_SCHEDULE_FORM' })}
+          onClick={() => dispatch({ type: "TOGGLE_SCHEDULE_FORM" })}
           className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-info text-white rounded-lg hover:bg-info-dark transition-colors"
         >
           <Calendar className="w-5 h-5" />
@@ -252,7 +273,11 @@ export function MeetingControlSection({
                 type="date"
                 value={state.schedule.date}
                 onChange={(e) =>
-                  dispatch({ type: 'SET_SCHEDULE_FIELD', field: 'date', value: e.target.value })
+                  dispatch({
+                    type: "SET_SCHEDULE_FIELD",
+                    field: "date",
+                    value: e.target.value,
+                  })
                 }
                 className="w-full px-2 py-1 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-brand-primary focus:border-transparent"
               />
@@ -264,7 +289,11 @@ export function MeetingControlSection({
                 type="time"
                 value={state.schedule.startTime}
                 onChange={(e) =>
-                  dispatch({ type: 'SET_SCHEDULE_FIELD', field: 'startTime', value: e.target.value })
+                  dispatch({
+                    type: "SET_SCHEDULE_FIELD",
+                    field: "startTime",
+                    value: e.target.value,
+                  })
                 }
                 className="w-full px-2 py-1 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-brand-primary focus:border-transparent"
               />
@@ -276,7 +305,11 @@ export function MeetingControlSection({
                 type="time"
                 value={state.schedule.endTime}
                 onChange={(e) =>
-                  dispatch({ type: 'SET_SCHEDULE_FIELD', field: 'endTime', value: e.target.value })
+                  dispatch({
+                    type: "SET_SCHEDULE_FIELD",
+                    field: "endTime",
+                    value: e.target.value,
+                  })
                 }
                 className="w-full px-2 py-1 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-brand-primary focus:border-transparent"
               />
@@ -290,7 +323,7 @@ export function MeetingControlSection({
                 예약 확정
               </button>
               <button
-                onClick={() => dispatch({ type: 'CANCEL_SCHEDULE' })}
+                onClick={() => dispatch({ type: "CANCEL_SCHEDULE" })}
                 className="px-4 py-2 bg-neutral-200 text-neutral-700 rounded-lg hover:bg-neutral-300 transition-colors"
               >
                 취소
@@ -303,7 +336,7 @@ export function MeetingControlSection({
       {/* File Upload */}
       <div className="pb-6 border-b border-neutral-200 mb-6 hidden lg:block flex-shrink-0">
         <button
-          onClick={() => dispatch({ type: 'TOGGLE_FILE_UPLOAD' })}
+          onClick={() => dispatch({ type: "TOGGLE_FILE_UPLOAD" })}
           className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-info text-white rounded-lg hover:bg-info-dark transition-colors"
         >
           <Upload className="w-5 h-5" />
@@ -313,7 +346,9 @@ export function MeetingControlSection({
         {state.showFileUpload && (
           <div className="mt-3 p-3 bg-neutral-50 rounded-lg space-y-2">
             <div>
-              <label className="block text-neutral-700 mb-1">오디오 파일 선택</label>
+              <label className="block text-neutral-700 mb-1">
+                오디오 파일 선택
+              </label>
               <input
                 type="file"
                 accept="audio/*"
@@ -326,10 +361,12 @@ export function MeetingControlSection({
               <div className="flex items-center justify-between">
                 <div className="flex items-center">
                   <FileAudio className="w-5 h-5 mr-2" />
-                  <span className="text-neutral-700">{state.uploadedFile.name}</span>
+                  <span className="text-neutral-700">
+                    {state.uploadedFile.name}
+                  </span>
                 </div>
                 <button
-                  onClick={() => dispatch({ type: 'REMOVE_FILE' })}
+                  onClick={() => dispatch({ type: "REMOVE_FILE" })}
                   className="text-error hover:text-error-dark"
                 >
                   삭제

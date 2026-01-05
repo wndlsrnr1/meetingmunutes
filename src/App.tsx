@@ -9,6 +9,7 @@ import LoginPage from "./pages/auth/login/LoginPage";
 import SignupPage from "./pages/auth/signup/SignupPage";
 import FindIdPage from "./pages/auth/find-id/FindIdPage";
 import FindPasswordPage from "./pages/auth/find-password/FindPasswordPage";
+import ResetPasswordPage from "./pages/auth/reset-password/ResetPasswordPage";
 import Layout from "./pages/Layout";
 import DashboardPage from "./pages/meeting/dashboard/DashboardPage";
 import RecordingPage from "./pages/meeting/recording/RecordingPage";
@@ -61,29 +62,48 @@ export default function App() {
                   <Route path="/signup" element={<SignupPage />} />
                   <Route path="/find-id" element={<FindIdPage />} />
                   <Route path="/find-password" element={<FindPasswordPage />} />
-                  
+                  <Route
+                    path="/reset-password"
+                    element={<ResetPasswordPage />}
+                  />
+
                   {/* Protected routes */}
                   <Route element={<Layout />}>
                     <Route path="/main" element={<DashboardPage />} />
                     <Route path="/dashboard" element={<DashboardPage />} />
                     <Route path="/recording" element={<RecordingPage />} />
-                    <Route path="/meeting/template-selection" element={<TemplateSelectionPage />} />
-                    <Route path="/meeting/new/template" element={<TemplateCreationPage />} />
+                    <Route
+                      path="/meeting/template-selection"
+                      element={<TemplateSelectionPage />}
+                    />
+                    <Route
+                      path="/meeting/new/template"
+                      element={<TemplateCreationPage />}
+                    />
                     <Route path="/meeting/preview" element={<PreviewPage />} />
-                    <Route path="/meeting/detail/:meetingId" element={<MeetingDetailPage />} />
-                    <Route path="/meeting/:id" element={<MeetingDocumentPage />} />
+                    <Route
+                      path="/meeting/detail/:meetingId"
+                      element={<MeetingDetailPage />}
+                    />
+                    <Route
+                      path="/meeting/:id"
+                      element={<MeetingDocumentPage />}
+                    />
                     <Route path="/profile" element={<ProfilePage />} />
                     <Route path="/templates" element={<TemplatesPage />} />
                     <Route path="/password" element={<PasswordPage />} />
                     <Route path="/credit" element={<CreditPage />} />
-                    <Route path="/credit/purchase" element={<CreditPurchasePage />} />
+                    <Route
+                      path="/credit/purchase"
+                      element={<CreditPurchasePage />}
+                    />
                     <Route path="/usage" element={<UsagePage />} />
                     <Route path="/records" element={<RecordsPage />} />
                     <Route path="/calendar" element={<CalendarPage />} />
                     <Route path="/storage" element={<StoragePage />} />
                     <Route path="/prompts" element={<PromptsPage />} />
                   </Route>
-                  
+
                   {/* Fallback */}
                   <Route path="*" element={<Navigate to="/login" replace />} />
                 </Routes>
