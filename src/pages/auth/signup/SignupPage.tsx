@@ -167,7 +167,7 @@ export default function SignupPage() {
     if (state.step !== "verification") return;
 
     if (state.timeLeft === 0) {
-      alert("인증 시간이 초과되었습니다. 다시 시도해주요.").then(() => {
+      alert("인증 시간이 초과되었습니다. 다시 ���도해주요.").then(() => {
         dispatch({ type: "TIMEOUT" });
       });
       return;
@@ -333,8 +333,8 @@ export default function SignupPage() {
           </button>
 
           <div className="flex justify-center mb-6">
-            <ImageWithFallback
-              src="figma:asset/219813deda7d218c030e490612865690a2081f47.png"
+            <img
+              src="/coremeetlogo.png"
               alt="Core Meet Logo"
               className="w-[200px] h-auto object-contain"
             />
@@ -423,7 +423,7 @@ export default function SignupPage() {
               }`}
             />
 
-            {/* Step 4: 비밀번호 */}
+            {/* Step 4: 비밀���호 */}
             <div className="flex items-center gap-2">
               <div
                 className={`w-10 h-10 rounded-full flex items-center justify-center text-[13px] font-semibold transition-colors ${
