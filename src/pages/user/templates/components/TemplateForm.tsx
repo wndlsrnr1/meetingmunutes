@@ -126,6 +126,76 @@ export default function TemplateForm({
   return (
     <div className="mb-8 p-6 border border-gray-200 rounded-lg bg-gray-50">
       <div className="space-y-4">
+        {/* 회사 로고 */}
+        <div>
+          <label className="block text-gray-700 mb-2">회사 로고</label>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handleLogoClick}
+              className="px-4 py-2 bg-indigo-100 text-indigo-600 rounded-lg hover:bg-indigo-200 transition-colors"
+            >
+              파일 선택
+            </button>
+            {logoPreview && (
+              <>
+                <div className="relative w-16 h-16 border border-gray-300 rounded-lg overflow-hidden">
+                  <img
+                    src={logoPreview}
+                    alt="로고 미리보기"
+                    className="w-full h-full object-contain"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleRemoveLogo}
+                  className="px-3 py-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 transition-colors"
+                >
+                  제거
+                </button>
+              </>
+            )}
+          </div>
+          <input
+            type="file"
+            ref={fileInputRef}
+            onChange={handleLogoChange}
+            accept="image/*"
+            className="hidden"
+          />
+        </div>
+
+        {/* 로고 위치 */}
+        <div>
+          <label className="block text-gray-700 mb-2">로고 위치</label>
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { key: "top-left", label: "상단 좌" },
+              { key: "top-center", label: "상단 중" },
+              { key: "top-right", label: "상단 우" },
+              { key: "bottom-left", label: "하단 좌" },
+              { key: "bottom-center", label: "하단 중" },
+              { key: "bottom-right", label: "하단 우" },
+            ].map((position) => {
+              const isSelected = logoPosition === position.key;
+              return (
+                <button
+                  key={position.key}
+                  type="button"
+                  onClick={() => handleLogoPositionChange(position.key)}
+                  className={`px-4 py-2 rounded-lg transition-colors ${
+                    isSelected
+                      ? "bg-indigo-600 text-white"
+                      : "bg-gray-200 text-gray-700 hover:bg-gray-300"
+                  }`}
+                >
+                  {position.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <div>
           <label className="block text-gray-700 mb-2">양식 이름</label>
           <input
@@ -238,76 +308,6 @@ export default function TemplateForm({
             >
               + 섹션 추가
             </button>
-          </div>
-        </div>
-
-        {/* 회사 로고 */}
-        <div>
-          <label className="block text-gray-700 mb-2">회사 로고</label>
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={handleLogoClick}
-              className="px-4 py-2 bg-indigo-100 text-indigo-600 rounded-lg hover:bg-indigo-200 transition-colors"
-            >
-              파일 선택
-            </button>
-            {logoPreview && (
-              <>
-                <div className="relative w-16 h-16 border border-gray-300 rounded-lg overflow-hidden">
-                  <img
-                    src={logoPreview}
-                    alt="로고 미리보기"
-                    className="w-full h-full object-contain"
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={handleRemoveLogo}
-                  className="px-3 py-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 transition-colors"
-                >
-                  제거
-                </button>
-              </>
-            )}
-          </div>
-          <input
-            type="file"
-            ref={fileInputRef}
-            onChange={handleLogoChange}
-            accept="image/*"
-            className="hidden"
-          />
-        </div>
-
-        {/* 로고 위치 */}
-        <div>
-          <label className="block text-gray-700 mb-2">로고 위치</label>
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              { key: "top-left", label: "상단 좌" },
-              { key: "top-center", label: "상단 중" },
-              { key: "top-right", label: "상단 우" },
-              { key: "bottom-left", label: "하단 좌" },
-              { key: "bottom-center", label: "하단 중" },
-              { key: "bottom-right", label: "하단 우" },
-            ].map((position) => {
-              const isSelected = logoPosition === position.key;
-              return (
-                <button
-                  key={position.key}
-                  type="button"
-                  onClick={() => handleLogoPositionChange(position.key)}
-                  className={`px-4 py-2 rounded-lg transition-colors ${
-                    isSelected
-                      ? "bg-indigo-600 text-white"
-                      : "bg-gray-200 text-gray-700 hover:bg-gray-300"
-                  }`}
-                >
-                  {position.label}
-                </button>
-              );
-            })}
           </div>
         </div>
 
