@@ -1,6 +1,6 @@
-import { X, Edit2, FileText } from 'lucide-react';
-import { Template } from '../../../../api/modules/templates';
-import svgPaths from '../../../../imports/svg-ftoh6kz18l';
+import { X, Edit2, FileText } from "lucide-react";
+import { Template } from "../../../../api/modules/templates";
+import svgPaths from "../../../../imports/svg-ftoh6kz18l";
 
 interface TemplatePreviewProps {
   template: Template;
@@ -8,69 +8,156 @@ interface TemplatePreviewProps {
   onEdit: () => void;
 }
 
-export default function TemplatePreview({ template, onClose, onEdit }: TemplatePreviewProps) {
+export default function TemplatePreview({
+  template,
+  onClose,
+  onEdit,
+}: TemplatePreviewProps) {
+  // 디버깅: 템플릿 데이터 확인
+  console.log("TemplatePreview - template:", template);
+  console.log("TemplatePreview - logoUrl:", template?.logoUrl);
+  console.log("TemplatePreview - logoFileUrl:", template?.logoFileUrl);
+  console.log("TemplatePreview - logoPosition:", template?.logoPosition);
+  console.log("TemplatePreview - authorEmail:", template?.authorEmail);
+
   // 로고 위치 매핑 (한글 -> 영어)
   const mapLogoPosition = (position?: string): string => {
     const mapping: Record<string, string> = {
-      '상단 좌': 'top-left',
-      '상단 중': 'top-center',
-      '상단 우': 'top-right',
-      '하단 좌': 'bottom-left',
-      '하단 중': 'bottom-center',
-      '하단 우': 'bottom-right',
+      "상단 좌": "top-left",
+      "상단 중": "top-center",
+      "상단 우": "top-right",
+      "하단 좌": "bottom-left",
+      "하단 중": "bottom-center",
+      "하단 우": "bottom-right",
+      // 영어 버전도 추가 (백엔드가 ENUM으로 반환할 수 있음)
+      TOP_LEFT: "top-left",
+      TOP_CENTER: "top-center",
+      TOP_RIGHT: "top-right",
+      BOTTOM_LEFT: "bottom-left",
+      BOTTOM_CENTER: "bottom-center",
+      BOTTOM_RIGHT: "bottom-right",
     };
-    
-    if (!position) return 'top-left';
-    
-    // 이미 영어로 된 경우 그대로 반환
-    if (position.includes('-')) return position;
-    
-    return mapping[position] || 'top-left';
+
+    if (!position) return "top-left";
+
+    // 이미 kebab-case로 된 경우 그대로 반환
+    if (position.includes("-")) return position;
+
+    // 매핑 테이블에서 찾기
+    return mapping[position] || "top-left";
+  };
+
+  // use* 필드들을 기반으로 섹션 목록 생성
+  const getSectionsFromTemplate = (): string[] => {
+    const sections: string[] = [];
+
+    // 백엔드가 sections 배열을 제대로 반환하면 그것을 사용
+    if (Array.isArray(template.sections) && template.sections.length > 0) {
+      return template.sections;
+    }
+
+    // 그렇지 않으면 use* 필드들을 기반으로 생성
+    if (template.useMeetingOverview) sections.push("회의 개요");
+    if (template.useParticipants) sections.push("참석자");
+    if (template.useSummary) sections.push("주요 요약");
+    if (template.useDecisions) sections.push("결정 사항");
+    if (template.useFutureSchedule) sections.push("향후 일정");
+
+    // 커스텀 섹션 추가 (fieldsSchemaJson 배열 우선, 없으면 fieldsSchemaJsonString 파싱)
+    if (Array.isArray(template.fieldsSchemaJson)) {
+      // ✅ 백엔드 응답에 배열로 온 경우
+      template.fieldsSchemaJson.forEach((field: any) => {
+        if (field.name) {
+          sections.push(field.name);
+        }
+      });
+    } else if (template.fieldsSchemaJsonString) {
+      // 문자열로 온 경우 파싱
+      try {
+        const customFields = JSON.parse(template.fieldsSchemaJsonString);
+        if (Array.isArray(customFields)) {
+          customFields.forEach((field: any) => {
+            if (field.name) {
+              sections.push(field.name);
+            }
+          });
+        }
+      } catch (error) {
+        console.error("fieldsSchemaJsonString 파싱 실패:", error);
+      }
+    }
+
+    return sections;
   };
 
   // 여러 로고 위치들 가져오기
   const getLogoPositions = (): string[] => {
-    if (!template?.logoUrl) return [];
-    
+    // ✅ logoFileUrl 우선 사용, 없으면 logoUrl
+    const logoUrl = template?.logoFileUrl || template?.logoUrl;
+
+    if (!logoUrl) {
+      console.log("TemplatePreview - 로고 URL이 없습니다.");
+      return [];
+    }
+
     // logoPositions 배열이 있으면 사용
     if (template.logoPositions && template.logoPositions.length > 0) {
+      console.log(
+        "TemplatePreview - logoPositions 사용:",
+        template.logoPositions
+      );
       return template.logoPositions;
     }
-    
+
+    // logPosition (ENUM) 확인
+    if (template.logPosition) {
+      console.log("TemplatePreview - logPosition 사용:", template.logPosition);
+      return [mapLogoPosition(template.logPosition)];
+    }
+
     // 없으면 기존 logoPosition 사용 (하위 호환성)
     if (template.logoPosition) {
+      console.log(
+        "TemplatePreview - logoPosition 사용:",
+        template.logoPosition
+      );
       return [mapLogoPosition(template.logoPosition)];
     }
-    
+
+    console.log("TemplatePreview - 로고 위치 정보가 없습니다.");
     return [];
   };
 
   // 로고 위치 스타일 계산
   const getLogoPositionStyle = (position: string): React.CSSProperties => {
     const positions: Record<string, React.CSSProperties> = {
-      'top-left': { top: '20px', left: '20px' },
-      'top-center': { top: '20px', left: '50%', transform: 'translateX(-50%)' },
-      'top-right': { top: '20px', right: '20px' },
-      'bottom-left': { bottom: '20px', left: '20px' },
-      'bottom-center': { bottom: '20px', left: '50%', transform: 'translateX(-50%)' },
-      'bottom-right': { bottom: '20px', right: '20px' },
+      "top-left": { top: "20px", left: "20px" },
+      "top-center": { top: "20px", left: "50%", transform: "translateX(-50%)" },
+      "top-right": { top: "20px", right: "20px" },
+      "bottom-left": { bottom: "20px", left: "20px" },
+      "bottom-center": {
+        bottom: "20px",
+        left: "50%",
+        transform: "translateX(-50%)",
+      },
+      "bottom-right": { bottom: "20px", right: "20px" },
     };
-    
-    return positions[position] || positions['top-left'];
+
+    return positions[position] || positions["top-left"];
   };
 
   // 로고 위치에 따른 제목 margin 계산
   const getTitleMarginTop = () => {
-    if (!template?.logoUrl) return '0px';
-    
+    if (!template?.logoUrl) return "0px";
+
     const logoPositions = getLogoPositions();
-    
+
     // top-center가 포함되어 있으면 margin 추가
-    if (logoPositions.includes('top-center')) {
-      return '70px'; // 로고 높이(40px) + 여백(30px)
+    if (logoPositions.includes("top-center")) {
+      return "70px"; // 로고 높이(40px) + 여백(30px)
     }
-    
-    return '0px';
+
+    return "0px";
   };
 
   // 날짜 포맷팅
@@ -80,19 +167,31 @@ export default function TemplatePreview({ template, onClose, onEdit }: TemplateP
   };
 
   // 기본 섹션들 (특별한 렌더링 로직이 있는 섹션)
-  const standardSections = ['참석자', '회의 개요', '주요 요약', '결정 사항', '향후 일정'];
+  const standardSections = [
+    "참석자",
+    "회의 개요",
+    "주요 요약",
+    "결정 사항",
+    "향후 일정",
+  ];
 
   // 섹션 렌더링 함수
   const renderSection = (sectionName: string, index: number) => {
     // 참석자 섹션
-    if (sectionName === '참석자') {
+    if (sectionName === "참석자") {
       return (
         <div key={index} className="mb-[27px]">
-          <p className="font-['SF_Pro:Medium',sans-serif] font-[510] leading-[1.2] text-[#111] text-[11px] mb-[6px]" style={{ fontVariationSettings: "'wdth' 100" }}>
+          <p
+            className="font-['SF_Pro:Medium',sans-serif] font-[510] leading-[1.2] text-[#111] text-[11px] mb-[6px]"
+            style={{ fontVariationSettings: "'wdth' 100" }}
+          >
             참석자
           </p>
           <div className="flex flex-wrap gap-[6px]">
-            <p className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[1.2] text-[#111] text-[8px]" style={{ fontVariationSettings: "'wdth' 100" }}>
+            <p
+              className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[1.2] text-[#111] text-[8px]"
+              style={{ fontVariationSettings: "'wdth' 100" }}
+            >
               회의 참석자 명단과 소속 정보가 표시됩니다.
             </p>
           </div>
@@ -101,14 +200,20 @@ export default function TemplatePreview({ template, onClose, onEdit }: TemplateP
     }
 
     // 회의 개요 섹션
-    if (sectionName === '회의 개요') {
+    if (sectionName === "회의 개요") {
       return (
         <div key={index} className="mb-[27px]">
-          <p className="font-['SF_Pro:Medium',sans-serif] font-[510] leading-[1.2] text-[#111] text-[11px] mb-[6px]" style={{ fontVariationSettings: "'wdth' 100" }}>
+          <p
+            className="font-['SF_Pro:Medium',sans-serif] font-[510] leading-[1.2] text-[#111] text-[11px] mb-[6px]"
+            style={{ fontVariationSettings: "'wdth' 100" }}
+          >
             회의 개요
           </p>
           <div className="w-full h-[1px] bg-[#868E96] mb-[8px]"></div>
-          <p className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[1.2] text-[#111] text-[8px]" style={{ fontVariationSettings: "'wdth' 100" }}>
+          <p
+            className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[1.2] text-[#111] text-[8px]"
+            style={{ fontVariationSettings: "'wdth' 100" }}
+          >
             회의 날짜, 시간, 장소, 참석자 등 기본 정보가 표시됩니다.
           </p>
         </div>
@@ -116,29 +221,41 @@ export default function TemplatePreview({ template, onClose, onEdit }: TemplateP
     }
 
     // 주요 요약 섹션
-    if (sectionName === '주요 요약') {
+    if (sectionName === "주요 요약") {
       return (
         <div key={index} className="mb-[27px]">
-          <p className="font-['SF_Pro:Medium',sans-serif] font-[510] leading-[1.2] text-[#111] text-[11px] mb-[6px]" style={{ fontVariationSettings: "'wdth' 100" }}>
+          <p
+            className="font-['SF_Pro:Medium',sans-serif] font-[510] leading-[1.2] text-[#111] text-[11px] mb-[6px]"
+            style={{ fontVariationSettings: "'wdth' 100" }}
+          >
             주요 요약
           </p>
           <div className="w-full h-[1px] bg-[#868E96] mb-[8px]"></div>
-          <p className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[1.2] text-[#111] text-[8px]" style={{ fontVariationSettings: "'wdth' 100" }}>
-            회의에서 논의된 주요 내용의 핵심 요약이 표시됩니다.
+          <p
+            className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[1.2] text-[#111] text-[8px]"
+            style={{ fontVariationSettings: "'wdth' 100" }}
+          >
+            회의에서 논의된 주요 내용의 핵심 요약이 표시됩니��.
           </p>
         </div>
       );
     }
 
     // 결정 사항 섹션
-    if (sectionName === '결정 사항') {
+    if (sectionName === "결정 사항") {
       return (
         <div key={index} className="mb-[27px]">
-          <p className="font-['SF_Pro:Medium',sans-serif] font-[510] leading-[1.2] text-[#111] text-[11px] mb-[6px]" style={{ fontVariationSettings: "'wdth' 100" }}>
+          <p
+            className="font-['SF_Pro:Medium',sans-serif] font-[510] leading-[1.2] text-[#111] text-[11px] mb-[6px]"
+            style={{ fontVariationSettings: "'wdth' 100" }}
+          >
             결정 사항
           </p>
           <div className="w-full h-[1px] bg-[#868E96] mb-[8px]"></div>
-          <p className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[1.2] text-[#111] text-[8px] break-words" style={{ fontVariationSettings: "'wdth' 100" }}>
+          <p
+            className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[1.2] text-[#111] text-[8px] break-words"
+            style={{ fontVariationSettings: "'wdth' 100" }}
+          >
             회의에서 결정된 사항들이 표시됩니다.
           </p>
         </div>
@@ -146,10 +263,13 @@ export default function TemplatePreview({ template, onClose, onEdit }: TemplateP
     }
 
     // 향후 일정 섹션
-    if (sectionName === '향후 일정') {
+    if (sectionName === "향후 일정") {
       return (
         <div key={index} className="mb-[27px]">
-          <p className="font-['SF_Pro:Medium',sans-serif] font-[510] leading-[1.2] text-[#111] text-[11px] mb-[6px]" style={{ fontVariationSettings: "'wdth' 100" }}>
+          <p
+            className="font-['SF_Pro:Medium',sans-serif] font-[510] leading-[1.2] text-[#111] text-[11px] mb-[6px]"
+            style={{ fontVariationSettings: "'wdth' 100" }}
+          >
             향후 일정
           </p>
           <div className="w-full h-[1px] bg-[#868E96] mb-[20px]"></div>
@@ -157,19 +277,54 @@ export default function TemplatePreview({ template, onClose, onEdit }: TemplateP
             <div className="flex gap-[2px] items-center">
               {/* Calendar Icon */}
               <div className="shrink-0 size-[20px]">
-                <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 20 20">
-                  <path d={svgPaths.p1da67b80} stroke="#27C840" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-                  <path d="M13.3333 1.66667V5" stroke="#27C840" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-                  <path d="M6.66667 1.66667V5" stroke="#27C840" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-                  <path d="M2.5 8.33333H17.5" stroke="#27C840" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+                <svg
+                  className="block size-full"
+                  fill="none"
+                  preserveAspectRatio="none"
+                  viewBox="0 0 20 20"
+                >
+                  <path
+                    d={svgPaths.p1da67b80}
+                    stroke="#27C840"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                  />
+                  <path
+                    d="M13.3333 1.66667V5"
+                    stroke="#27C840"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                  />
+                  <path
+                    d="M6.66667 1.66667V5"
+                    stroke="#27C840"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                  />
+                  <path
+                    d="M2.5 8.33333H17.5"
+                    stroke="#27C840"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                  />
                 </svg>
               </div>
               {/* Schedule Text */}
               <div className="flex flex-col">
-                <p className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[1.2] text-[#111] text-[9px]" style={{ fontVariationSettings: "'wdth' 100" }}>
+                <p
+                  className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[1.2] text-[#111] text-[9px]"
+                  style={{ fontVariationSettings: "'wdth' 100" }}
+                >
                   후속 조치 및 다음 회의 일정
                 </p>
-                <p className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[1.2] text-[#343a40] text-[7px]" style={{ fontVariationSettings: "'wdth' 100" }}>
+                <p
+                  className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[1.2] text-[#343a40] text-[7px]"
+                  style={{ fontVariationSettings: "'wdth' 100" }}
+                >
                   일정 정보가 표시됩니다
                 </p>
               </div>
@@ -183,11 +338,17 @@ export default function TemplatePreview({ template, onClose, onEdit }: TemplateP
     if (!standardSections.includes(sectionName)) {
       return (
         <div key={index} className="mb-[27px]">
-          <p className="font-['SF_Pro:Medium',sans-serif] font-[510] leading-[1.2] text-[#111] text-[11px] mb-[6px]" style={{ fontVariationSettings: "'wdth' 100" }}>
+          <p
+            className="font-['SF_Pro:Medium',sans-serif] font-[510] leading-[1.2] text-[#111] text-[11px] mb-[6px]"
+            style={{ fontVariationSettings: "'wdth' 100" }}
+          >
             {sectionName}
           </p>
           <div className="w-full h-[1px] bg-[#868E96] mb-[8px]"></div>
-          <p className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[1.2] text-[#111] text-[8px]" style={{ fontVariationSettings: "'wdth' 100" }}>
+          <p
+            className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[1.2] text-[#111] text-[8px]"
+            style={{ fontVariationSettings: "'wdth' 100" }}
+          >
             {sectionName}에 대한 내용이 여기에 표시됩니다.
           </p>
         </div>
@@ -201,7 +362,9 @@ export default function TemplatePreview({ template, onClose, onEdit }: TemplateP
     <div className="h-full flex flex-col">
       {/* Header */}
       <div className="flex items-center justify-between mb-6 pb-4 border-b border-gray-200">
-        <h3 className="text-[18px] font-semibold text-gray-900">양식 미리보기</h3>
+        <h3 className="text-[18px] font-semibold text-gray-900">
+          양식 미리보기
+        </h3>
         <div className="flex items-center gap-2">
           <button
             onClick={onEdit}
@@ -228,7 +391,9 @@ export default function TemplatePreview({ template, onClose, onEdit }: TemplateP
             <FileText className="w-6 h-6 text-blue-600 flex-shrink-0 mt-0.5" />
             <div className="flex-1">
               <div className="flex items-center gap-2 mb-2">
-                <h4 className="text-[16px] font-semibold text-gray-900">{template.name}</h4>
+                <h4 className="text-[16px] font-semibold text-gray-900">
+                  {template.name}
+                </h4>
                 {template.isDefault && (
                   <span className="px-2 py-1 bg-indigo-100 text-indigo-600 rounded text-xs whitespace-nowrap">
                     기본 양식
@@ -236,36 +401,55 @@ export default function TemplatePreview({ template, onClose, onEdit }: TemplateP
                 )}
               </div>
               <p className="text-sm text-gray-600 mb-1">
-                <span className="font-medium">부서:</span> {template.department}
+                <span className="font-medium">부서:</span>{" "}
+                {template.departmentName}
               </p>
               <p className="text-sm text-gray-600">
-                <span className="font-medium">설명:</span> {template.description}
+                <span className="font-medium">설명:</span>{" "}
+                {template.description}
               </p>
             </div>
           </div>
         </div>
 
         {/* Preview Document - 실제 회의록 레이아웃 */}
-        <div className="bg-white rounded-[8px] shadow-lg overflow-hidden mx-auto" style={{ maxWidth: '370px' }}>
+        <div
+          className="bg-white rounded-[8px] shadow-lg overflow-hidden mx-auto"
+          style={{ maxWidth: "370px" }}
+        >
           <div className="bg-white relative w-[370px] min-h-[500px] px-[20px] py-[30px]">
             {/* 로고들 - 선택된 모든 위치에 표시 */}
-            {template?.logoUrl && getLogoPositions().map((position, index) => (
-              <div key={index} className="absolute w-[60px] h-[40px] z-10" style={getLogoPositionStyle(position)}>
-                <img
-                  src={template.logoUrl}
-                  alt={`Company Logo ${index + 1}`}
-                  className="w-full h-full object-contain"
-                />
-              </div>
-            ))}
+            {(template?.logoFileUrl || template?.logoUrl) &&
+              getLogoPositions().map((position, index) => (
+                <div
+                  key={index}
+                  className="absolute w-[60px] h-[40px] z-10"
+                  style={getLogoPositionStyle(position)}
+                >
+                  <img
+                    src={template.logoFileUrl || template.logoUrl}
+                    alt={`Company Logo ${index + 1}`}
+                    className="w-full h-full object-contain"
+                  />
+                </div>
+              ))}
 
             {/* 제목 */}
-            <p className="font-['SF_Pro:Medium',sans-serif] font-[510] leading-[20px] text-[#111] text-[15px] text-center mb-[12px]" style={{ fontVariationSettings: "'wdth' 100", marginTop: getTitleMarginTop() }}>
+            <p
+              className="font-['SF_Pro:Medium',sans-serif] font-[510] leading-[20px] text-[#111] text-[15px] text-center mb-[12px]"
+              style={{
+                fontVariationSettings: "'wdth' 100",
+                marginTop: getTitleMarginTop(),
+              }}
+            >
               회의록
             </p>
 
             {/* 회의 제목 */}
-            <p className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[20px] text-[#111] text-[11px] text-center mb-[19px]" style={{ fontVariationSettings: "'wdth' 100" }}>
+            <p
+              className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[20px] text-[#111] text-[11px] text-center mb-[19px]"
+              style={{ fontVariationSettings: "'wdth' 100" }}
+            >
               {template.name}
             </p>
 
@@ -276,20 +460,29 @@ export default function TemplatePreview({ template, onClose, onEdit }: TemplateP
             <div className="flex justify-between items-start mb-[52px]">
               {/* 회의 진행일 */}
               <div>
-                <p className="font-['SF_Pro:Medium',sans-serif] font-[510] leading-[1.2] text-[#111] text-[8px]" style={{ fontVariationSettings: "'wdth' 100" }}>
+                <p
+                  className="font-['SF_Pro:Medium',sans-serif] font-[510] leading-[1.2] text-[#111] text-[8px]"
+                  style={{ fontVariationSettings: "'wdth' 100" }}
+                >
                   {formatDate(new Date().toISOString())}
                 </p>
               </div>
 
               {/* 작성자 - 미리보기에서는 항상 표시 */}
               <div className="flex flex-col items-end gap-[3px]">
-                <p className="font-['SF_Pro:Medium',sans-serif] font-[510] leading-[1.2] text-[#111] text-[11px]" style={{ fontVariationSettings: "'wdth' 100" }}>
+                <p
+                  className="font-['SF_Pro:Medium',sans-serif] font-[510] leading-[1.2] text-[#111] text-[11px]"
+                  style={{ fontVariationSettings: "'wdth' 100" }}
+                >
                   작성자
                 </p>
-                <p className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[1.2] text-[#111] text-[8px]" style={{ fontVariationSettings: "'wdth' 100" }}>
-                  {template?.authorEmail && template.authorEmail.trim() !== '' 
-                    ? template.authorEmail 
-                    : '작성자 이메일'}
+                <p
+                  className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[1.2] text-[#111] text-[8px]"
+                  style={{ fontVariationSettings: "'wdth' 100" }}
+                >
+                  {template?.authorEmail && template.authorEmail.trim() !== ""
+                    ? template.authorEmail
+                    : "작성자 이메일"}
                 </p>
               </div>
             </div>
@@ -299,7 +492,9 @@ export default function TemplatePreview({ template, onClose, onEdit }: TemplateP
 
             {/* 섹션 렌더링 */}
             <div>
-              {template.sections.map((section, index) => renderSection(section, index))}
+              {getSectionsFromTemplate().map((section, index) =>
+                renderSection(section, index)
+              )}
             </div>
           </div>
         </div>
@@ -307,8 +502,8 @@ export default function TemplatePreview({ template, onClose, onEdit }: TemplateP
         {/* Help Text */}
         <div className="mt-6 p-4 bg-gray-50 border border-gray-200 rounded-lg">
           <p className="text-xs text-gray-600 leading-relaxed">
-            💡 이 미리보기는 실제 회의록 생성 시 사용될 양식의 예시입니다. 
-            각 섹션은 실제 회의 데이터로 자동 채워집니다.
+            💡 이 미리보기는 실제 회의록 생성 시 사용될 양식의 예시입니다. 각
+            섹션은 실제 회의 데이터로 자동 채워집니다.
           </p>
         </div>
       </div>

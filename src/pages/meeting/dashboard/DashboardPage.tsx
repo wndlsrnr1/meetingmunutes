@@ -1,33 +1,54 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ChevronRight, Plus, Menu, Mic, Upload, FileText, Calendar, CreditCard, LogOut, X } from 'lucide-react';
-import { MeetingControlSection } from './components/MeetingControlSection';
-import { MeetingMinutesSection } from './components/MeetingMinutesSection';
-import { useTemplates } from '../../../hooks/templates/useTemplates';
-import { useMeetingRecording } from '../../../hooks/meetings/useMeetingRecording';
-import { useMeetings, useDeleteMeeting } from '../../../hooks/meetings/useMeetings';
-import { useLogout } from '../../../hooks/auth/useLogout';
-import { useAppSelector } from '../../../store/hooks';
-import { Template } from '../../../api/modules/templates';
-import { alert, confirm } from '../../../utils/alertService';
-import { getKoreanDateString, getKoreanDate } from '../../../utils/dateUtils';
-import { getFullImageUrl } from '../../../utils/imageUrl';
-import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
-import svgPaths from '../../../imports/svg-tmpp8oqopu';
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import {
+  ChevronRight,
+  Plus,
+  Menu,
+  Mic,
+  Upload,
+  FileText,
+  Calendar,
+  CreditCard,
+  LogOut,
+  X,
+} from "lucide-react";
+import { MeetingControlSection } from "./components/MeetingControlSection";
+import { MeetingMinutesSection } from "./components/MeetingMinutesSection";
+import { useTemplates } from "../../../hooks/templates/useTemplates";
+import { useMeetingRecording } from "../../../hooks/meetings/useMeetingRecording";
+import {
+  useMeetings,
+  useDeleteMeeting,
+} from "../../../hooks/meetings/useMeetings";
+import { useLogout } from "../../../hooks/auth/useLogout";
+import { useAppSelector } from "../../../store/hooks";
+import { Template } from "../../../api/modules/templates";
+import { alert, confirm } from "../../../utils/alertService";
+import { getKoreanDateString, getKoreanDate } from "../../../utils/dateUtils";
+import { getFullImageUrl } from "../../../utils/imageUrl";
+import jsPDF from "jspdf";
+import html2canvas from "html2canvas";
+import svgPaths from "../../../imports/svg-tmpp8oqopu";
 
 export default function DashboardPage() {
   const navigate = useNavigate();
-  const user = useAppSelector(state => state.user.currentUser);
+  const user = useAppSelector((state) => state.user.currentUser);
   const { data: templates = [], isLoading } = useTemplates();
   const { data: meetings = [] } = useMeetings();
-  const { isRecording, transcript, startRecording, stopRecording } = useMeetingRecording();
+  const { isRecording, transcript, startRecording, stopRecording } =
+    useMeetingRecording();
   const { mutate: logout } = useLogout();
   const { mutate: deleteMeeting } = useDeleteMeeting();
-  const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(null);
+  const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(
+    null
+  );
   const [isPlusFabOpen, setIsPlusFabOpen] = useState(false);
   const [isMenuFabOpen, setIsMenuFabOpen] = useState(false);
   const [showStorageAlert, setShowStorageAlert] = useState(false);
+
+  // 디버깅: user 정보 확인
+  console.log("DashboardPage - user:", user);
+  console.log("DashboardPage - totalMinutes:", user?.totalMinutes);
 
   // 남은 이용시간 계산 (totalMinutes 기준)
   const totalMinutes = user?.totalMinutes || 0;
@@ -53,11 +74,11 @@ export default function DashboardPage() {
   const downloadMeeting = async (meeting: any) => {
     try {
       // 임시 컨테이너 생성
-      const tempContainer = document.createElement('div');
-      tempContainer.style.position = 'absolute';
-      tempContainer.style.left = '-9999px';
-      tempContainer.style.top = '0';
-      tempContainer.style.width = '210mm'; // A4 너비
+      const tempContainer = document.createElement("div");
+      tempContainer.style.position = "absolute";
+      tempContainer.style.left = "-9999px";
+      tempContainer.style.top = "0";
+      tempContainer.style.width = "210mm"; // A4 너비
       document.body.appendChild(tempContainer);
 
       // MeetingDocument와 동일한 HTML 구조 생성
@@ -87,8 +108,10 @@ export default function DashboardPage() {
 
         return meeting.schedules.filter((schedule: any) => {
           const scheduleDate = new Date(schedule.date);
-          return scheduleDate.getFullYear() === meetingYear &&
-            scheduleDate.getMonth() === meetingMonth;
+          return (
+            scheduleDate.getFullYear() === meetingYear &&
+            scheduleDate.getMonth() === meetingMonth
+          );
         });
       };
 
@@ -96,26 +119,27 @@ export default function DashboardPage() {
 
       // 로고 위치 스타일 계산
       const getLogoPositionStyle = () => {
-        if (!template?.logoPreview) return '';
+        if (!template?.logoPreview) return "";
 
         const positions: Record<string, string> = {
-          'top-left': 'top: 20px; left: 20px;',
-          'top-center': 'top: 20px; left: 50%; transform: translateX(-50%);',
-          'top-right': 'top: 20px; right: 20px;',
-          'bottom-left': 'bottom: 20px; left: 20px;',
-          'bottom-center': 'bottom: 20px; left: 50%; transform: translateX(-50%);',
-          'bottom-right': 'bottom: 20px; right: 20px;',
+          "top-left": "top: 20px; left: 20px;",
+          "top-center": "top: 20px; left: 50%; transform: translateX(-50%);",
+          "top-right": "top: 20px; right: 20px;",
+          "bottom-left": "bottom: 20px; left: 20px;",
+          "bottom-center":
+            "bottom: 20px; left: 50%; transform: translateX(-50%);",
+          "bottom-right": "bottom: 20px; right: 20px;",
         };
 
-        return positions[template.logoPosition] || positions['top-left'];
+        return positions[template.logoPosition] || positions["top-left"];
       };
 
       const getTitleMarginTop = () => {
-        if (!template?.logoPreview) return '0px';
-        if (template.logoPosition === 'top-center') {
-          return '70px';
+        if (!template?.logoPreview) return "0px";
+        if (template.logoPosition === "top-center") {
+          return "70px";
         }
-        return '0px';
+        return "0px";
       };
 
       // 로고 URL 변환 (백엔드 도메인 추가)
@@ -123,46 +147,70 @@ export default function DashboardPage() {
 
       tempContainer.innerHTML = `
         <div style="background: white; position: relative; width: 100%; padding: 30px 20px; font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif;" data-name="A4 - 1">
-          ${template?.logoPreview ? `
+          ${
+            template?.logoPreview
+              ? `
             <div style="position: absolute; width: 60px; height: 40px; z-index: 10; ${getLogoPositionStyle()}">
               <img src="${logoUrl}" alt="Company Logo" style="width: 100%; height: 100%; object-fit: contain;" />
             </div>
-          ` : ''}
+          `
+              : ""
+          }
 
           <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 510; line-height: 20px; color: #111; font-size: 15px; text-align: center; margin-bottom: 12px; margin-top: ${getTitleMarginTop()};">
             회의록
           </p>
 
-          ${includeItems.title ? `
+          ${
+            includeItems.title
+              ? `
             <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 20px; color: #111; font-size: 11px; text-align: center; margin-bottom: 19px;">
               ${meeting.title}
             </p>
-          ` : ''}
+          `
+              : ""
+          }
 
           <div style="width: 100%; height: 1px; background: #868E96; margin-bottom: 11px;"></div>
 
           <div style="display: flex; justify-content: space-between; margin-bottom: 52px;">
-            ${includeItems.meetingDate ? `
+            ${
+              includeItems.meetingDate
+                ? `
               <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 510; line-height: 1.2; color: #111; font-size: 8px;">
                 ${formatDate(meeting.date)}
               </p>
-            ` : ''}
+            `
+                : ""
+            }
 
-            ${includeItems.participants ? `
+            ${
+              includeItems.participants
+                ? `
               <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 3px;">
                 <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 510; line-height: 1.2; color: #111; font-size: 11px;">
                   참석자
                 </p>
-                ${meeting.participants?.map((participant: string) => `
+                ${
+                  meeting.participants
+                    ?.map(
+                      (participant: string) => `
                   <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.2; color: #111; font-size: 8px;">
                     ${participant}
                   </p>
-                `).join('') || ''}
+                `
+                    )
+                    .join("") || ""
+                }
               </div>
-            ` : ''}
+            `
+                : ""
+            }
           </div>
 
-          ${template ? `
+          ${
+            template
+              ? `
             <div style="margin-bottom: 27px; page-break-inside: avoid;">
               <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 510; line-height: 1.2; color: #111; font-size: 11px; margin-bottom: 6px;">
                 부서
@@ -171,7 +219,9 @@ export default function DashboardPage() {
                 ${template.department || template.templateName}
               </p>
             </div>
-          ` : ''}
+          `
+              : ""
+          }
 
           <div style="margin-bottom: 8px; page-break-inside: avoid;">
             <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 510; line-height: 1.2; color: #111; font-size: 11px; margin-bottom: 6px;">
@@ -179,23 +229,29 @@ export default function DashboardPage() {
             </p>
             <div style="width: 100%; height: 1px; background: #868E96; margin-bottom: 8px;"></div>
             <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.4; color: #111; font-size: 8px;">
-              ${meeting.agenda || template?.agenda || '프로젝트 진행상황 논의 및 향후 일정 계획'}
+              ${meeting.agenda || template?.agenda || "프로젝트 진행상황 논의 및 향후 일정 계획"}
             </p>
           </div>
 
-          ${includeItems.summary ? `
+          ${
+            includeItems.summary
+              ? `
             <div style="margin-bottom: 30px; margin-top: 30px; page-break-inside: avoid;">
               <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 510; line-height: 1.2; color: #111; font-size: 11px; margin-bottom: 6px;">
                 요약
               </p>
               <div style="width: 100%; height: 1px; background: #868E96; margin-bottom: 8px;"></div>
               <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.4; color: #111; font-size: 8px; word-wrap: break-word;">
-                ${meeting.summary || 'AI로 요약된 내용이 작성될 예정입니다.'}
+                ${meeting.summary || "AI로 요약된 내용이 작성될 예정입니다."}
               </p>
             </div>
-          ` : ''}
+          `
+              : ""
+          }
 
-          ${includeItems.fullContent ? `
+          ${
+            includeItems.fullContent
+              ? `
             <div style="margin-bottom: 30px;">
               <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 510; line-height: 20px; color: #111; font-size: 11px; margin-bottom: 6px;">
                 회의 내용
@@ -203,13 +259,19 @@ export default function DashboardPage() {
               <div style="width: 100%; height: 1px; background: #868E96; margin-bottom: 8px;"></div>
 
               <div style="display: flex; flex-direction: column; gap: 8px;">
-                ${meeting.transcript && meeting.transcript.length > 0 ? meeting.transcript.map((segment: any) => {
-        const colors = ['#0088FF', '#FF5F57', '#FEBC2F'];
-        const speakerMatch = segment.speaker.match(/(\d+)/);
-        const speakerNumber = speakerMatch ? parseInt(speakerMatch[1], 10) : 1;
-        const color = colors[(speakerNumber - 1) % colors.length];
+                ${
+                  meeting.transcript && meeting.transcript.length > 0
+                    ? meeting.transcript
+                        .map((segment: any) => {
+                          const colors = ["#0088FF", "#FF5F57", "#FEBC2F"];
+                          const speakerMatch = segment.speaker.match(/(\d+)/);
+                          const speakerNumber = speakerMatch
+                            ? parseInt(speakerMatch[1], 10)
+                            : 1;
+                          const color =
+                            colors[(speakerNumber - 1) % colors.length];
 
-        return `
+                          return `
                     <div style="display: flex; gap: 7.8px; align-items: flex-start; page-break-inside: avoid;">
                       <div style="display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 0; min-height: 24px;">
                         <div style="transform: rotate(90deg);">
@@ -231,16 +293,23 @@ export default function DashboardPage() {
                       </div>
                     </div>
                   `;
-      }).join('') : `
+                        })
+                        .join("")
+                    : `
                   <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.4; color: #111; font-size: 9.6px;">
                     회의 내용이 없습니다.
                   </p>
-                `}
+                `
+                }
               </div>
             </div>
-          ` : ''}
+          `
+              : ""
+          }
 
-          ${filteredSchedules.length > 0 ? `
+          ${
+            filteredSchedules.length > 0
+              ? `
             <div style="margin-bottom: 30px;">
               <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.2; color: #111; font-size: 11px; margin-bottom: 6px;">
                 일정
@@ -248,7 +317,9 @@ export default function DashboardPage() {
               <div style="width: 100%; height: 1px; background: #868E96; margin-bottom: 20px;"></div>
 
               <div style="display: flex; flex-direction: column; gap: 4px;">
-                ${filteredSchedules.map((schedule: any) => `
+                ${filteredSchedules
+                  .map(
+                    (schedule: any) => `
                   <div style="background: #f0fdf4; height: 45px; border-radius: 3px; padding: 0 15px; display: flex; align-items: center; page-break-inside: avoid;">
                     <div style="display: flex; gap: 8px; align-items: center;">
                       <div style="flex-shrink: 0; width: 16px; height: 16px; background-color: #27C840; border-radius: 2px;"></div>
@@ -262,27 +333,33 @@ export default function DashboardPage() {
                       </div>
                     </div>
                   </div>
-                `).join('')}
+                `
+                  )
+                  .join("")}
               </div>
             </div>
-          ` : ''}
+          `
+              : ""
+          }
         </div>
       `;
 
-      const documentElement = tempContainer.querySelector('[data-name="A4 - 1"]') as HTMLElement;
+      const documentElement = tempContainer.querySelector(
+        '[data-name="A4 - 1"]'
+      ) as HTMLElement;
       if (!documentElement) {
-        throw new Error('문서를 찾을 수 없습니다.');
+        throw new Error("문서를 찾을 수 없습니다.");
       }
 
       // 약간 대기여 이미지 로딩 완료
-      await new Promise(resolve => setTimeout(resolve, 300));
+      await new Promise((resolve) => setTimeout(resolve, 300));
 
       // html2canvas로 캡처
       const canvas = await html2canvas(documentElement, {
         scale: 2,
         useCORS: true,
         allowTaint: true,
-        backgroundColor: '#ffffff',
+        backgroundColor: "#ffffff",
         logging: false,
       });
 
@@ -290,13 +367,13 @@ export default function DashboardPage() {
       document.body.removeChild(tempContainer);
 
       // Canvas를 이미지로 변환
-      const imgData = canvas.toDataURL('image/png', 1.0);
+      const imgData = canvas.toDataURL("image/png", 1.0);
 
       // PDF 생성
       const pdf = new jsPDF({
-        orientation: 'portrait',
-        unit: 'mm',
-        format: 'a4',
+        orientation: "portrait",
+        unit: "mm",
+        format: "a4",
         compress: true,
       });
 
@@ -317,37 +394,55 @@ export default function DashboardPage() {
       let position = 0;
 
       // 첫 페이지
-      pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight, undefined, 'FAST');
+      pdf.addImage(
+        imgData,
+        "PNG",
+        0,
+        position,
+        imgWidth,
+        imgHeight,
+        undefined,
+        "FAST"
+      );
       heightLeft -= pdfHeight;
 
       // 추가 페이지들
       while (heightLeft > 0) {
         position = -(imgHeight - heightLeft); // 남은 높이만큼 위로 이동
         pdf.addPage();
-        pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight, undefined, 'FAST');
+        pdf.addImage(
+          imgData,
+          "PNG",
+          0,
+          position,
+          imgWidth,
+          imgHeight,
+          undefined,
+          "FAST"
+        );
         heightLeft -= pdfHeight;
       }
 
       // 파일명 생성
-      const fileName = `${meeting.title || '회의록'}_${getKoreanDateString()}.pdf`;
+      const fileName = `${meeting.title || "회의록"}_${getKoreanDateString()}.pdf`;
 
       // PDF 저장
       pdf.save(fileName);
     } catch (error) {
-      console.error('PDF 생성 실패:', error);
-      alert('PDF 생성에 실패했습니다. 다시 시도해주세요.');
+      console.error("PDF 생성 실패:", error);
+      alert("PDF 생성에 실패했습니다. 다시 시도해주세요.");
     }
   };
 
   // 회의록 삭제 함수
   const handleDeleteMeeting = async (meetingId: string) => {
-    const confirmed = await confirm('회의록을 삭제하시겠습니까?');
+    const confirmed = await confirm("회의록을 삭제하시겠습니까?");
     if (confirmed) {
       deleteMeeting(meetingId, {
         onError: (error) => {
-          console.error('Failed to delete meeting:', error);
-          alert('회의록 삭제에 실패했습니다. 다시 시도해주세요.');
-        }
+          console.error("Failed to delete meeting:", error);
+          alert("회의록 삭제에 실패했습니다. 다시 시도해주세요.");
+        },
       });
     }
   };
@@ -355,7 +450,7 @@ export default function DashboardPage() {
   // 녹음/회의 시작 전 시간 체크 함수
   const checkRemainingTime = (): boolean => {
     if (totalMinutes === 0) {
-      alert('크레딧을 충전해주세요.');
+      alert("크레딧을 충전해주세요.");
       return false;
     }
     return true;
@@ -366,7 +461,7 @@ export default function DashboardPage() {
     if (!checkRemainingTime()) {
       return;
     }
-    navigate('/recording');
+    navigate("/recording");
   };
 
   // 새 의 생 핸들러
@@ -374,12 +469,13 @@ export default function DashboardPage() {
     if (!checkRemainingTime()) {
       return;
     }
-    navigate('/recording');
+    navigate("/recording");
   };
 
   // 기 템플릿 선택
   useEffect(() => {
-    const defaultTemplate = templates.find(t => t.isDefault) || templates[0] || null;
+    const defaultTemplate =
+      templates.find((t) => t.isDefault) || templates[0] || null;
     if (defaultTemplate && !selectedTemplate) {
       setSelectedTemplate(defaultTemplate);
     }
@@ -408,7 +504,7 @@ export default function DashboardPage() {
         <div className="flex items-center justify-between px-4 pt-4 pb-3">
           <button
             type="button"
-            onClick={() => navigate('/main')}
+            onClick={() => navigate("/main")}
             className="flex items-center"
           >
             <img
@@ -420,14 +516,31 @@ export default function DashboardPage() {
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => navigate('/profile')}
+              onClick={() => navigate("/profile")}
               className="w-6 h-6 flex items-center justify-center"
               aria-label="프로필"
             >
               <div className="w-6 h-6">
-                <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 24 24">
-                  <path d={svgPaths.p82039c0} stroke="#111111" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-                  <path d={svgPaths.p2c19cb00} stroke="#111111" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+                <svg
+                  className="block size-full"
+                  fill="none"
+                  preserveAspectRatio="none"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    d={svgPaths.p82039c0}
+                    stroke="#111111"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                  />
+                  <path
+                    d={svgPaths.p2c19cb00}
+                    stroke="#111111"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                  />
                 </svg>
               </div>
             </button>
@@ -447,18 +560,24 @@ export default function DashboardPage() {
           <div className="w-full">
             {/* Time Usage Card */}
             <div
-              onClick={() => navigate('/credit/purchase')}
+              onClick={() => navigate("/credit/purchase")}
               className="bg-white rounded-[13px] p-4 cursor-pointer h-[177px] flex flex-col"
             >
               <div className="flex items-center justify-between mb-6">
-                <p className="font-['SF_Pro:Medium',sans-serif] font-[510] text-[16px] text-[#111] leading-[22px]" style={{ fontVariationSettings: "'wdth' 100" }}>
+                <p
+                  className="font-['SF_Pro:Medium',sans-serif] font-[510] text-[16px] text-[#111] leading-[22px]"
+                  style={{ fontVariationSettings: "'wdth' 100" }}
+                >
                   남은 이용시간
                 </p>
                 <p className="font-['SF_Pro:Regular',sans-serif] text-[11px] text-[#868e96] leading-[1.2]">
                   최초 회원가입 시 3시간 무료 제공
                 </p>
               </div>
-              <p className="font-['SF_Pro:Semibold',sans-serif] font-[590] text-[22px] text-[#111] leading-[1.2] mb-6" style={{ fontVariationSettings: "'wdth' 100" }}>
+              <p
+                className="font-['SF_Pro:Semibold',sans-serif] font-[590] text-[22px] text-[#111] leading-[1.2] mb-6"
+                style={{ fontVariationSettings: "'wdth' 100" }}
+              >
                 {remainingHours}시간 {remainingMinutes}분
               </p>
               <div className="mt-auto w-full h-[4px] bg-[#e9ecef] rounded-full overflow-hidden">
@@ -475,7 +594,7 @@ export default function DashboardPage() {
         <div className="px-4 mt-6">
           <button
             type="button"
-            onClick={() => navigate('/records')}
+            onClick={() => navigate("/records")}
             className="w-full bg-white rounded-[13px] px-4 py-3 flex items-center justify-between hover:bg-neutral-50 transition-colors"
           >
             <p className="font-['SF_Pro:Medium',sans-serif] font-medium text-[14px] text-[#111] leading-[1.2]">
@@ -500,7 +619,7 @@ export default function DashboardPage() {
               </button>
               <button
                 type="button"
-                onClick={() => navigate('/templates')}
+                onClick={() => navigate("/templates")}
                 className="bg-white rounded-[20px] px-12 py-4 hover:bg-neutral-50 transition-colors border border-[#dee2e6] min-w-[200px]"
               >
                 <p className="font-['SF_Pro:Medium',sans-serif] font-medium text-[14px] text-[#111] leading-[1.2]">
@@ -517,16 +636,17 @@ export default function DashboardPage() {
               >
                 {/* Title */}
                 <p className="font-['SF_Pro:Semibold',sans-serif] font-semibold text-[14px] text-[#111] leading-[1.2] tracking-[-0.08px] pr-16">
-                  {meeting.title || '프로젝트 진행 상황 점'}
+                  {meeting.title || "프로젝트 진행 상황 점"}
                 </p>
 
                 {/* Date and Time */}
                 <div className="flex items-center gap-1 mt-[6px]">
                   <p className="font-['SF_Pro:Regular',sans-serif] text-[9px] text-[#868e96] leading-[1.2] tracking-[-0.08px]">
-                    {meeting.date || '2025-12-03'}
+                    {meeting.date || "2025-12-03"}
                   </p>
                   <p className="font-['SF_Pro:Regular',sans-serif] text-[9px] text-[#868e96] leading-[1.2] tracking-[-0.08px]">
-                    {meeting.startTime || '14:00'} - {meeting.endTime || '15:30'}
+                    {meeting.startTime || "14:00"} -{" "}
+                    {meeting.endTime || "15:30"}
                   </p>
                   <p className="font-['SF_Pro:Regular',sans-serif] text-[9px] text-[#868e96] leading-[1.2] tracking-[-0.08px]">
                     {meeting.participants?.length || 3}명 참석
@@ -536,40 +656,42 @@ export default function DashboardPage() {
                 {/* Main Agenda */}
                 <div className="mt-4">
                   <span className="font-['SF_Pro:Medium',sans-serif] font-medium text-[12px] text-[#111] leading-[1.2] tracking-[-0.08px]">
-                    주요 요약:{' '}
+                    주요 요약:{" "}
                   </span>
                   <span className="font-['SF_Pro:Regular',sans-serif] text-[11px] text-[#343a40] leading-[1.2] tracking-[-0.08px]">
-                    {meeting.agenda || '프로젝트 진행 상 논의 및 향후 일정 계획'}
+                    {meeting.agenda ||
+                      "프로젝트 진행 상 논의 및 향후 일정 계획"}
                   </span>
                 </div>
 
                 {/* Summary */}
                 <div className="mt-[6px]">
                   <span className="font-['SF_Pro:Medium',sans-serif] font-medium text-[12px] text-[#111] leading-[1.2] tracking-[-0.08px]">
-                    요약:{' '}
+                    요약:{" "}
                   </span>
                   <span
                     className="font-['SF_Pro:Regular',sans-serif] text-[11px] text-[#343a40] tracking-[-0.08px]"
                     style={{
-                      display: '-webkit-box',
+                      display: "-webkit-box",
                       WebkitLineClamp: 2,
-                      WebkitBoxOrient: 'vertical',
-                      overflow: 'hidden',
-                      lineHeight: '1.4',
-                      maxHeight: 'calc(1.4em * 2)'
+                      WebkitBoxOrient: "vertical",
+                      overflow: "hidden",
+                      lineHeight: "1.4",
+                      maxHeight: "calc(1.4em * 2)",
                     }}
                   >
-                    {meeting.summary || '현재 70% 료, 다음 주 베타 버전 출시 예정. UI 디자인 금요일지 완료.'}
+                    {meeting.summary ||
+                      "현재 70% 료, 다음 주 베타 버전 출시 예정. UI 디자인 금요일지 완료."}
                   </span>
                 </div>
 
                 {/* Participants */}
                 <div className="mt-[6px]">
                   <span className="font-['SF_Pro:Medium',sans-serif] font-medium text-[12px] text-[#111] leading-[1.2] tracking-[-0.08px]">
-                    참석자:{' '}
+                    참석자:{" "}
                   </span>
                   <span className="font-['SF_Pro:Regular',sans-serif] text-[11px] text-[#343a40] leading-[1.2] tracking-[-0.08px]">
-                    {meeting.participants?.join(', ') || '김부장, 이장, 박대리'}
+                    {meeting.participants?.join(", ") || "김부장, 이장, 박대리"}
                   </span>
                 </div>
 
@@ -577,7 +699,7 @@ export default function DashboardPage() {
                 {meeting.scheduleCount && (
                   <div className="mt-[6px]">
                     <span className="font-['SF_Pro:Medium',sans-serif] font-medium text-[12px] text-[#111] leading-[1.2] tracking-[-0.08px]">
-                      일정:{' '}
+                      일정:{" "}
                     </span>
                     <span className="font-['SF_Pro:Regular',sans-serif] text-[11px] text-[#343a40] leading-[1.2] tracking-[-0.08px]">
                       {meeting.scheduleCount}건
@@ -597,10 +719,33 @@ export default function DashboardPage() {
                     className="w-[22px] h-[22px]"
                     aria-label="운로드"
                   >
-                    <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 22 22">
-                      <path d={svgPaths.p286f6f80} stroke="#0088FF" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-                      <path d={svgPaths.p16404180} stroke="#0088FF" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-                      <path d="M11 13.75V2.75" stroke="#0088FF" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+                    <svg
+                      className="block size-full"
+                      fill="none"
+                      preserveAspectRatio="none"
+                      viewBox="0 0 22 22"
+                    >
+                      <path
+                        d={svgPaths.p286f6f80}
+                        stroke="#0088FF"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                      />
+                      <path
+                        d={svgPaths.p16404180}
+                        stroke="#0088FF"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                      />
+                      <path
+                        d="M11 13.75V2.75"
+                        stroke="#0088FF"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                      />
                     </svg>
                   </button>
 
@@ -614,11 +759,40 @@ export default function DashboardPage() {
                     className="w-[22px] h-[22px]"
                     aria-label="삭제"
                   >
-                    <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 22 22">
-                      <path d="M2.75 5.5H4.58333H19.25" stroke="#FF5F57" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-                      <path d={svgPaths.p39c3da00} stroke="#FF5F57" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-                      <path d="M9.16667 10.0833V15.5833" stroke="#FF5F57" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-                      <path d="M12.8333 10.0833V15.5833" stroke="#FF5F57" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+                    <svg
+                      className="block size-full"
+                      fill="none"
+                      preserveAspectRatio="none"
+                      viewBox="0 0 22 22"
+                    >
+                      <path
+                        d="M2.75 5.5H4.58333H19.25"
+                        stroke="#FF5F57"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                      />
+                      <path
+                        d={svgPaths.p39c3da00}
+                        stroke="#FF5F57"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                      />
+                      <path
+                        d="M9.16667 10.0833V15.5833"
+                        stroke="#FF5F57"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                      />
+                      <path
+                        d="M12.8333 10.0833V15.5833"
+                        stroke="#FF5F57"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                      />
                     </svg>
                   </button>
                 </div>
@@ -669,7 +843,7 @@ export default function DashboardPage() {
               <button
                 type="button"
                 onClick={() => {
-                  navigate('/calendar');
+                  navigate("/calendar");
                   setIsMenuFabOpen(false);
                 }}
                 className="flex items-center gap-[15px] hover:opacity-70 transition-opacity"
@@ -688,16 +862,38 @@ export default function DashboardPage() {
                     setShowStorageAlert(true);
                     setIsMenuFabOpen(false);
                   } else {
-                    navigate('/storage');
+                    navigate("/storage");
                     setIsMenuFabOpen(false);
                   }
                 }}
                 className="flex items-center gap-[15px] hover:opacity-70 transition-opacity"
               >
-                <svg className="w-[22px] h-[22px]" fill="none" viewBox="0 0 24 24">
-                  <path d="M21 16V8C20.9996 7.64927 20.9071 7.30481 20.7315 7.00116C20.556 6.69751 20.3037 6.44536 20 6.27L13 2.27C12.696 2.09446 12.3511 2.00205 12 2.00205C11.6489 2.00205 11.304 2.09446 11 2.27L4 6.27C3.69626 6.44536 3.44398 6.69751 3.26846 7.00116C3.09294 7.30481 3.00036 7.64927 3 8V16C3.00036 16.3507 3.09294 16.6952 3.26846 16.9988C3.44398 17.3025 3.69626 17.5546 4 17.73L11 21.73C11.304 21.9055 11.6489 21.9979 12 21.9979C12.3511 21.9979 12.696 21.9055 13 21.73L20 17.73C20.3037 17.5546 20.556 17.3025 20.7315 16.9988C20.9071 16.6952 20.9996 16.3507 21 16Z" stroke="#111111" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-                  <path d="M3.27002 6.96001L12 12.01L20.73 6.96001" stroke="#111111" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-                  <path d="M12 22.08V12" stroke="#111111" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+                <svg
+                  className="w-[22px] h-[22px]"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    d="M21 16V8C20.9996 7.64927 20.9071 7.30481 20.7315 7.00116C20.556 6.69751 20.3037 6.44536 20 6.27L13 2.27C12.696 2.09446 12.3511 2.00205 12 2.00205C11.6489 2.00205 11.304 2.09446 11 2.27L4 6.27C3.69626 6.44536 3.44398 6.69751 3.26846 7.00116C3.09294 7.30481 3.00036 7.64927 3 8V16C3.00036 16.3507 3.09294 16.6952 3.26846 16.9988C3.44398 17.3025 3.69626 17.5546 4 17.73L11 21.73C11.304 21.9055 11.6489 21.9979 12 21.9979C12.3511 21.9979 12.696 21.9055 13 21.73L20 17.73C20.3037 17.5546 20.556 17.3025 20.7315 16.9988C20.9071 16.6952 20.9996 16.3507 21 16Z"
+                    stroke="#111111"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                  />
+                  <path
+                    d="M3.27002 6.96001L12 12.01L20.73 6.96001"
+                    stroke="#111111"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                  />
+                  <path
+                    d="M12 22.08V12"
+                    stroke="#111111"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                  />
                 </svg>
                 <p className="font-['SF_Pro:Medium',sans-serif] font-medium text-[12px] text-[#111] leading-[1.2] tracking-[-0.43px]">
                   데이터 보관
@@ -708,7 +904,7 @@ export default function DashboardPage() {
               <button
                 type="button"
                 onClick={() => {
-                  navigate('/credit');
+                  navigate("/credit");
                   setIsMenuFabOpen(false);
                 }}
                 className="flex items-center gap-[15px] hover:opacity-70 transition-opacity"
@@ -723,7 +919,7 @@ export default function DashboardPage() {
               <button
                 type="button"
                 onClick={() => {
-                  navigate('/prompts');
+                  navigate("/prompts");
                   setIsMenuFabOpen(false);
                 }}
                 className="flex items-center gap-[15px] hover:opacity-70 transition-opacity"
@@ -739,7 +935,7 @@ export default function DashboardPage() {
                 type="button"
                 onClick={() => {
                   logout();
-                  navigate('/login');
+                  navigate("/login");
                   setIsMenuFabOpen(false);
                 }}
                 className="flex items-center gap-[15px] hover:opacity-70 transition-opacity"
@@ -763,7 +959,7 @@ export default function DashboardPage() {
               if (isMenuFabOpen) setIsMenuFabOpen(false);
             }}
             className="w-[50px] h-[50px] bg-[#0088FF] rounded-full flex items-center justify-center shadow-[0px_4px_12px_0px_rgba(0,0,0,0.25)] hover:bg-[#0077DD] transition-colors"
-            aria-label={isPlusFabOpen ? '닫기' : '녹음/업로드 메뉴'}
+            aria-label={isPlusFabOpen ? "닫기" : "녹음/업로드 메뉴"}
           >
             {isPlusFabOpen ? (
               <X className="w-6 h-6 text-white" />
@@ -780,7 +976,7 @@ export default function DashboardPage() {
               if (isPlusFabOpen) setIsPlusFabOpen(false);
             }}
             className="w-[50px] h-[50px] bg-[#dee2e6] rounded-full flex items-center justify-center shadow-[0px_4px_12px_0px_rgba(0,0,0,0.25)] hover:bg-[#ced4da] transition-colors"
-            aria-label={isMenuFabOpen ? '닫기' : '설정 메뉴'}
+            aria-label={isMenuFabOpen ? "닫기" : "설정 메뉴"}
           >
             {isMenuFabOpen ? (
               <X className="w-6 h-6 text-white" />
@@ -828,7 +1024,7 @@ export default function DashboardPage() {
                 type="button"
                 onClick={() => {
                   setShowStorageAlert(false);
-                  navigate('/credit/purchase');
+                  navigate("/credit/purchase");
                 }}
                 className="flex-1 h-[44px] font-['SF_Pro:Semibold',sans-serif] font-semibold text-[17px] text-[#0088FF] hover:bg-neutral-50 transition-colors"
               >

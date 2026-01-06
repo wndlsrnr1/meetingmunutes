@@ -1,6 +1,7 @@
 import { useReducer } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, LogOut } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   useTemplates,
   useCreateTemplate,
@@ -9,6 +10,7 @@ import {
 } from "../../../hooks/templates/useTemplates";
 import { useLogout } from "../../../hooks/auth/useLogout";
 import { useAppSelector } from "../../../store/hooks";
+import { useAuth } from "../../../auth/AuthProvider";
 import { Template } from "../../../api/modules/templates";
 import TemplateForm from "./components/TemplateForm";
 import TemplateList from "./components/TemplateList";
@@ -95,37 +97,119 @@ function templateFormReducer(
           department: "",
           sections: [
             { name: "회의 개요", selected: true },
-            { name: "참자", selected: true },
+            { name: "참석자", selected: true },
             { name: "주요 요약", selected: true },
-            { name: "결정 항목", selected: true },
+            { name: "결정 사항", selected: true },
             { name: "향후 일정", selected: true },
           ],
           isDefault: false,
         },
       };
 
-    case "START_EDIT":
+    case "START_EDIT": {
+      // 기본 섹션 5개는 항상 목록에 추가 (use* 필드로 selected 결정)
+      const sections: Array<{ name: string; selected: boolean }> = [
+        {
+          name: "회의 개요",
+          selected: action.template.useMeetingOverview || false,
+        },
+        { name: "참석자", selected: action.template.useParticipants || false },
+        { name: "주요 요약", selected: action.template.useSummary || false },
+        { name: "결정 사항", selected: action.template.useDecisions || false },
+        {
+          name: "향후 일정",
+          selected: action.template.useFutureSchedule || false,
+        },
+      ];
+
+      // 커스텀 섹션 추가 (fieldsSchemaJson 배열 우선, 없으면 fieldsSchemaJsonString 파싱)
+      if (Array.isArray(action.template.fieldsSchemaJson)) {
+        // ✅ 백엔드 응답에 배열로 온 경우
+        action.template.fieldsSchemaJson.forEach((field: any) => {
+          if (field.name) {
+            sections.push({ name: field.name, selected: true });
+          }
+        });
+      } else if (action.template.fieldsSchemaJsonString) {
+        // 문자열로 온 경우 파싱
+        try {
+          const customFields = JSON.parse(
+            action.template.fieldsSchemaJsonString
+          );
+          if (Array.isArray(customFields)) {
+            customFields.forEach((field: any) => {
+              if (field.name) {
+                sections.push({ name: field.name, selected: true });
+              }
+            });
+          }
+        } catch (error) {
+          console.error("fieldsSchemaJsonString 파싱 실패:", error);
+        }
+      }
+
+      // 로고 위치 복원 (logPosition ENUM -> kebab-case 변환)
+      let logoPosition = action.template.logoPosition || "";
+      if (action.template.logPosition && !logoPosition) {
+        // ENUM 형식 (TOP_LEFT) -> kebab-case 변환 (top-left)
+        logoPosition = action.template.logPosition
+          .toLowerCase()
+          .replace(/_/g, "-");
+      }
+
+      // 로고 URL 복원 (logoFileUrl 우선, 없으면 logoUrl)
+      const logoPreview =
+        action.template.logoFileUrl || action.template.logoUrl || "";
+
+      // 이메일 수신자 복원 (emailRecipients 배열 우선, 없으면 emailRecipientsJson 파싱)
+      let emailRecipients: string[] = [];
+      if (Array.isArray(action.template.emailRecipients)) {
+        // ✅ 백엔드 응답에 배열로 온 경우
+        emailRecipients = action.template.emailRecipients;
+      } else if (action.template.emailRecipientsJson) {
+        // 문자열로 온 경우 파싱
+        try {
+          emailRecipients = JSON.parse(action.template.emailRecipientsJson);
+        } catch (error) {
+          console.error("emailRecipientsJson 파싱 실패:", error);
+        }
+      }
+
+      console.log("=== START_EDIT 디버깅 ===");
+      console.log("템플릿 데이터:", action.template);
+      console.log("복원된 섹션:", sections);
+      console.log("로고 URL (logoFileUrl):", action.template.logoFileUrl);
+      console.log("로고 URL (logoUrl):", action.template.logoUrl);
+      console.log("최종 로고 URL:", logoPreview);
+      console.log("로고 위치:", logoPosition);
+      console.log(
+        "이메일 수신자 (emailRecipients):",
+        action.template.emailRecipients
+      );
+      console.log(
+        "이메일 수신자 (emailRecipientsJson):",
+        action.template.emailRecipientsJson
+      );
+      console.log("최종 이메일 수신자:", emailRecipients);
+      console.log("====================");
+
       return {
         mode: "edit",
         editingId: action.template.id,
         previewingTemplate: null,
         formData: {
           name: action.template.name,
-          description: action.template.description,
-          department: action.template.departmentName || "", // departmentName으로 읽기
-          sections: action.template.sections.map((section) => ({
-            name: section,
-            selected: true,
-          })),
-          isDefault: action.template.isDefault,
-          logoPreview: action.template.logoUrl,
-          logoPosition: action.template.logoPosition || "",
-          authorEmail: action.template.authorEmail,
-          emailRecipients: action.template.emailRecipientsJson
-            ? JSON.parse(action.template.emailRecipientsJson)
-            : [], // JSON string 파싱
+          description: action.template.description || "",
+          department: action.template.departmentName || "",
+          sections,
+          isDefault: action.template.isDefault || false,
+          logoPreview,
+          logoPosition,
+          authorEmail: action.template.authorEmail || "",
+          emailRecipients,
         },
       };
+    }
 
     case "START_PREVIEW":
       return {
@@ -205,12 +289,23 @@ function templateFormReducer(
 
 export default function TemplatesPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { data: templates = [], isLoading } = useTemplates();
   const { mutate: createTemplate, isPending: isCreating } = useCreateTemplate();
   const { mutate: updateTemplate, isPending: isUpdating } = useUpdateTemplate();
   const { mutate: deleteTemplate } = useDeleteTemplate();
   const { mutate: logout } = useLogout();
-  const user = useAppSelector((state) => state.user.currentUser);
+  const reduxUser = useAppSelector((state) => state.user.currentUser);
+  const { profile: authProfile } = useAuth();
+
+  // AuthProvider의 profile 우선 사용, 없으면 Redux store 사용
+  const user = authProfile || reduxUser;
+
+  // 디버깅: user 정보 확인
+  console.log("TemplatesPage - AuthProvider profile:", authProfile);
+  console.log("TemplatesPage - Redux user:", reduxUser);
+  console.log("TemplatesPage - Final user:", user);
+  console.log("TemplatesPage - user.email:", user?.email);
 
   const [state, dispatch] = useReducer(templateFormReducer, initialState);
 
@@ -242,11 +337,11 @@ export default function TemplatesPage() {
       "회의 개요": "useMeetingOverview",
       참석자: "useParticipants",
       "주요 요약": "useSummary",
-      "결정 항목": "useDecisions",
+      "결정 사항": "useDecisions",
       "향후 일정": "useFutureSchedule",
     };
 
-    // 모든 섹션 필드 초기화 (필수이므로 모두 false로라도 보내야 함)
+    // 모든 섹션 필드 초기화 (필수�� 모두 false로라도 보내야 함)
     formData.append("useMeetingOverview", "false");
     formData.append("useParticipants", "false");
     formData.append("useTitle", "true"); // 제목은 항상 사용
@@ -264,17 +359,43 @@ export default function TemplatesPage() {
       }
     });
 
-    // 선택 필드도 모두 명시적으로 전송 (무조건 생성되게)
-    formData.append("departmentName", state.formData.department?.trim() || "");
-    formData.append("description", state.formData.description?.trim() || "");
+    // 커스텀 섹션들 수집 (표준 섹션이 아닌 것들)
+    const standardSectionNames = Object.keys(sectionMap);
+    const customSections = selectedSections.filter(
+      (name) => !standardSectionNames.includes(name)
+    );
 
-    // 로고 파일과 로고 위치 (파일이 있을 때만 둘 다 전송)
+    // fieldsSchemaJsonString 생성 (커스텀 섹션이 없어도 빈 배열 전송)
+    const fieldsSchema = customSections.map((name) => ({
+      name,
+      type: "text",
+      required: false,
+    }));
+    formData.append("fieldsSchemaJsonString", JSON.stringify(fieldsSchema));
+    console.log("커스텀 섹션:", customSections);
+    console.log("fieldsSchemaJsonString:", JSON.stringify(fieldsSchema));
+
+    // 선택 필드 - 값이 있을 때만 전송 (빈 문자열 전송 금지!)
+    if (state.formData.department?.trim()) {
+      formData.append("departmentName", state.formData.department.trim());
+    }
+    if (state.formData.description?.trim()) {
+      formData.append("description", state.formData.description.trim());
+    }
+
+    // logoPosition - 필수 필드이므로 항상 전송
+    const position = state.formData.logoPosition?.trim() || "top-left";
+    const enumPosition = position.toUpperCase().replaceAll("-", "_");
+    formData.append("logPosition", enumPosition); // 백엔드 필드명: logPosition (logo 아님!)
+
+    // 로고 파일 - 선택 필드이므로 있을 때만 전송
     if (state.formData.logoFile) {
       formData.append("logoFile", state.formData.logoFile);
-      // 로고 파일이 있을 때만 logoPosition 전송
-      const position = state.formData.logoPosition?.trim() || "top-left";
-      const enumPosition = position.toUpperCase().replace("-", "_");
-      formData.append("logoPosition", enumPosition);
+    }
+
+    // 작성자 이메일 - 선택 필드이므로 있을 때만 전송
+    if (user?.email?.trim()) {
+      formData.append("authorEmail", user.email.trim());
     }
 
     // 이메일 수신자 - 값이 있을 때만 전송
@@ -290,17 +411,113 @@ export default function TemplatesPage() {
     }
 
     console.log("=== 템플릿 저장 시도 (선택 필드 최소화) ===");
-    console.log("FormData 내용:");
+    console.log("FormData 전송 내용:");
+    const formDataEntries: Record<string, any> = {};
     for (const [key, value] of formData.entries()) {
-      console.log(`  ${key}:`, value);
+      if (value instanceof File) {
+        console.log(
+          `  ${key}: File(${value.name}, ${value.size} bytes, ${value.type})`
+        );
+        formDataEntries[key] = `File(${value.name}, ${value.size} bytes)`;
+      } else {
+        console.log(`  ${key}: ${value}`);
+        formDataEntries[key] = value;
+      }
     }
+    console.log("FormData JSON:", JSON.stringify(formDataEntries, null, 2));
     console.log("====================");
 
     if (state.mode === "edit" && state.editingId) {
       updateTemplate(
         { id: state.editingId, formData },
         {
-          onSuccess: async () => {
+          onSuccess: async (responseData) => {
+            console.log("=== 템플릿 수정 성공 ===");
+            console.log("응답 데이터:", responseData);
+
+            // 백엔드가 sections를 반환하지 않으면 프론트엔드에서 재구성
+            if (!responseData.sections || responseData.sections.length === 0) {
+              const reconstructedSections: string[] = [];
+              if (responseData.useMeetingOverview)
+                reconstructedSections.push("회의 개요");
+              if (responseData.useParticipants)
+                reconstructedSections.push("참석자");
+              if (responseData.useSummary)
+                reconstructedSections.push("주요 요약");
+              if (responseData.useDecisions)
+                reconstructedSections.push("결정 사항");
+              if (responseData.useFutureSchedule)
+                reconstructedSections.push("향후 일정");
+
+              // 커스텀 섹션 추가
+              if (responseData.fieldsSchemaJsonString) {
+                try {
+                  const customFields = JSON.parse(
+                    responseData.fieldsSchemaJsonString
+                  );
+                  if (Array.isArray(customFields)) {
+                    customFields.forEach((field: any) => {
+                      if (field.name) reconstructedSections.push(field.name);
+                    });
+                  }
+                } catch (error) {
+                  console.error("fieldsSchemaJsonString 파싱 실패:", error);
+                }
+              }
+
+              console.log("재구성된 섹션:", reconstructedSections);
+              responseData.sections = reconstructedSections;
+            }
+
+            // 백엔드가 누락한 필드들을 프론트엔드에서 보완
+            if (!responseData.logoUrl && state.formData.logoPreview) {
+              responseData.logoUrl = state.formData.logoPreview;
+              console.log(
+                "⚠️ 백엔드가 logoUrl을 반환하지 않아 logoPreview 사용:",
+                state.formData.logoPreview
+              );
+            }
+
+            if (
+              !responseData.fieldsSchemaJsonString &&
+              customSections.length > 0
+            ) {
+              const fieldsSchema = customSections.map((name) => ({
+                name,
+                type: "text",
+                required: false,
+              }));
+              responseData.fieldsSchemaJsonString =
+                JSON.stringify(fieldsSchema);
+              console.log(
+                "⚠️ 백엔드가 fieldsSchemaJsonString을 반환하지 않아 프론트엔드에서 생성"
+              );
+            }
+
+            if (
+              !responseData.emailRecipientsJson &&
+              emailRecipients.length > 0
+            ) {
+              responseData.emailRecipientsJson =
+                JSON.stringify(emailRecipients);
+              console.log(
+                "⚠️ 백엔드가 emailRecipientsJson을 반환하지 않아 프론트엔드에서 생성"
+              );
+            }
+
+            // React Query 캐시 수동 업데이트 (수정된 템플릿 반영)
+            queryClient.setQueryData(
+              ["templates"],
+              (oldData: Template[] | undefined) => {
+                if (!oldData) return [responseData];
+                return oldData.map((template) =>
+                  template.id === responseData.id ? responseData : template
+                );
+              }
+            );
+
+            console.log("✅ React Query 캐시 업데이트 완료");
+
             dispatch({ type: "RESET" });
             await alert("템플릿이 수정되었습니다.");
           },
@@ -310,14 +527,93 @@ export default function TemplatesPage() {
             const errorMessage =
               error?.response?.data?.errorMessage ||
               error?.message ||
-              "템플릿 수정에 실패했습니다.";
+              "템플릿 수정에 실패했습니.";
             await alert(errorMessage);
           },
         }
       );
     } else if (state.mode === "create") {
       createTemplate(formData, {
-        onSuccess: async () => {
+        onSuccess: async (responseData) => {
+          console.log("=== 템플릿 생성 성공 ===");
+          console.log("응답 데이터:", responseData);
+
+          // 백엔드가 sections를 반환하지 않으면 프론트엔드에서 재구성
+          if (!responseData.sections || responseData.sections.length === 0) {
+            const reconstructedSections: string[] = [];
+            if (responseData.useMeetingOverview)
+              reconstructedSections.push("회의 개요");
+            if (responseData.useParticipants)
+              reconstructedSections.push("참석자");
+            if (responseData.useSummary)
+              reconstructedSections.push("주요 요약");
+            if (responseData.useDecisions)
+              reconstructedSections.push("결정 사항");
+            if (responseData.useFutureSchedule)
+              reconstructedSections.push("향후 일정");
+
+            // 커스텀 섹션 추가
+            if (responseData.fieldsSchemaJsonString) {
+              try {
+                const customFields = JSON.parse(
+                  responseData.fieldsSchemaJsonString
+                );
+                if (Array.isArray(customFields)) {
+                  customFields.forEach((field: any) => {
+                    if (field.name) reconstructedSections.push(field.name);
+                  });
+                }
+              } catch (error) {
+                console.error("fieldsSchemaJsonString 파싱 실패:", error);
+              }
+            }
+
+            console.log("재구성된 섹션:", reconstructedSections);
+            responseData.sections = reconstructedSections;
+          }
+
+          // 백엔드가 누락한 필드들을 프론트엔드에서 보완
+          if (!responseData.logoUrl && state.formData.logoPreview) {
+            responseData.logoUrl = state.formData.logoPreview;
+            console.log(
+              "⚠️ 백엔드가 logoUrl을 반환하지 않아 logoPreview 사용:",
+              state.formData.logoPreview
+            );
+          }
+
+          if (
+            !responseData.fieldsSchemaJsonString &&
+            customSections.length > 0
+          ) {
+            const fieldsSchema = customSections.map((name) => ({
+              name,
+              type: "text",
+              required: false,
+            }));
+            responseData.fieldsSchemaJsonString = JSON.stringify(fieldsSchema);
+            console.log(
+              "⚠️ 백엔드가 fieldsSchemaJsonString을 반환하지 않아 프론트엔드에서 생성"
+            );
+          }
+
+          if (!responseData.emailRecipientsJson && emailRecipients.length > 0) {
+            responseData.emailRecipientsJson = JSON.stringify(emailRecipients);
+            console.log(
+              "⚠️ 백엔드가 emailRecipientsJson을 반환하지 않아 프론트엔드에서 생성"
+            );
+          }
+
+          // React Query 캐시 수동 업데이트
+          queryClient.setQueryData(
+            ["templates"],
+            (oldData: Template[] | undefined) => {
+              if (!oldData) return [responseData];
+              return [...oldData, responseData];
+            }
+          );
+
+          console.log("✅ React Query 캐시 업데이트 완료");
+
           dispatch({ type: "RESET" });
           await alert("템플릿이 생성되었습니다.");
         },

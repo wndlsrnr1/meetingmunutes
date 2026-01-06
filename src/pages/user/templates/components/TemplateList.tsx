@@ -1,6 +1,13 @@
-import { FileText, Edit2, Trash2, Eye, ChevronLeft, ChevronRight } from 'lucide-react';
-import { Template } from '../../../../api/modules/templates';
-import { useState } from 'react';
+import {
+  FileText,
+  Edit2,
+  Trash2,
+  Eye,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
+import { Template } from "../../../../api/modules/templates";
+import { useState } from "react";
 
 interface TemplateListProps {
   templates: Template[];
@@ -11,10 +18,36 @@ interface TemplateListProps {
 
 const ITEMS_PER_PAGE = 5;
 
-export default function TemplateList({ templates, onEdit, onDelete, onPreview }: TemplateListProps) {
+export default function TemplateList({
+  templates,
+  onEdit,
+  onDelete,
+  onPreview,
+}: TemplateListProps) {
   const [currentPage, setCurrentPage] = useState(1);
 
-  if (templates.length === 0) {
+  // 안전한 템플릿 배열 처리
+  const safeTemplates = Array.isArray(templates) ? templates : [];
+
+  // use* 필드들을 기반으로 섹션 목록 생성
+  const getSectionsFromTemplate = (template: Template): string[] => {
+    // 백엔드가 sections 배열을 제대로 반환하면 그것을 사용
+    if (Array.isArray(template.sections) && template.sections.length > 0) {
+      return template.sections;
+    }
+
+    // 그렇지 않으면 use* 필드들을 기반으로 생성
+    const sections: string[] = [];
+    if (template.useMeetingOverview) sections.push("회의 개요");
+    if (template.useParticipants) sections.push("참석자");
+    if (template.useSummary) sections.push("주요 요약");
+    if (template.useDecisions) sections.push("결정 사항");
+    if (template.useFutureSchedule) sections.push("향후 일정");
+
+    return sections;
+  };
+
+  if (safeTemplates.length === 0) {
     return (
       <div className="text-center py-12 text-gray-500">
         등록된 양식이 없습니다. 새 양식을 만들어보세요.
@@ -23,15 +56,15 @@ export default function TemplateList({ templates, onEdit, onDelete, onPreview }:
   }
 
   // 페이지네이션 계산
-  const totalPages = Math.ceil(templates.length / ITEMS_PER_PAGE);
+  const totalPages = Math.ceil(safeTemplates.length / ITEMS_PER_PAGE);
   const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
   const endIndex = startIndex + ITEMS_PER_PAGE;
-  const currentTemplates = templates.slice(startIndex, endIndex);
+  const currentTemplates = safeTemplates.slice(startIndex, endIndex);
 
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
     // 페이지 변경 시 스크롤을 최상단으로
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
@@ -58,10 +91,12 @@ export default function TemplateList({ templates, onEdit, onDelete, onPreview }:
                       </span>
                     )}
                   </div>
-                  <p className="text-gray-600 mb-1">{template.department}</p>
+                  <p className="text-gray-600 mb-1">
+                    {template.departmentName}
+                  </p>
                   <p className="text-gray-600 mb-3">{template.description}</p>
                   <div className="flex flex-wrap gap-2">
-                    {template.sections.map((section, index) => (
+                    {getSectionsFromTemplate(template).map((section, index) => (
                       <span
                         key={index}
                         className="px-3 py-1 rounded-full text-sm whitespace-nowrap bg-gray-100 text-gray-700"
@@ -118,8 +153,8 @@ export default function TemplateList({ templates, onEdit, onDelete, onPreview }:
             disabled={currentPage === 1}
             className={`flex items-center justify-center w-9 h-9 rounded-lg transition-colors ${
               currentPage === 1
-                ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'
+                ? "bg-gray-100 text-gray-400 cursor-not-allowed"
+                : "bg-white border border-gray-300 text-gray-700 hover:bg-gray-50"
             }`}
           >
             <ChevronLeft className="w-5 h-5" />
@@ -133,8 +168,8 @@ export default function TemplateList({ templates, onEdit, onDelete, onPreview }:
                 onClick={() => handlePageChange(page)}
                 className={`w-9 h-9 rounded-lg font-['SF_Pro:Medium',sans-serif] text-[14px] transition-colors ${
                   currentPage === page
-                    ? 'bg-[#0088FF] text-white'
-                    : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'
+                    ? "bg-[#0088FF] text-white"
+                    : "bg-white border border-gray-300 text-gray-700 hover:bg-gray-50"
                 }`}
               >
                 {page}
@@ -148,8 +183,8 @@ export default function TemplateList({ templates, onEdit, onDelete, onPreview }:
             disabled={currentPage === totalPages}
             className={`flex items-center justify-center w-9 h-9 rounded-lg transition-colors ${
               currentPage === totalPages
-                ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'
+                ? "bg-gray-100 text-gray-400 cursor-not-allowed"
+                : "bg-white border border-gray-300 text-gray-700 hover:bg-gray-50"
             }`}
           >
             <ChevronRight className="w-5 h-5" />

@@ -1,5 +1,5 @@
 import { Save, Trash2, Plus } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect } from "react";
 
 interface TemplateFormData {
   name: string;
@@ -55,7 +55,19 @@ export default function TemplateForm({
   const [logoPreview, setLogoPreview] = useState<string | null>(
     formData.logoPreview || null
   );
+
+  // formData.logoPreview가 변경될 때 로컬 상태 동기화
+  useEffect(() => {
+    setLogoPreview(formData.logoPreview || null);
+  }, [formData.logoPreview]);
+
+  // formData.logoPosition을 사용 (동기화)
   const logoPosition = formData.logoPosition || "top-left";
+
+  // 디버깅: userEmail 확인
+  console.log("TemplateForm - userEmail:", userEmail);
+  console.log("TemplateForm - formData:", formData);
+  console.log("TemplateForm - logoPosition:", logoPosition);
 
   const handleLogoClick = () => {
     fileInputRef.current?.click();

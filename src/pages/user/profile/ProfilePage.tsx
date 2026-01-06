@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAppSelector, useAppDispatch } from "../../../store/hooks";
+import { useAuth } from "../../../auth/AuthProvider";
 import { useLogout } from "../../../hooks/auth/useLogout";
 import { updateUser, clearUser } from "../../../store/slices/userSlice";
 import {
@@ -40,7 +41,17 @@ export default function ProfilePage() {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
   const { mutate: logout } = useLogout();
-  const user = useAppSelector((state) => state.user.currentUser);
+  const reduxUser = useAppSelector((state) => state.user.currentUser);
+  const { profile: authProfile } = useAuth();
+
+  // AuthProvider의 profile 우선 사용, 없으면 Redux store 사용
+  const user = authProfile || reduxUser;
+
+  console.log("ProfilePage - AuthProvider profile:", authProfile);
+  console.log("ProfilePage - Redux user:", reduxUser);
+  console.log("ProfilePage - Final user:", user);
+  console.log("ProfilePage - User email:", user?.email);
+
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
