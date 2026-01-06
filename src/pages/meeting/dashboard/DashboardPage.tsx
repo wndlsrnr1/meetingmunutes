@@ -21,6 +21,7 @@ import {
   useDeleteMeeting,
 } from "../../../hooks/meetings/useMeetings";
 import { useLogout } from "../../../hooks/auth/useLogout";
+import { useUploadAudioFile } from "../../../hooks/audio/useAudioUpload";
 import { useAppSelector } from "../../../store/hooks";
 import { Template } from "../../../api/modules/templates";
 import { alert, confirm } from "../../../utils/alertService";
@@ -39,6 +40,8 @@ export default function DashboardPage() {
     useMeetingRecording();
   const { mutate: logout } = useLogout();
   const { mutate: deleteMeeting } = useDeleteMeeting();
+  const { mutate: uploadAudioFile, isPending: isUploading } =
+    useUploadAudioFile();
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(
     null
   );
@@ -142,7 +145,7 @@ export default function DashboardPage() {
         return "0px";
       };
 
-      // 로고 URL 변환 (백엔드 도메인 추가)
+      // 로고 URL 변환 (백엔드 도메인 추��)
       const logoUrl = getFullImageUrl(template?.logoPreview);
 
       tempContainer.innerHTML = `
@@ -447,7 +450,7 @@ export default function DashboardPage() {
     }
   };
 
-  // 녹음/회의 시작 전 시간 체크 함수
+  // 녹음/���의 시작 전 시간 체크 함수
   const checkRemainingTime = (): boolean => {
     if (totalMinutes === 0) {
       alert("크레딧을 충전해주세요.");
@@ -822,6 +825,37 @@ export default function DashboardPage() {
                 type="button"
                 onClick={() => {
                   // File upload functionality
+                  const fileInput = document.createElement("input");
+                  fileInput.type = "file";
+                  fileInput.accept = "audio/*";
+                  fileInput.onchange = async (event) => {
+                    const target = event.target as HTMLInputElement;
+                    if (target.files && target.files.length > 0) {
+                      const file = target.files[0];
+
+                      uploadAudioFile(file, {
+                        onSuccess: (response) => {
+                          console.log("오디오 파일 업로드 성공:", response);
+                          alert("파일이 업로드되었습니다.");
+                          // 응답에서 세션 ID가 있으면 해당 페이지로 이동
+                          if (response.body?.files?.[0]?.sessionId) {
+                            navigate(
+                              `/meeting/detail/${response.body.files[0].sessionId}`
+                            );
+                          }
+                        },
+                        onError: (error: any) => {
+                          console.error("파일 업로드 실패:", error);
+                          const errorMessage =
+                            error?.response?.data?.errorMessage ||
+                            error?.message ||
+                            "파일 업로드에 실패했습니다.";
+                          alert(errorMessage);
+                        },
+                      });
+                    }
+                  };
+                  fileInput.click();
                   setIsPlusFabOpen(false);
                 }}
                 className="flex items-center gap-[15px] hover:opacity-70 transition-opacity"
