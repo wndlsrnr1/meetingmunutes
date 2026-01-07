@@ -235,7 +235,7 @@ export default function TemplatePreview({
             className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[1.2] text-[#111] text-[8px]"
             style={{ fontVariationSettings: "'wdth' 100" }}
           >
-            회의에서 논의된 주요 내용의 핵심 요약이 표시됩니��.
+            회의에서 논의된 주요 내용의 핵심 요약이 표시됩니다.
           </p>
         </div>
       );

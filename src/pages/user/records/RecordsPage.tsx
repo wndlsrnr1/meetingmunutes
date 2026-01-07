@@ -16,7 +16,7 @@ export default function RecordsPage() {
 
   // 회의록 목록 조회 (새로운 minutes API 사용)
   const {
-    data: minutesList = [],
+    data: minutesData,
     isLoading,
     isError,
     error,
@@ -27,6 +27,9 @@ export default function RecordsPage() {
     staleTime: 1000 * 60 * 5, // 5분
     retry: 1, // 1번만 재시도
   });
+
+  // content 배열 추출
+  const minutesList = minutesData?.content || [];
 
   // 회의록 삭제
   const deleteMutation = useMutation({
@@ -157,20 +160,30 @@ export default function RecordsPage() {
             <div className="bg-white rounded-[13px] p-6 text-center">
               <AlertCircle className="w-12 h-12 text-[#FF5F57] mx-auto mb-4" />
               <p className="font-['SF_Pro:Medium',sans-serif] text-[16px] text-[#111] mb-2">
-                회의록을 불러올 수 없습니다
+                회���록을 불러올 수 없습니다
               </p>
               <p className="font-['SF_Pro:Regular',sans-serif] text-[13px] text-[#868E96] mb-4">
-                {(error as any)?.response?.data?.errorMessage ||
-                  "서버 연결에 문제가 발생했습니다."}
+                {(error as any)?.response?.status === 403
+                  ? "권한이 없습니다. 백엔드 API 권한 설정을 확인해주세요."
+                  : (error as any)?.response?.data?.errorMessage ||
+                    "서버 연결에 문제가 발생했습니다."}
               </p>
-              <button
-                type="button"
-                onClick={() => refetch()}
-                className="inline-flex items-center gap-2 px-6 py-3 bg-[#0088FF] text-white rounded-[13px] font-['SF_Pro:Medium',sans-serif] text-[14px] hover:bg-[#0077DD] transition-colors"
-              >
-                <RefreshCw className="w-4 h-4" />
-                다시 시도
-              </button>
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => refetch()}
+                  className="w-full inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#0088FF] text-white rounded-[13px] font-['SF_Pro:Medium',sans-serif] text-[14px] hover:bg-[#0077DD] transition-colors"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                  다시 시도
+                </button>
+                {(error as any)?.response?.status === 403 && (
+                  <p className="font-['SF_Pro:Regular',sans-serif] text-[11px] text-[#ADB5BD] mt-2">
+                    백엔드: GET /api/v1/minutes 엔드포인트의 권한을
+                    확인해주세요.
+                  </p>
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -181,9 +194,9 @@ export default function RecordsPage() {
             {filteredMeetings.length > 0 ? (
               filteredMeetings.map((minutes) => (
                 <div
-                  key={minutes.id}
+                  key={minutes.minutesId}
                   className="bg-white rounded-[13px] p-4 relative cursor-pointer hover:bg-neutral-50 transition-colors"
-                  onClick={() => navigate(`/meeting/${minutes.id}`)}
+                  onClick={() => navigate(`/meeting/${minutes.minutesId}`)}
                 >
                   {/* Title */}
                   <p className="font-['SF_Pro:Semibold',sans-serif] font-semibold text-[14px] text-[#111] leading-[1.2] tracking-[-0.08px] pr-16">
@@ -193,70 +206,38 @@ export default function RecordsPage() {
                   {/* Date and Time */}
                   <div className="flex items-center gap-1 mt-[6px]">
                     <p className="font-['SF_Pro:Regular',sans-serif] text-[9px] text-[#868e96] leading-[1.2] tracking-[-0.08px]">
-                      {formatDate(minutes.meetingAt || minutes.createdAt)}
+                      {formatDate(minutes.meetingAt || minutes.updatedAt)}
                     </p>
                     {minutes.meetingAt && (
                       <p className="font-['SF_Pro:Regular',sans-serif] text-[9px] text-[#868e96] leading-[1.2] tracking-[-0.08px]">
                         {formatTime(minutes.meetingAt)}
                       </p>
                     )}
-                    {minutes.participants &&
-                      minutes.participants.length > 0 && (
-                        <p className="font-['SF_Pro:Regular',sans-serif] text-[9px] text-[#868e96] leading-[1.2] tracking-[-0.08px]">
-                          {minutes.participants.length}명 참석
-                        </p>
-                      )}
                   </div>
 
-                  {/* Summary */}
-                  {minutes.summary && (
-                    <div className="mt-4">
-                      <span className="font-['SF_Pro:Medium',sans-serif] font-medium text-[12px] text-[#111] leading-[1.2] tracking-[-0.08px]">
-                        요약:{" "}
-                      </span>
-                      <span
-                        className="font-['SF_Pro:Regular',sans-serif] text-[11px] text-[#343a40] tracking-[-0.08px]"
-                        style={{
-                          display: "-webkit-box",
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: "vertical",
-                          overflow: "hidden",
-                          lineHeight: "1.4",
-                          maxHeight: "calc(1.4em * 2)",
-                        }}
-                      >
-                        {minutes.summary}
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Participants */}
-                  {minutes.participants && minutes.participants.length > 0 && (
-                    <div className="mt-[6px]">
-                      <span className="font-['SF_Pro:Medium',sans-serif] font-medium text-[12px] text-[#111] leading-[1.2] tracking-[-0.08px]">
-                        참석자:{" "}
-                      </span>
-                      <span className="font-['SF_Pro:Regular',sans-serif] text-[11px] text-[#343a40] leading-[1.2] tracking-[-0.08px]">
-                        {minutes.participants.slice(0, 3).join(", ")}
-                        {minutes.participants.length > 3 &&
-                          ` 외 ${minutes.participants.length - 3}명`}
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Template */}
-                  {minutes.templateName && (
-                    <div className="mt-[6px]">
-                      <span className="font-['SF_Pro:Medium',sans-serif] font-medium text-[12px] text-[#111] leading-[1.2] tracking-[-0.08px]">
-                        양식:{" "}
-                      </span>
-                      <span className="font-['SF_Pro:Regular',sans-serif] text-[11px] text-[#343a40] leading-[1.2] tracking-[-0.08px]">
-                        {minutes.templateName}
-                        {minutes.departmentName &&
-                          ` (${minutes.departmentName})`}
-                      </span>
-                    </div>
-                  )}
+                  {/* Department and Author */}
+                  <div className="mt-4 flex items-center gap-3">
+                    {minutes.departmentName && (
+                      <div>
+                        <span className="font-['SF_Pro:Medium',sans-serif] font-medium text-[12px] text-[#111] leading-[1.2] tracking-[-0.08px]">
+                          부서:{" "}
+                        </span>
+                        <span className="font-['SF_Pro:Regular',sans-serif] text-[11px] text-[#343a40] leading-[1.2] tracking-[-0.08px]">
+                          {minutes.departmentName}
+                        </span>
+                      </div>
+                    )}
+                    {minutes.author && (
+                      <div>
+                        <span className="font-['SF_Pro:Medium',sans-serif] font-medium text-[12px] text-[#111] leading-[1.2] tracking-[-0.08px]">
+                          작성자:{" "}
+                        </span>
+                        <span className="font-['SF_Pro:Regular',sans-serif] text-[11px] text-[#343a40] leading-[1.2] tracking-[-0.08px]">
+                          {minutes.author}
+                        </span>
+                      </div>
+                    )}
+                  </div>
 
                   {/* Action Buttons */}
                   <div className="absolute top-4 right-4 flex items-center gap-2">
@@ -265,7 +246,7 @@ export default function RecordsPage() {
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        handleDeleteMeeting(minutes.id, minutes.title);
+                        handleDeleteMeeting(minutes.minutesId, minutes.title);
                       }}
                       disabled={deleteMutation.isPending}
                       className="w-[22px] h-[22px]"

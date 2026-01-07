@@ -167,7 +167,7 @@ export default function SignupPage() {
     if (state.step !== "verification") return;
 
     if (state.timeLeft === 0) {
-      alert("인증 시간이 초과되었습니다. 다시 ���도해주요.").then(() => {
+      alert("인증 시간이 초과되었습니다. 다시 시도해주요.").then(() => {
         dispatch({ type: "TIMEOUT" });
       });
       return;

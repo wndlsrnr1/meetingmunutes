@@ -59,29 +59,27 @@ export interface MinutesResponse {
   };
 }
 
-// 회의록 목록 응답 타입
+// 회의록 목록 아이템 타입 (새 API 스펙)
+export interface MinutesListItem {
+  minutesId: number;
+  createdById: string;
+  title: string;
+  meetingAt: string;
+  departmentName: string;
+  author: string;
+  updatedAt: string;
+}
+
+// 회의록 목록 응답 타입 (페이지네이션)
 export interface MinutesListResponse {
   errorCode: string;
   errorMessage: string;
   body: {
-    id: number;
-    sessionId: number;
-    createdById: number;
-    title: string;
-    summary: string;
-    fullContent: string;
-    templateName: string;
-    meetingAt: string;
-    participants: string[];
-    schedules: MinutesSchedule[];
-    createdAt: string;
-    departmentName: string;
-    logPosition: string;
-    author: string;
-    meetingOverview: string;
-    decisions: string[];
-    customFields: Record<string, any>;
-  }[];
+    content: MinutesListItem[];
+    page: string;
+    previous: string;
+    next: string;
+  };
 }
 
 /**
@@ -130,17 +128,25 @@ export const getMinutesList = async (): Promise<
   MinutesListResponse["body"]
 > => {
   console.log("=== 회의록 목록 조회 ===");
+  console.log("API 경로:", "/minutes");
 
   try {
     const response = await api.get<MinutesListResponse>("/minutes");
 
     console.log("=== 회의록 목록 조회 완료 ===");
-    console.log("회의록 개수:", response.data.body?.length || 0);
+    console.log("HTTP 상태:", response.status);
+    console.log("응답 데이터:", response.data);
+    console.log("회의록 개수:", response.data.body?.content.length || 0);
 
-    return response.data.body || [];
+    return (
+      response.data.body || { content: [], page: "", previous: "", next: "" }
+    );
   } catch (error: any) {
     console.error("=== 회의록 목록 조회 실패 ===");
-    console.error("에러:", error);
+    console.error("HTTP 상태:", error?.response?.status);
+    console.error("에러 응답:", error?.response?.data);
+    console.error("에��� 메시지:", error?.message);
+    console.error("전체 에러:", error);
     throw error;
   }
 };

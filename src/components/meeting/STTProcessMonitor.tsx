@@ -112,41 +112,66 @@ export default function STTProcessMonitor({
 
   const isComplete = processState.minutes.status === "success";
 
+  // 현재 진행 중인 단계 메시지
+  const getCurrentStepMessage = () => {
+    if (processState.upload.status === "processing") {
+      return "오디오 파일을 업로드하고 있습니다...";
+    }
+    if (processState.convert.status === "processing") {
+      return "STT 변환을 시작하고 있습니다...";
+    }
+    if (processState.polling.status === "processing") {
+      return "오디오 파일을 텍스트로 변환하고 있습니다.";
+    }
+    if (processState.minutes.status === "processing") {
+      return "회의록을 생성하고 있습니다...";
+    }
+    return "";
+  };
+
   return (
     <div className="fixed top-0 left-0 right-0 bottom-0 bg-black/40 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-[20px] shadow-[0px_4px_20px_rgba(0,0,0,0.15)] max-w-[480px] w-full">
+      <div className="bg-white rounded-[20px] shadow-[0px_4px_20px_rgba(0,0,0,0.15)] max-w-[420px] w-full">
         {/* 헤더 */}
-        <div className="px-6 py-5 border-b border-[#E9ECEF]">
-          <div className="flex items-center justify-between">
-            <h2 className="font-['SF_Pro:Semibold',sans-serif] text-[18px] text-[#111]">
-              음성 → 회의록 변환
-            </h2>
-            {(!isProcessing || hasError || isComplete) && onClose && (
-              <button
-                onClick={onClose}
-                className="p-1 hover:bg-[#F8F9FA] rounded-lg transition-colors"
-                aria-label="닫기"
-              >
-                <X className="w-5 h-5 text-[#868E96]" />
-              </button>
-            )}
-          </div>
-
-          {isProcessing && !hasError && !isComplete && (
-            <div className="mt-3 flex items-center gap-2">
-              <span className="font-['SF_Pro:Regular',sans-serif] text-[13px] text-[#868E96]">
-                진행 상황
-              </span>
-              <span className="font-['SF_Pro:Medium',sans-serif] text-[13px] text-[#0088FF]">
-                {formatTime(elapsedTime)}
-              </span>
-            </div>
+        <div className="px-6 py-5 border-b border-[#E9ECEF] flex items-center justify-between">
+          <h2 className="font-['SF_Pro:Semibold',sans-serif] text-[18px] text-[#111]">
+            {isComplete ? "변환 완료" : "STT 변환 중"}
+          </h2>
+          {(!isProcessing || hasError || isComplete) && onClose && (
+            <button
+              onClick={onClose}
+              className="p-1 hover:bg-[#F8F9FA] rounded-lg transition-colors"
+              aria-label="닫기"
+            >
+              <X className="w-5 h-5 text-[#868E96]" />
+            </button>
           )}
         </div>
 
         {/* 프로세스 단계 */}
         <div className="p-6">
-          <div className="space-y-5">
+          {/* 진행 중 상태 표시 */}
+          {isProcessing && !hasError && !isComplete && (
+            <div className="mb-6 p-4 bg-[#F8F9FA] rounded-[13px]">
+              <div className="flex items-center justify-center gap-3 mb-3">
+                <Loader2 className="w-5 h-5 text-[#0088FF] animate-spin" />
+                <p className="font-['SF_Pro:Medium',sans-serif] text-[14px] text-[#111]">
+                  {getCurrentStepMessage()}
+                </p>
+              </div>
+
+              <div className="flex items-center justify-between pt-3 border-t border-[#E9ECEF]">
+                <span className="font-['SF_Pro:Regular',sans-serif] text-[13px] text-[#868E96]">
+                  경과 시간
+                </span>
+                <span className="font-['SF_Pro:Medium',sans-serif] text-[13px] text-[#0088FF]">
+                  {formatTime(elapsedTime)}
+                </span>
+              </div>
+            </div>
+          )}
+
+          <div className="space-y-4">
             {/* 1단계: 오디오 업로드 */}
             <div className="flex items-center gap-3">
               <StepIcon status={processState.upload.status} />
