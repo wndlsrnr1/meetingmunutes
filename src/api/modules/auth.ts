@@ -85,14 +85,6 @@ const auth = {
   }),
 
   /**
-   * 내 정보 조회
-   */
-  getMe: async (): Promise<User> => {
-    const { data } = await axiosInstance.get<User>("/users/me");
-    return data;
-  },
-
-  /**
    * 회원가입
    */
   signup: (): UseMutationOptions<

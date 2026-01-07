@@ -2,13 +2,15 @@ import { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { ChevronLeft, FileText, Loader2, LogOut } from "lucide-react";
 import { useTemplates } from "../../../hooks/templates/useTemplates";
-import { useGenerateMeetingWithAI } from "../../../hooks/meetings/useMeetings";
 import { useLogout } from "../../../hooks/auth/useLogout";
-import { useCreateMultipleCalendarEvents } from "../../../hooks/calendar/useCalendar";
+import {
+  createMinutes,
+  CreateMinutesRequest,
+} from "../../../api/modules/minutes";
 import { alert } from "../../../utils/alertService";
 import svgPaths from "../../../imports/svg-7p9jyejf2l";
 import svgPathsProfile from "../../../imports/svg-tmpp8oqopu";
-import logoImg from "@/assets/219813deda7d218c030e490612865690a2081f47.png";
+import logoImg from "figma:asset/219813deda7d218c030e490612865690a2081f47.png";
 
 interface TranscriptItem {
   speaker: string;
@@ -22,102 +24,107 @@ export default function TemplateSelectionPage() {
   const location = useLocation();
   const { mutate: logout } = useLogout();
   const { data: templates = [], isLoading } = useTemplates();
-  const { mutate: generateMeeting, isPending: isGenerating } =
-    useGenerateMeetingWithAI();
-  const { mutate: createMultipleCalendarEvents } =
-    useCreateMultipleCalendarEvents();
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(
     null
   );
+  const [isGenerating, setIsGenerating] = useState(false);
 
   // 녹음 페이지에서 전달받은 데이터
-  const { transcript, transcriptText } = (location.state as {
-    transcript: TranscriptItem[];
-    transcriptText: string;
-  }) || { transcript: [], transcriptText: "" };
+  const { transcript, transcriptText, sessionId, sttError } =
+    (location.state as {
+      transcript: TranscriptItem[];
+      transcriptText: string;
+      sessionId?: number;
+      sttError?: string;
+    }) || {
+      transcript: [],
+      transcriptText: "",
+      sessionId: undefined,
+      sttError: undefined,
+    };
 
-  const handleGenerateMeeting = () => {
-    if (!selectedTemplateId) return;
+  console.log("📋 TemplateSelectionPage - 전달받은 데이터:");
+  console.log("  - transcript:", transcript);
+  console.log("  - transcriptText:", transcriptText);
+  console.log("  - sessionId:", sessionId);
+  console.log("  - sttError:", sttError);
+
+  const handleGenerateMeeting = async () => {
+    if (!selectedTemplateId) {
+      await alert("템플릿을 선택해주세요.");
+      return;
+    }
+
+    if (!sessionId) {
+      await alert("세션 ID가 없습니다. 다시 시도해주세요.");
+      return;
+    }
 
     const selectedTemplate = templates.find((t) => t.id === selectedTemplateId);
-    if (!selectedTemplate) return;
+    if (!selectedTemplate) {
+      await alert("선택한 템플릿을 찾을 수 없습니다.");
+      return;
+    }
 
-    // AI를 사용해서 회의록 생성
-    generateMeeting(
-      {
-        transcript: transcript,
-        template: {
-          id: selectedTemplate.id,
-          name: selectedTemplate.name,
-          description: selectedTemplate.description,
-          department: selectedTemplate.department,
-          sections: selectedTemplate.sections,
-          logoUrl: selectedTemplate.logoUrl,
-          logoPosition:
-            selectedTemplate.logoPositions?.[0] ||
-            selectedTemplate.logoPosition, // ⭐ 수정
-          logoPositions: selectedTemplate.logoPositions, // ⭐ 추가 - 다중 로고 위치 전달
-          authorEmail: selectedTemplate.authorEmail,
-        },
-      },
-      {
-        onSuccess: async (generatedMeeting) => {
-          // AI가 추출한 일정이 있으면 캘린더에 자동 등록
-          if (
-            generatedMeeting.extractedSchedules &&
-            generatedMeeting.extractedSchedules.length > 0
-          ) {
-            try {
-              createMultipleCalendarEvents(
-                {
-                  events: generatedMeeting.extractedSchedules.map(
-                    (schedule) => ({
-                      title: schedule.title,
-                      date: schedule.date,
-                      time: schedule.time || null,
-                      content: schedule.description || "",
-                      source: "meeting" as const,
-                      meetingId: generatedMeeting.id,
-                    })
-                  ),
-                  meetingId: generatedMeeting.id,
-                },
-                {
-                  onSuccess: async (createdEvents) => {
-                    console.log(
-                      `${createdEvents.length}개의 일정이 캘린더에 자동으로 추가되었습니다.`,
-                      createdEvents
-                    );
-                    await alert(
-                      `회의록이 성공적으로 생성되었습니다.\\n\\n${createdEvents.length}개의 일정이 캘린더에 자동으로 추가되었습니다.`
-                    );
-                  },
-                  onError: (error) => {
-                    console.error("캘린더 일정 추가 실패:", error);
-                    // 캘린더 추가 실패해도 회의록은 생성되었으므로 계속 진행
-                    alert("회의록이 성공적으로 생성되었습니다.");
-                  },
-                }
-              );
-            } catch (error) {
-              console.error("캘린더 일정 추가 에러:", error);
-              await alert("회의록이 성공적으로 생성되었습니다.");
-            }
-          } else {
-            await alert("회의록이 성공적으로 생성되었습니다.");
-          }
+    try {
+      setIsGenerating(true);
 
-          // 생성된 회의록 ���세 페이지로 이동
-          navigate(`/meeting/${generatedMeeting.id}`, {
-            replace: true,
-          });
-        },
-        onError: async (error) => {
-          console.error("회의록 생성 실패:", error);
-          await alert("회의록 생성에 실패했습니다. 다시 시도해주세요.");
-        },
-      }
-    );
+      console.log("");
+      console.log("📝".repeat(30));
+      console.log("📝 회의록 생성 시작");
+      console.log("📝".repeat(30));
+      console.log("  - sessionId:", sessionId);
+      console.log("  - templateId:", selectedTemplate.id);
+      console.log("  - templateName:", selectedTemplate.name);
+
+      // 현재 시간을 ISO 8601 형식으로 생성
+      const meetingDateTime = new Date().toISOString();
+      console.log("  - meetingDateTime:", meetingDateTime);
+
+      // POST /api/v1/minutes 호출 (Swagger 스펙에 맞게)
+      const request: CreateMinutesRequest = {
+        sessionId: sessionId,
+        templateId: Number(selectedTemplate.id), // string → number 변환
+        meetingDateTime: meetingDateTime,
+      };
+
+      const minutesResponse = await createMinutes(request);
+
+      console.log("");
+      console.log("✅".repeat(30));
+      console.log("✅ 회의록 생성 성공");
+      console.log("✅".repeat(30));
+      console.log("  - minutesId:", minutesResponse.body?.id);
+      console.log("  - title:", minutesResponse.body?.title);
+      console.log("  - summary:", minutesResponse.body?.summary);
+      console.log(
+        "  - fullContent 길이:",
+        minutesResponse.body?.fullContent?.length || 0
+      );
+
+      await alert("회의록이 성공적으로 생성되었습니다.");
+
+      // 생성된 회의록 상세 페이지로 이동
+      navigate(`/meeting/${minutesResponse.body.id}`, {
+        replace: true,
+      });
+    } catch (error: any) {
+      console.error("");
+      console.error("❌".repeat(30));
+      console.error("❌ 회의록 생성 실패");
+      console.error("❌".repeat(30));
+      console.error("  - error:", error);
+      console.error("  - errorMessage:", error?.response?.data?.errorMessage);
+      console.error("  - errorCode:", error?.response?.data?.errorCode);
+      console.error("  - status:", error?.response?.status);
+
+      const errorMessage =
+        error?.response?.data?.errorMessage ||
+        "회의록 생성에 실패했습니다. 다시 시도해주세요.";
+      await alert(errorMessage);
+    } finally {
+      setIsGenerating(false);
+    }
   };
 
   if (isLoading) {
@@ -147,7 +154,7 @@ export default function TemplateSelectionPage() {
           <div className="w-6"></div>
         </div>
 
-        {/* AI 생��� 중 오버레이 */}
+        {/* AI 생 중 오버레이 */}
         {isGenerating && (
           <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
             <div className="bg-white rounded-2xl p-8 max-w-sm mx-4 text-center">
@@ -199,8 +206,8 @@ export default function TemplateSelectionPage() {
               {/* Info */}
               <div className="mb-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
                 <p className="text-sm text-gray-700">
-                  회의록 생성에 사용할 양식을 선택해주세요. AI가 자동으로
-                  회의록을 생성합니다.
+                  회록 생성에 사용할 양식을 선택해주세요. AI가 자동으로 회의록을
+                  생성합니다.
                 </p>
               </div>
 
@@ -256,7 +263,9 @@ export default function TemplateSelectionPage() {
                           </div>
 
                           <p className="text-xs text-gray-500 mb-1">
-                            {template.department}
+                            {template.departmentName ||
+                              template.department ||
+                              "부서 미지정"}
                           </p>
 
                           <p className="text-xs text-gray-600 mb-2">
@@ -264,7 +273,7 @@ export default function TemplateSelectionPage() {
                           </p>
 
                           <div className="flex flex-wrap gap-1.5">
-                            {template.sections
+                            {(template.sections || [])
                               .slice(0, 4)
                               .map((section, index) => (
                                 <span
@@ -278,7 +287,7 @@ export default function TemplateSelectionPage() {
                                   {section}
                                 </span>
                               ))}
-                            {template.sections.length > 4 && (
+                            {(template.sections || []).length > 4 && (
                               <span
                                 className={`px-2 py-1 rounded text-xs whitespace-nowrap ${
                                   isSelected
@@ -286,7 +295,7 @@ export default function TemplateSelectionPage() {
                                     : "bg-gray-100 text-gray-600"
                                 }`}
                               >
-                                +{template.sections.length - 4}
+                                +{(template.sections || []).length - 4}
                               </span>
                             )}
                           </div>
@@ -326,7 +335,7 @@ export default function TemplateSelectionPage() {
                   {isGenerating ? (
                     <>
                       <Loader2 className="w-5 h-5 animate-spin" />
-                      AI 회의록 생성 중...
+                      AI 회록 생성 중...
                     </>
                   ) : (
                     <>AI 회의록 생성</>

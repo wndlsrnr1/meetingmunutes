@@ -61,67 +61,6 @@ export default function LoginPage() {
 
   const onSubmit = (data: LoginFormData) => {
     login(data, {
-      onSuccess: (user) => {
-        // 백엔드 미연결 대응: localStorage에서 저장된 사용자 데이터 복원
-        const savedUserData = localStorage.getItem(`user_${data.email}`);
-        let mergedUser = { ...user };
-
-        if (savedUserData) {
-          try {
-            const parsedData = JSON.parse(savedUserData);
-            // 백엔드 응답과 localStorage 이 병합
-            mergedUser = {
-              ...user,
-              totalMinutes: parsedData.totalMinutes || user.totalMinutes || 0,
-              credit: parsedData.credit || user.credit || 0,
-              storageSubscription:
-                parsedData.storageSubscription ||
-                user.storageSubscription ||
-                null,
-              hasReceivedWelcomeCredit:
-                parsedData.hasReceivedWelcomeCredit || false,
-            };
-          } catch (error) {
-            console.error("Failed to parse saved user data:", error);
-            mergedUser = {
-              ...user,
-              totalMinutes: 0,
-              hasReceivedWelcomeCredit: false,
-            };
-          }
-        } else {
-          // 신규 사용자 - 초기값 설정
-          mergedUser = {
-            ...user,
-            totalMinutes: 0,
-            hasReceivedWelcomeCredit: false,
-          };
-        }
-
-        // 최초 로그인 체크: 3시간 무료 크레딧 지급
-        if (!mergedUser.hasReceivedWelcomeCredit) {
-          const welcomeMinutes = 180; // 3시간 = 180분
-          mergedUser.totalMinutes =
-            (mergedUser.totalMinutes || 0) + welcomeMinutes;
-          mergedUser.hasReceivedWelcomeCredit = true;
-
-          // localStorage에 저장
-          localStorage.setItem(
-            `user_${data.email}`,
-            JSON.stringify(mergedUser)
-          );
-
-          // 환영 메시지 표시
-          setTimeout(() => {
-            const welcomeMessage =
-              "회원가입을 환영합니다! 3시간 무료 이용권이 지급되었습니다.";
-            alert(welcomeMessage);
-          }, 500);
-        }
-
-        dispatch(setUser(mergedUser));
-        navigate("/dashboard");
-      },
       onError: async () => {
         await alert("로그인에 실패했습니다.");
       },

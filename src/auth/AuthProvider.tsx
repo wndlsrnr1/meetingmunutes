@@ -42,15 +42,20 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const isFindPath = pathname.startsWith("/find-");
   const isPublicPath = isLoginPath || isSignupPath || isFindPath;
 
+  // 토큰 존재 여부 확인
+  const hasToken =
+    !!localStorage.getItem("accessToken") ||
+    !!localStorage.getItem("refreshToken");
+
   const {
     data: profile,
     isLoading,
     isError,
   } = useQuery({
-    ...$axios.user.getProfile(), // 새 API 사용
+    ...$axios.user.getProfile(), // /users/me/profile 사용
     staleTime: 5 * 60 * 1000,
-    retry: 1,
-    enabled: !isPublicPath, // 공개 페이지에서는 조회하지 않음
+    retry: false, // 401/403 에러 시 재시도 하지 않음
+    enabled: !isPublicPath && hasToken, // 공개 페이지가 아니고 토큰이 있을 때만 조회
   });
 
   // 사용자 정보를 Redux store에 동기화

@@ -14,14 +14,16 @@ import {
 } from "lucide-react";
 import { MeetingControlSection } from "./components/MeetingControlSection";
 import { MeetingMinutesSection } from "./components/MeetingMinutesSection";
+import STTProcessMonitor from "../../../components/meeting/STTProcessMonitor";
+import type { STTProcessState } from "../../../components/meeting/STTProcessMonitor";
 import { useTemplates } from "../../../hooks/templates/useTemplates";
 import { useMeetingRecording } from "../../../hooks/meetings/useMeetingRecording";
-import {
-  useMeetings,
-  useDeleteMeeting,
-} from "../../../hooks/meetings/useMeetings";
+import { useDeleteMeeting } from "../../../hooks/meetings/useMeetings";
 import { useLogout } from "../../../hooks/auth/useLogout";
 import { useUploadAudioFile } from "../../../hooks/audio/useAudioUpload";
+import { useSTTConvert } from "../../../hooks/stt/useSTTConvert";
+import { getSTTStatus } from "../../../api/modules/stt";
+import { createMinutes } from "../../../api/modules/minutes";
 import { useAppSelector } from "../../../store/hooks";
 import { Template } from "../../../api/modules/templates";
 import { alert, confirm } from "../../../utils/alertService";
@@ -34,20 +36,40 @@ import svgPaths from "../../../imports/svg-tmpp8oqopu";
 export default function DashboardPage() {
   const navigate = useNavigate();
   const user = useAppSelector((state) => state.user.currentUser);
-  const { data: templates = [], isLoading } = useTemplates();
-  const { data: meetings = [] } = useMeetings();
+  const { data: templates = [], isLoading, isError, error } = useTemplates();
+  // useMeetings()는 DashboardPage에서 사용하지 않으므로 제거
   const { isRecording, transcript, startRecording, stopRecording } =
     useMeetingRecording();
   const { mutate: logout } = useLogout();
   const { mutate: deleteMeeting } = useDeleteMeeting();
   const { mutate: uploadAudioFile, isPending: isUploading } =
     useUploadAudioFile();
+  const { mutate: sttConvert, isPending: isSTTConverting } = useSTTConvert();
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(
     null
   );
   const [isPlusFabOpen, setIsPlusFabOpen] = useState(false);
   const [isMenuFabOpen, setIsMenuFabOpen] = useState(false);
   const [showStorageAlert, setShowStorageAlert] = useState(false);
+  const [isProcessingAudio, setIsProcessingAudio] = useState(false);
+  const [sttPollingAttempts, setSttPollingAttempts] = useState(0);
+  const [sttPollingStartTime, setSttPollingStartTime] = useState<number>(0);
+  const [cancelPolling, setCancelPolling] = useState(false);
+
+  // STT 프로세스 모니터링 상태
+  const [processState, setProcessState] = useState<STTProcessState>({
+    currentStep: null,
+    upload: { status: "waiting" },
+    convert: { status: "waiting" },
+    polling: { status: "waiting" },
+    minutes: { status: "waiting" },
+  });
+  const [showProcessMonitor, setShowProcessMonitor] = useState(false);
+
+  // 디버깅: templates 로딩 상태 확인
+  console.log("DashboardPage - templates loading:", isLoading);
+  console.log("DashboardPage - templates error:", isError, error);
+  console.log("DashboardPage - templates data:", templates);
 
   // 디버깅: user 정보 확인
   console.log("DashboardPage - user:", user);
@@ -61,7 +83,7 @@ export default function DashboardPage() {
   const usedPercentage = 45;
   const isStorageActive = user?.storageSubscription?.isActive || false; // Redux store에서 가져오기
   const totalStorage = 1024; // GB
-  const usedStorage = 0; // 초기 상태: 0TB (백엔드 연결 전)
+  const usedStorage = 0; // 초기 상태: 0TB (엔드 연 전)
 
   // 플랜 종료까지 남은 일수 계산
   const daysUntilExpiry = (() => {
@@ -76,12 +98,12 @@ export default function DashboardPage() {
   // 회의록 PDF 다운로드 함수
   const downloadMeeting = async (meeting: any) => {
     try {
-      // 임시 컨테이너 생성
+      // 임시 컨이너 생성
       const tempContainer = document.createElement("div");
       tempContainer.style.position = "absolute";
       tempContainer.style.left = "-9999px";
       tempContainer.style.top = "0";
-      tempContainer.style.width = "210mm"; // A4 너비
+      tempContainer.style.width = "210mm"; // A4 너
       document.body.appendChild(tempContainer);
 
       // MeetingDocument와 동일한 HTML 구조 생성
@@ -145,7 +167,7 @@ export default function DashboardPage() {
         return "0px";
       };
 
-      // 로고 URL 변환 (백엔드 도메인 추��)
+      // 로고 URL 변환 (백엔드 도메인 추)
       const logoUrl = getFullImageUrl(template?.logoPreview);
 
       tempContainer.innerHTML = `
@@ -228,7 +250,7 @@ export default function DashboardPage() {
 
           <div style="margin-bottom: 8px; page-break-inside: avoid;">
             <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 510; line-height: 1.2; color: #111; font-size: 11px; margin-bottom: 6px;">
-              주요 요약
+              주요 요
             </p>
             <div style="width: 100%; height: 1px; background: #868E96; margin-bottom: 8px;"></div>
             <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.4; color: #111; font-size: 8px;">
@@ -245,7 +267,7 @@ export default function DashboardPage() {
               </p>
               <div style="width: 100%; height: 1px; background: #868E96; margin-bottom: 8px;"></div>
               <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.4; color: #111; font-size: 8px; word-wrap: break-word;">
-                ${meeting.summary || "AI로 요약된 내용이 작성될 예정입니다."}
+                ${meeting.summary || "AI로 요약된 내용이 작될 예정입니다."}
               </p>
             </div>
           `
@@ -354,7 +376,7 @@ export default function DashboardPage() {
         throw new Error("문서를 찾을 수 없습니다.");
       }
 
-      // 약간 대기여 이미지 로딩 완료
+      // 약간 대기여 이미지 로딩 ���료
       await new Promise((resolve) => setTimeout(resolve, 300));
 
       // html2canvas로 캡처
@@ -437,7 +459,7 @@ export default function DashboardPage() {
     }
   };
 
-  // 회의록 삭제 함수
+  // 의록 삭제 함수
   const handleDeleteMeeting = async (meetingId: string) => {
     const confirmed = await confirm("회의록을 삭제하시겠습니까?");
     if (confirmed) {
@@ -450,7 +472,7 @@ export default function DashboardPage() {
     }
   };
 
-  // 녹음/���의 시작 전 시간 체크 함수
+  // 녹음/의 시작 전 시간 체크 함수
   const checkRemainingTime = (): boolean => {
     if (totalMinutes === 0) {
       alert("크레딧을 충전해주세요.");
@@ -574,7 +596,7 @@ export default function DashboardPage() {
                   남은 이용시간
                 </p>
                 <p className="font-['SF_Pro:Regular',sans-serif] text-[11px] text-[#868e96] leading-[1.2]">
-                  최초 회원가입 시 3시간 무료 제공
+                  최초 회원가입 시 3 무료 제공
                 </p>
               </div>
               <p
@@ -639,7 +661,7 @@ export default function DashboardPage() {
               >
                 {/* Title */}
                 <p className="font-['SF_Pro:Semibold',sans-serif] font-semibold text-[14px] text-[#111] leading-[1.2] tracking-[-0.08px] pr-16">
-                  {meeting.title || "프로젝트 진행 상황 점"}
+                  {meeting.title || "로젝트 진행 상황 점"}
                 </p>
 
                 {/* Date and Time */}
@@ -684,7 +706,7 @@ export default function DashboardPage() {
                     }}
                   >
                     {meeting.summary ||
-                      "현재 70% 료, 다음 주 베타 버전 출시 예정. UI 디자인 금요일지 완료."}
+                      "현재 70% 료, 다음 주 베타 버전 출시 예정. UI 디자인 금요지 완료."}
                   </span>
                 </div>
 
@@ -833,26 +855,1099 @@ export default function DashboardPage() {
                     if (target.files && target.files.length > 0) {
                       const file = target.files[0];
 
-                      uploadAudioFile(file, {
-                        onSuccess: (response) => {
-                          console.log("오디오 파일 업로드 성공:", response);
-                          alert("파일이 업로드되었습니다.");
-                          // 응답에서 세션 ID가 있으면 해당 페이지로 이동
-                          if (response.body?.files?.[0]?.sessionId) {
-                            navigate(
-                              `/meeting/detail/${response.body.files[0].sessionId}`
-                            );
-                          }
+                      console.log("📁 파일 선택됨:", file.name);
+
+                      setIsProcessingAudio(true);
+                      setSttPollingAttempts(0);
+                      setSttPollingStartTime(Date.now());
+                      setCancelPolling(false);
+                      setIsPlusFabOpen(false);
+
+                      // 프로세스 모니터 초기화 및 표시
+                      setProcessState({
+                        currentStep: "upload",
+                        upload: {
+                          status: "processing",
+                          fileName: file.name,
+                          fileSize: file.size,
                         },
-                        onError: (error: any) => {
-                          console.error("파일 업로드 실패:", error);
-                          const errorMessage =
-                            error?.response?.data?.errorMessage ||
-                            error?.message ||
-                            "파일 업로드에 실패했습니다.";
-                          alert(errorMessage);
-                        },
+                        convert: { status: "waiting" },
+                        polling: { status: "waiting" },
+                        minutes: { status: "waiting" },
                       });
+                      setShowProcessMonitor(true);
+
+                      // 1단계: 오디오 파일 업로드
+                      uploadAudioFile(
+                        { file, sessionId: undefined },
+                        {
+                          onSuccess: (uploadResponse) => {
+                            console.log("");
+                            console.log("✅".repeat(30));
+                            console.log(
+                              "✅ 1단계 완료: 오디오 파일 업로드 성공"
+                            );
+                            console.log("✅".repeat(30));
+                            console.log(
+                              "📦 전체 응답:",
+                              JSON.stringify(uploadResponse, null, 2)
+                            );
+                            console.log(
+                              "📦 errorCode:",
+                              uploadResponse?.errorCode
+                            );
+                            console.log(
+                              "📦 body 존재:",
+                              !!uploadResponse?.body
+                            );
+                            console.log(
+                              "📦 body.session.id (sessionId):",
+                              uploadResponse?.body?.session?.id
+                            );
+                            console.log(
+                              "📦 body.session.status:",
+                              uploadResponse?.body?.session?.status
+                            );
+                            console.log(
+                              "📦 body.file.id:",
+                              uploadResponse?.body?.file?.id
+                            );
+                            console.log(
+                              "📦 body.file.filePath:",
+                              uploadResponse?.body?.file?.filePath
+                            );
+                            console.log(
+                              "📦 body.file.durationSec:",
+                              uploadResponse?.body?.file?.durationSec
+                            );
+
+                            // sessionId 추출 (타입: number)
+                            // ✅ 실제 백엔드 응답: body.session.id가 sessionId
+                            const sessionId = uploadResponse.body?.session?.id;
+
+                            console.log("");
+                            console.log(
+                              "🔑 sessionId 추출 결과:",
+                              sessionId,
+                              "(타입:",
+                              typeof sessionId,
+                              ")"
+                            );
+
+                            if (!sessionId) {
+                              console.error("");
+                              console.error("❌".repeat(30));
+                              console.error("❌ sessionId를 찾을 수 없습니다!");
+                              console.error("❌".repeat(30));
+                              console.error(
+                                "📦 uploadResponse.body:",
+                                uploadResponse.body
+                              );
+                              setIsProcessingAudio(false);
+                              setSttPollingAttempts(0);
+                              setProcessState((prev) => ({
+                                ...prev,
+                                currentStep: null,
+                                upload: { ...prev.upload, status: "error" },
+                                error: "세션 ID를 찾을 수 없습니다.",
+                              }));
+                              alert("세션 ID를 찾을 수 없습니다.");
+                              return;
+                            }
+
+                            // 1단계 성공 상태 업데이트
+                            setProcessState((prev) => ({
+                              ...prev,
+                              currentStep: "convert",
+                              upload: {
+                                ...prev.upload,
+                                status: "success",
+                                sessionId: sessionId,
+                                fileId: uploadResponse.body?.file?.id,
+                              },
+                              convert: {
+                                status: "processing",
+                                message: "STT 변환 요청 중...",
+                              },
+                            }));
+
+                            // 2단계: STT 변환 시작 (POST /stt/sessions/{sessionId}/convert)
+                            console.log(
+                              "�� 2단계 시작: STT 변환 요청 - sessionId:",
+                              sessionId
+                            );
+                            console.log("📋 sessionId 확인:");
+                            console.log("  - 값:", sessionId);
+                            console.log("  - 타입:", typeof sessionId);
+                            console.log(
+                              "  - isNumber:",
+                              typeof sessionId === "number"
+                            );
+                            console.log("  - isValid:", sessionId > 0);
+
+                            sttConvert(sessionId, {
+                              onSuccess: async (convertResponse) => {
+                                console.log("");
+                                console.log("✅".repeat(25));
+                                console.log("✅ 2단계 완료: STT 변환 시작됨");
+                                console.log("✅".repeat(25));
+                                console.log(
+                                  "📦 변환 응답:",
+                                  JSON.stringify(convertResponse, null, 2)
+                                );
+                                console.log(
+                                  "📦 errorCode:",
+                                  convertResponse?.errorCode
+                                );
+                                console.log(
+                                  "📦 errorMessage:",
+                                  convertResponse?.errorMessage
+                                );
+
+                                // 2단계 성공 상태 업데이트
+                                setProcessState((prev) => ({
+                                  ...prev,
+                                  currentStep: "polling",
+                                  convert: {
+                                    status: "success",
+                                    message: "STT 변환이 시작되었습니다",
+                                  },
+                                  polling: {
+                                    status: "processing",
+                                    attempts: 0,
+                                    maxAttempts: 40,
+                                  },
+                                }));
+
+                                // 3단계: 폴링으로 STT 상태 확인 (GET /stt/sessions/{sessionId})
+                                console.log("");
+                                console.log("🔄".repeat(25));
+                                console.log("🔄 3단계 시작: STT 상태 폴링");
+                                console.log("🔄".repeat(25));
+                                console.log("📌 sessionId:", sessionId);
+                                console.log("📌 최대 시도 횟수: 120회 (10분)");
+                                console.log("📌 폴링 간격: 5초");
+                                console.log("📌 첫 폴링 대기 시간: 10초");
+
+                                const maxAttempts = 120; // 최대 10분 (120회 × 5초 = 600초)
+                                let attempts = 0;
+                                let consecutive404Count = 0; // 연속 404 카운터
+
+                                const pollStatus = async () => {
+                                  // 취소 확인
+                                  if (cancelPolling) {
+                                    console.log("⛔ STT 변환 취소됨");
+                                    setIsProcessingAudio(false);
+                                    setSttPollingAttempts(0);
+                                    return;
+                                  }
+
+                                  try {
+                                    attempts++;
+                                    setSttPollingAttempts(attempts);
+
+                                    // 폴링 시도 횟수 업데이트
+                                    setProcessState((prev) => ({
+                                      ...prev,
+                                      polling: {
+                                        ...prev.polling,
+                                        status: "processing",
+                                        attempts,
+                                        maxAttempts: 120,
+                                      },
+                                    }));
+
+                                    console.log("");
+                                    console.log(
+                                      `🔍 [시도 ${attempts}/${maxAttempts}] STT 상태 확인`
+                                    );
+                                    console.log("🔍 sessionId:", sessionId);
+                                    console.log(
+                                      "🔍 요청 시각:",
+                                      new Date().toLocaleTimeString()
+                                    );
+
+                                    const statusResponse =
+                                      await getSTTStatus(sessionId);
+
+                                    console.log("");
+                                    console.log("📦 STT 상태 응답:");
+                                    console.log(
+                                      "  - body 존재:",
+                                      !!statusResponse.body
+                                    );
+                                    console.log(
+                                      "  - segments 개수:",
+                                      statusResponse.body?.segments?.length || 0
+                                    );
+                                    console.log(
+                                      "  - fullText 길이:",
+                                      statusResponse.body?.fullText?.length || 0
+                                    );
+                                    console.log(
+                                      "  - speakers 개수:",
+                                      statusResponse.speakers?.length || 0
+                                    );
+                                    console.log(
+                                      "  - language:",
+                                      statusResponse.language
+                                    );
+                                    console.log(
+                                      "  - duration:",
+                                      statusResponse.duration
+                                    );
+                                    console.log(
+                                      "📦 전체 응답:",
+                                      JSON.stringify(statusResponse, null, 2)
+                                    );
+
+                                    // 성공 시 404 카운터 리셋
+                                    consecutive404Count = 0;
+
+                                    // body 상태로 처리 중 여부 확인
+                                    // 수정: body.fullText 또는 body.segments 중 하나라도 있으면 완료로 판단
+                                    const isProcessing =
+                                      !statusResponse.body ||
+                                      ((!statusResponse.body.fullText ||
+                                        statusResponse.body.fullText.length ===
+                                          0) &&
+                                        (!statusResponse.body.segments ||
+                                          statusResponse.body.segments
+                                            .length === 0));
+
+                                    console.log("🔍 완료 여부 판단:");
+                                    console.log(
+                                      "  - body 존재:",
+                                      !!statusResponse.body
+                                    );
+                                    console.log(
+                                      "  - fullText 존재:",
+                                      !!statusResponse.body?.fullText
+                                    );
+                                    console.log(
+                                      "  - segments 존재:",
+                                      !!statusResponse.body?.segments &&
+                                        statusResponse.body.segments.length > 0
+                                    );
+                                    console.log(
+                                      "  - isProcessing:",
+                                      isProcessing
+                                    );
+                                    console.log(
+                                      "  - 최종:",
+                                      isProcessing
+                                        ? "⏳ 처리 중 - 계속 폴링"
+                                        : "✅ 완료 - 템플릿 페이지 이동"
+                                    );
+
+                                    if (isProcessing) {
+                                      console.log(
+                                        `⏳ STT 처리 중... 5초 후 재시도 (${attempts}/${maxAttempts})`
+                                      );
+                                      if (attempts < maxAttempts) {
+                                        setTimeout(pollStatus, 5000);
+                                      } else {
+                                        console.error(
+                                          "⏰ 타임아웃: 최대 시도 횟수 초과"
+                                        );
+                                        setIsProcessingAudio(false);
+                                        setSttPollingAttempts(0);
+                                        setProcessState((prev) => ({
+                                          ...prev,
+                                          currentStep: null,
+                                          polling: {
+                                            ...prev.polling,
+                                            status: "error",
+                                          },
+                                          error:
+                                            "STT 변환 시간이 초과되었습니다.",
+                                        }));
+                                        await alert(
+                                          "STT 변환 시간이 초과되었습니다."
+                                        );
+                                      }
+                                      return;
+                                    }
+
+                                    // STT 완료!
+                                    console.log(
+                                      "✅ 3단계 완료: STT 변환 성공!"
+                                    );
+                                    console.log(
+                                      "📦 최종 결과:",
+                                      statusResponse
+                                    );
+
+                                    // 3단계 성공 상태 업데이트
+                                    setProcessState((prev) => ({
+                                      ...prev,
+                                      currentStep: null,
+                                      polling: {
+                                        ...prev.polling,
+                                        status: "success",
+                                        sttText:
+                                          statusResponse.body?.fullText || "",
+                                      },
+                                    }));
+
+                                    setIsProcessingAudio(false);
+                                    setSttPollingAttempts(0);
+
+                                    const transcriptItems =
+                                      statusResponse.body?.segments?.map(
+                                        (segment, index) => {
+                                          // Swagger 스키마에는 speaker 필드가 segments에 없음
+                                          // speakers 배열에서 시간대 매칭으로 찾아야 함
+                                          const matchedSpeaker =
+                                            statusResponse.speakers?.find(
+                                              (spk) =>
+                                                spk.start <= segment.start &&
+                                                spk.end >= segment.end
+                                            );
+                                          return {
+                                            speaker:
+                                              matchedSpeaker?.speaker ||
+                                              `Speaker ${index + 1}`,
+                                            speakerNumber: index + 1,
+                                            time: `${Math.floor(segment.start / 60)}:${(segment.start % 60).toString().padStart(2, "0")}`,
+                                            text: segment.text,
+                                          };
+                                        }
+                                      ) || [];
+
+                                    console.log("");
+                                    console.log("SUCCESS".repeat(15));
+                                    console.log(
+                                      "STT SUCCESS - Navigate to template selection"
+                                    );
+                                    console.log("sessionId:", sessionId);
+                                    console.log(
+                                      "transcript count:",
+                                      transcriptItems.length
+                                    );
+                                    console.log(
+                                      "text length:",
+                                      statusResponse.body?.text?.length || 0
+                                    );
+                                    console.log("SUCCESS".repeat(15));
+
+                                    navigate("/meeting/template-selection", {
+                                      state: {
+                                        transcript: transcriptItems,
+                                        transcriptText:
+                                          statusResponse.body?.fullText || "",
+                                        sessionId: sessionId,
+                                      },
+                                    });
+                                  } catch (error: any) {
+                                    console.error(
+                                      "❌ STT 상태 확인 에러:",
+                                      error
+                                    );
+
+                                    ("회의록 자동 생성에 실패했습니다. ��동으로 생성해주세요.");
+
+                                    // DELETE_ABOVE
+                                    console.error(
+                                      "❌ STT 상태 확인 에러:",
+                                      error
+                                    );
+                                    console.error(
+                                      "📛 에러 응답:",
+                                      error?.response?.data
+                                    );
+                                    console.error(
+                                      "📛 HTTP 상태:",
+                                      error?.response?.status
+                                    );
+                                    console.error(
+                                      "📛 현재 시도:",
+                                      attempts,
+                                      "/",
+                                      maxAttempts
+                                    );
+
+                                    const httpStatus2 = error?.response?.status;
+                                    const is404_2 = httpStatus2 === 404;
+
+                                    if (is404_2) {
+                                      consecutive404Count++;
+                                      console.log(
+                                        `⚠️ 404 에러 발생 (연속 ${consecutive404Count}회)`
+                                      );
+
+                                      // 30회 이상 연속 404면 백엔드 미구현으로 판단 (약 2분 30초)
+                                      if (consecutive404Count >= 30) {
+                                        console.error("");
+                                        console.error("⛔".repeat(25));
+                                        console.error(
+                                          "⛔ 30회 이상 404 에러 - 백엔드 STT GET 엔드포인트 미구현 가능성"
+                                        );
+                                        console.error(
+                                          "⛔ sessionId:",
+                                          sessionId
+                                        );
+                                        console.error(
+                                          "⛔ 요청 URL: GET /stt/sessions/" +
+                                            sessionId
+                                        );
+                                        console.error("⛔".repeat(25));
+
+                                        setIsProcessingAudio(false);
+                                        setSttPollingAttempts(0);
+                                        setProcessState((prev) => ({
+                                          ...prev,
+                                          currentStep: null,
+                                          polling: {
+                                            ...prev.polling,
+                                            status: "error",
+                                          },
+                                          error:
+                                            "STT 변환 기능이 백엔드에서 아직 구현되지 않았습니다.",
+                                        }));
+
+                                        const continueWithoutSTT =
+                                          await confirm(
+                                            "STT 변환 기능이 백엔드에서 아직 구현되지 않았습니다.\n\n" +
+                                              "GET /stt/sessions/{sessionId} 엔드포인트가 404 에러를 반환합니다.\n\n" +
+                                              "STT 텍스트 없이 회의록 생성 페이지로 이동하시겠습니까?"
+                                          );
+
+                                        if (continueWithoutSTT) {
+                                          console.log("");
+                                          console.log("✅".repeat(30));
+                                          console.log(
+                                            "✅ 사용자가 STT 없이 계속 진행 선택"
+                                          );
+                                          console.log(
+                                            "✅ 회의록 선택 페이지로 이동합니다"
+                                          );
+                                          console.log(
+                                            "✅ sessionId:",
+                                            sessionId
+                                          );
+                                          console.log("✅".repeat(30));
+
+                                          navigate(
+                                            "/meeting/template-selection",
+                                            {
+                                              state: {
+                                                transcript: [],
+                                                transcriptText: "",
+                                                sessionId: sessionId,
+                                                sttError:
+                                                  "STT 엔드포인트 미구현 (404)",
+                                              },
+                                            }
+                                          );
+                                        }
+                                      } else {
+                                        // 15회 미만 연속 404 - 재시도
+                                        console.log(
+                                          "⚠️ 404 에러 - 5초 후 재시도 (연속 " +
+                                            consecutive404Count +
+                                            "회, 시도 " +
+                                            attempts +
+                                            "/" +
+                                            maxAttempts +
+                                            ")"
+                                        );
+                                        if (attempts < maxAttempts) {
+                                          setTimeout(pollStatus, 5000); // 404 발생 시 5초 대기
+                                        } else {
+                                          setIsProcessingAudio(false);
+                                          setSttPollingAttempts(0);
+                                          setProcessState((prev) => ({
+                                            ...prev,
+                                            currentStep: null,
+                                            polling: {
+                                              ...prev.polling,
+                                              status: "error",
+                                            },
+                                            error:
+                                              "STT 변환 시간이 초과되었습니다.",
+                                          }));
+                                          await alert(
+                                            "STT 변환 시간이 초과되었습니다."
+                                          );
+                                        }
+                                      }
+                                    } else {
+                                      // 404가 아닌 다른 에러 → 즉시 중단
+                                      console.error(
+                                        "⛔ 404가 아닌 에러 → 중단"
+                                      );
+                                      setIsProcessingAudio(false);
+                                      setSttPollingAttempts(0);
+                                      setProcessState((prev) => ({
+                                        ...prev,
+                                        currentStep: null,
+                                        polling: {
+                                          ...prev.polling,
+                                          status: "error",
+                                        },
+                                        error:
+                                          "STT 상태 확인에 실패했습니다 (HTTP " +
+                                          (httpStatus2 || "알 수 없음") +
+                                          ")",
+                                      }));
+                                      await alert(
+                                        "STT 상태 확인에 실패했습니다.\nHTTP 상태: " +
+                                          (httpStatus2 || "알 수 없음") +
+                                          "\n백엔드 개발자에게 문의하세요."
+                                      );
+                                    }
+                                  }
+                                };
+
+                                // 폴링 즉시 시작 (첫 시도는 10초 후 - 백엔드가 STT 데이터를 생성할 시간 확보)
+                                console.log(
+                                  "⏰ 10초 후 첫 번째 상태 확인 시작..."
+                                );
+                                setTimeout(pollStatus, 10000);
+                              },
+                              onError: (error: any) => {
+                                console.log("");
+                                console.error("❌".repeat(25));
+                                console.error("❌ 2단계: STT 변환 요청 에러");
+                                console.error("❌".repeat(25));
+                                console.error("📛 에러 객체:", error);
+                                console.error(
+                                  "📛 에러 메시지:",
+                                  error?.message
+                                );
+                                console.error("📛 에러 코드:", error?.code);
+                                console.error(
+                                  "📛 HTTP 상태:",
+                                  error?.response?.status
+                                );
+                                console.error(
+                                  "📛 응답 데이터:",
+                                  JSON.stringify(error?.response?.data, null, 2)
+                                );
+                                console.error(
+                                  "📛 요청 URL:",
+                                  error?.config?.url
+                                );
+                                console.error("❌".repeat(25));
+
+                                const status = error?.response?.status;
+                                const isTimeoutError =
+                                  error?.code === "ECONNABORTED" ||
+                                  error?.message?.includes("timeout");
+
+                                // 403/401 에러는 즉시 실패 (권한 문제)
+                                if (status === 403 || status === 401) {
+                                  console.error("");
+                                  console.error("⛔".repeat(25));
+                                  console.error("⛔ 403/401 에러 - 권한 문제");
+                                  console.error("⛔ sessionId:", sessionId);
+                                  console.error(
+                                    "⛔ 원인: 토큰이 만료되었거나 세션이 다른 사용자 소유일 수 있습니다"
+                                  );
+                                  console.error("⛔".repeat(25));
+
+                                  setIsProcessingAudio(false);
+                                  setSttPollingAttempts(0);
+                                  setProcessState((prev) => ({
+                                    ...prev,
+                                    currentStep: null,
+                                    convert: {
+                                      status: "error",
+                                      message: "권한이 없습니다",
+                                    },
+                                    error:
+                                      status === 403
+                                        ? "세션에 대한 권한이 없습니다."
+                                        : "인증이 만료되었습니다.",
+                                  }));
+
+                                  alert(
+                                    status === 403
+                                      ? "⛔ 권한 에러 (403 Forbidden)\n\nSessionId: " +
+                                          sessionId +
+                                          "\n\n원인:\n1. 세션이 다른 사용자 소유\n2. 토큰이 만료됨\n3. 백엔드 권한 설정 오류\n\n백엔드 개발자에게 문의하세요."
+                                      : "인증이 만료되었습니다. 다시 로그인하세요."
+                                  );
+
+                                  if (status === 401) {
+                                    localStorage.removeItem("accessToken");
+                                    localStorage.removeItem("refreshToken");
+                                    window.location.href = "/login";
+                                  }
+
+                                  return;
+                                }
+
+                                // timeout 에러는 백엔드가 응답을 늦게 주는 것 → 폴링으로 확인
+                                if (isTimeoutError) {
+                                  console.log("");
+                                  console.log("⚠️".repeat(25));
+                                  console.log(
+                                    "⚠️ Timeout 감지: 백엔드가 30초 내에 응답 안 함"
+                                  );
+                                  console.log(
+                                    "⚠️ 변환은 진행 중일 수 있으므로 폴링으로 확인"
+                                  );
+                                  console.log("⚠️".repeat(25));
+
+                                  // convert를 성공으로 간주하고 바로 폴링 시작
+                                  alert(
+                                    "STT 변환이 시작되었습니다. 상태를 확인 중입니다..."
+                                  );
+
+                                  // 2단계를 성공으로 처리하고 수동으로 onSuccess 로직 실행
+                                  const manualOnSuccess = async () => {
+                                    console.log("");
+                                    console.log("✅".repeat(25));
+                                    console.log(
+                                      "✅ 2단계: Timeout 발생 → 폴링으로 전환"
+                                    );
+                                    console.log("✅".repeat(25));
+
+                                    // 2단계 성공 상태 업데이트
+                                    setProcessState((prev) => ({
+                                      ...prev,
+                                      currentStep: "polling",
+                                      convert: {
+                                        status: "success",
+                                        message: "STT 변환이 시작되었습니다",
+                                      },
+                                      polling: {
+                                        status: "processing",
+                                        attempts: 0,
+                                        maxAttempts: 40,
+                                      },
+                                    }));
+
+                                    // 폴링 시작 (기존 onSuccess의 폴링 로직과 동일)
+                                    console.log("");
+                                    console.log("🔄".repeat(25));
+                                    console.log("🔄 3단계 시작: STT 상태 폴링");
+                                    console.log("🔄".repeat(25));
+                                    console.log("📌 sessionId:", sessionId);
+                                    console.log(
+                                      "📌 최대 시도 횟수: 120회 (10분)"
+                                    );
+                                    console.log("📌 폴링 간격: 5초");
+                                    console.log("📌 첫 폴링 대기 시간: 10초");
+
+                                    const maxAttempts = 120; // 최대 10분 (120회 × 5초 = 600초)
+                                    let attempts = 0;
+                                    let consecutive404Count = 0; // 연속 404 카운터
+
+                                    const pollStatus = async () => {
+                                      if (cancelPolling) {
+                                        console.log("⛔ STT 변환 취소됨");
+                                        setIsProcessingAudio(false);
+                                        setSttPollingAttempts(0);
+                                        return;
+                                      }
+
+                                      try {
+                                        attempts++;
+                                        setSttPollingAttempts(attempts);
+
+                                        setProcessState((prev) => ({
+                                          ...prev,
+                                          polling: {
+                                            ...prev.polling,
+                                            status: "processing",
+                                            attempts,
+                                            maxAttempts: 120,
+                                          },
+                                        }));
+
+                                        console.log("");
+                                        console.log(
+                                          `🔍 [시도 ${attempts}/${maxAttempts}] STT 상태 확인`
+                                        );
+                                        console.log("🔍 sessionId:", sessionId);
+                                        console.log(
+                                          "🔍 요청 시각:",
+                                          new Date().toLocaleTimeString()
+                                        );
+
+                                        const statusResponse =
+                                          await getSTTStatus(sessionId);
+
+                                        console.log("");
+                                        console.log("📦 STT 상태 응답:");
+                                        console.log(
+                                          "  - errorCode:",
+                                          statusResponse.errorCode
+                                        );
+                                        console.log(
+                                          "  - errorMessage:",
+                                          statusResponse.errorMessage
+                                        );
+                                        console.log(
+                                          "  - body 존재:",
+                                          !!statusResponse.body
+                                        );
+                                        console.log(
+                                          "  - segments 개수:",
+                                          statusResponse.body?.segments
+                                            ?.length || 0
+                                        );
+                                        console.log(
+                                          "  - fullText 길이:",
+                                          statusResponse.body?.fullText
+                                            ?.length || 0
+                                        );
+
+                                        // 성공 시 404 카운터 리셋
+                                        consecutive404Count = 0;
+
+                                        const isProcessing =
+                                          statusResponse.errorCode ===
+                                            "PROCESSING" ||
+                                          !statusResponse.body ||
+                                          ((!statusResponse.body.fullText ||
+                                            statusResponse.body.fullText
+                                              .length === 0) &&
+                                            (!statusResponse.body.segments ||
+                                              statusResponse.body.segments
+                                                .length === 0));
+
+                                        console.log(
+                                          "🔍 상태:",
+                                          isProcessing
+                                            ? "⏳ 처리 중"
+                                            : "✅ 완료"
+                                        );
+
+                                        if (isProcessing) {
+                                          console.log(
+                                            `⏳ STT 처리 중... 5초 후 재시도 (${attempts}/${maxAttempts})`
+                                          );
+                                          if (attempts < maxAttempts) {
+                                            setTimeout(pollStatus, 5000);
+                                          } else {
+                                            console.error(
+                                              "⏰ 타임아웃: 최대 시도 횟수 초과"
+                                            );
+                                            setIsProcessingAudio(false);
+                                            setSttPollingAttempts(0);
+                                            setProcessState((prev) => ({
+                                              ...prev,
+                                              currentStep: null,
+                                              polling: {
+                                                ...prev.polling,
+                                                status: "error",
+                                              },
+                                              error:
+                                                "STT 변환 시간이 초과되었습니다.",
+                                            }));
+                                            await alert(
+                                              "STT 변환 시간이 초과되었습니다."
+                                            );
+                                          }
+                                        } else {
+                                          // STT 완료 - 템플릿 선택 페이지로 이동
+                                          console.log("");
+                                          console.log("✅".repeat(25));
+                                          console.log(
+                                            "✅ 3단계 완료: STT 변환 완료"
+                                          );
+                                          console.log("✅".repeat(25));
+                                          console.log(
+                                            "📦 segments:",
+                                            statusResponse.body.segments
+                                          );
+                                          console.log(
+                                            "📦 speakers:",
+                                            statusResponse.speakers
+                                          );
+                                          console.log(
+                                            "📦 fullText 길이:",
+                                            statusResponse.body.fullText
+                                              ?.length || 0
+                                          );
+                                          console.log(
+                                            "📦 duration:",
+                                            statusResponse.duration
+                                          );
+
+                                          setProcessState((prev) => ({
+                                            ...prev,
+                                            currentStep: null,
+                                            polling: {
+                                              ...prev.polling,
+                                              status: "success",
+                                              sttText:
+                                                statusResponse.body?.fullText ||
+                                                "",
+                                            },
+                                          }));
+
+                                          setIsProcessingAudio(false);
+                                          setSttPollingAttempts(0);
+
+                                          const transcriptItems =
+                                            statusResponse.body?.segments?.map(
+                                              (segment, index) => {
+                                                const matchedSpeaker =
+                                                  statusResponse.speakers?.find(
+                                                    (spk) =>
+                                                      spk.start <=
+                                                        segment.start &&
+                                                      spk.end >= segment.end
+                                                  );
+                                                return {
+                                                  speaker:
+                                                    matchedSpeaker?.speaker ||
+                                                    `Speaker ${index + 1}`,
+                                                  speakerNumber: index + 1,
+                                                  time: `${Math.floor(segment.start / 60)}:${(segment.start % 60).toString().padStart(2, "0")}`,
+                                                  text: segment.text,
+                                                };
+                                              }
+                                            ) || [];
+
+                                          console.log("");
+                                          console.log("SUCCESS".repeat(15));
+                                          console.log(
+                                            "STT SUCCESS - Navigate to template selection"
+                                          );
+                                          console.log("sessionId:", sessionId);
+                                          console.log(
+                                            "transcript count:",
+                                            transcriptItems.length
+                                          );
+                                          console.log(
+                                            "fullText length:",
+                                            statusResponse.body?.fullText
+                                              ?.length || 0
+                                          );
+                                          console.log("SUCCESS".repeat(15));
+
+                                          navigate(
+                                            "/meeting/template-selection",
+                                            {
+                                              state: {
+                                                transcript: transcriptItems,
+                                                transcriptText:
+                                                  statusResponse.body
+                                                    ?.fullText || "",
+                                                sessionId: sessionId,
+                                              },
+                                            }
+                                          );
+                                        }
+                                      } catch (pollError: any) {
+                                        console.error("");
+                                        console.error("❌ 폴링 중 에러 발생");
+                                        console.error(
+                                          "📛 에러 메시지:",
+                                          pollError?.message
+                                        );
+                                        console.error(
+                                          "📛 HTTP 상태:",
+                                          pollError?.response?.status
+                                        );
+                                        console.error(
+                                          "📛 응답 데이터:",
+                                          pollError?.response?.data
+                                        );
+                                        console.error(
+                                          "📛 현재 시도:",
+                                          attempts,
+                                          "/",
+                                          maxAttempts
+                                        );
+
+                                        // HTTP 상태 코드로 404 체크
+                                        const httpStatus =
+                                          pollError?.response?.status;
+                                        const is404 = httpStatus === 404;
+
+                                        if (is404) {
+                                          consecutive404Count++;
+                                          console.log(
+                                            `⚠️ 404 에러 - STT 엔드포인트가 아직 준비되지 않았거나 변환 중 (연속 ${consecutive404Count}회)`
+                                          );
+
+                                          // 30회 연속 404면 백엔드 미구현으로 판단 (약 2분 30초)
+                                          if (consecutive404Count >= 30) {
+                                            console.error("");
+                                            console.error("⛔".repeat(25));
+                                            console.error(
+                                              "⛔ 30회 이상 404 에러 - 백엔드 STT GET 엔드포인트 미구현 가능성"
+                                            );
+                                            console.error(
+                                              "⛔ sessionId:",
+                                              sessionId
+                                            );
+                                            console.error(
+                                              "⛔ 요청 URL: GET /stt/sessions/" +
+                                                sessionId
+                                            );
+                                            console.error("⛔".repeat(25));
+
+                                            setIsProcessingAudio(false);
+                                            setSttPollingAttempts(0);
+                                            setProcessState((prev) => ({
+                                              ...prev,
+                                              currentStep: null,
+                                              polling: {
+                                                ...prev.polling,
+                                                status: "error",
+                                              },
+                                              error:
+                                                "STT 변환 기능이 백엔드에서 아직 구현되지 않았습니다.",
+                                            }));
+
+                                            const continueWithoutSTT =
+                                              await confirm(
+                                                "STT 변환 기능이 백엔드에서 아직 구현되지 않았습니다.\n\n" +
+                                                  "GET /stt/sessions/{sessionId} 엔드포인트가 404 에러를 반환합니다.\n\n" +
+                                                  "STT 텍스트 없이 회의록 생성 페이지로 이동하시겠습니까?"
+                                              );
+
+                                            if (continueWithoutSTT) {
+                                              console.log("");
+                                              console.log("✅".repeat(30));
+                                              console.log(
+                                                "✅ 사용자가 STT 없이 계속 진행 선택"
+                                              );
+                                              console.log(
+                                                "✅ 회의록 선택 페이지로 이동합니다"
+                                              );
+                                              console.log(
+                                                "✅ sessionId:",
+                                                sessionId
+                                              );
+                                              console.log("✅".repeat(30));
+
+                                              navigate(
+                                                "/meeting/template-selection",
+                                                {
+                                                  state: {
+                                                    transcript: [],
+                                                    transcriptText: "",
+                                                    sessionId: sessionId,
+                                                    sttError:
+                                                      "STT 엔드포인트 미구현 (404)",
+                                                  },
+                                                }
+                                              );
+                                            }
+                                          } else {
+                                            // 15회 미만 연속 404 - 재시도
+                                            console.log(
+                                              "⚠️ 5초 후 재시도 (연속 " +
+                                                consecutive404Count +
+                                                "회, 시도 " +
+                                                attempts +
+                                                "/" +
+                                                maxAttempts +
+                                                ")"
+                                            );
+                                            if (attempts < maxAttempts) {
+                                              setTimeout(pollStatus, 5000); // 404 발생 시 5초 대기
+                                            } else {
+                                              setIsProcessingAudio(false);
+                                              setSttPollingAttempts(0);
+                                              setProcessState((prev) => ({
+                                                ...prev,
+                                                currentStep: null,
+                                                polling: {
+                                                  ...prev.polling,
+                                                  status: "error",
+                                                },
+                                                error:
+                                                  "STT 변환 시간이 초과되었습니다.",
+                                              }));
+                                              await alert(
+                                                "STT 변환 시간이 초과되었습니다."
+                                              );
+                                            }
+                                          }
+                                        } else {
+                                          // 404가 아닌 다른 에러 → 즉시 중단
+                                          console.error(
+                                            "⛔ 404가 아닌 에러 → 중단"
+                                          );
+                                          setIsProcessingAudio(false);
+                                          setSttPollingAttempts(0);
+                                          setProcessState((prev) => ({
+                                            ...prev,
+                                            currentStep: null,
+                                            polling: {
+                                              ...prev.polling,
+                                              status: "error",
+                                            },
+                                            error:
+                                              "STT 상태 확인에 실패했습니다 (HTTP " +
+                                              (httpStatus || "알 수 없음") +
+                                              ")",
+                                          }));
+                                          await alert(
+                                            "STT 상태 확인에 실패했습니다.\nHTTP 상태: " +
+                                              (httpStatus || "알 수 없음") +
+                                              "\n백엔드 개발자에게 문의하세요."
+                                          );
+                                        }
+                                      }
+                                    };
+
+                                    console.log(
+                                      "⏰ 10초 후 첫 번째 상태 확인 시작..."
+                                    );
+                                    setTimeout(pollStatus, 10000);
+                                  };
+
+                                  manualOnSuccess();
+                                  return;
+                                }
+
+                                // timeout이 아닌 실제 에러 → 중단
+                                setIsProcessingAudio(false);
+                                setSttPollingAttempts(0);
+                                const errorMessage =
+                                  error?.response?.data?.errorMessage ||
+                                  error?.message ||
+                                  "STT 변환에 실패했습니다.";
+                                setProcessState((prev) => ({
+                                  ...prev,
+                                  currentStep: null,
+                                  convert: { ...prev.convert, status: "error" },
+                                  error: errorMessage,
+                                }));
+                                alert(errorMessage);
+                              },
+                            });
+                          },
+                          onError: (error: any) => {
+                            console.error(
+                              "❌ 1단계 실패: 파일 업로드 실패",
+                              error
+                            );
+                            console.error(
+                              "📛 에러 상태:",
+                              error?.response?.status
+                            );
+                            console.error(
+                              "📛 에러 데이터:",
+                              error?.response?.data
+                            );
+                            setIsProcessingAudio(false);
+                            setSttPollingAttempts(0);
+                            const errorMessage =
+                              error?.response?.data?.errorMessage ||
+                              error?.message ||
+                              "파일 업로드에 실패했습니다.";
+                            setProcessState((prev) => ({
+                              ...prev,
+                              currentStep: null,
+                              upload: { ...prev.upload, status: "error" },
+                              error: errorMessage,
+                            }));
+                            alert(errorMessage);
+                          },
+                        }
+                      );
                     }
                   };
                   fileInput.click();
@@ -1068,6 +2163,107 @@ export default function DashboardPage() {
           </div>
         </div>
       )}
+
+      {/* STT 변환 중 로딩 UI */}
+      {isProcessingAudio &&
+        (() => {
+          const elapsedSeconds =
+            sttPollingStartTime > 0
+              ? Math.floor((Date.now() - sttPollingStartTime) / 1000)
+              : 0;
+          const minutes = Math.floor(elapsedSeconds / 60);
+          const seconds = elapsedSeconds % 60;
+
+          return (
+            <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[100]">
+              <div className="bg-white rounded-2xl p-8 max-w-sm mx-4 text-center relative">
+                {/* 취소 버튼 */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCancelPolling(true);
+                    setIsProcessingAudio(false);
+                    setSttPollingAttempts(0);
+                  }}
+                  className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 transition-colors"
+                  aria-label="취소"
+                >
+                  <X className="w-5 h-5 text-gray-600" />
+                </button>
+
+                <div className="mb-4 flex justify-center">
+                  <div className="w-16 h-16 relative">
+                    <div className="absolute inset-0 border-4 border-[#0088FF]/20 rounded-full"></div>
+                    <div className="absolute inset-0 border-4 border-transparent border-t-[#0088FF] rounded-full animate-spin"></div>
+                  </div>
+                </div>
+
+                <h3 className="text-[18px] font-semibold text-gray-900 mb-2">
+                  STT 변환 중
+                </h3>
+
+                <p className="text-sm text-gray-600 mb-4">
+                  오디오 파일을 텍스트로 변환하고 있습니다.
+                  <br />
+                  잠시만 기다려주세요.
+                </p>
+
+                {/* 진행 상황 */}
+                <div className="bg-gray-50 rounded-lg p-4 mb-4">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs text-gray-500">진행 상황</span>
+                    <span className="text-xs font-medium text-[#0088FF]">
+                      {sttPollingAttempts > 0
+                        ? `${sttPollingAttempts}번째 확인`
+                        : "준비 중..."}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-gray-500">경과 시간</span>
+                    <span className="text-xs font-medium text-gray-900">
+                      {minutes}분 {seconds.toString().padStart(2, "0")}초
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-center gap-1">
+                  <div
+                    className="w-2 h-2 bg-[#0088FF] rounded-full animate-bounce"
+                    style={{ animationDelay: "0ms" }}
+                  ></div>
+                  <div
+                    className="w-2 h-2 bg-[#0088FF] rounded-full animate-bounce"
+                    style={{ animationDelay: "150ms" }}
+                  ></div>
+                  <div
+                    className="w-2 h-2 bg-[#0088FF] rounded-full animate-bounce"
+                    style={{ animationDelay: "300ms" }}
+                  ></div>
+                </div>
+
+                {/* 취소 버튼 (하단) */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCancelPolling(true);
+                    setIsProcessingAudio(false);
+                    setSttPollingAttempts(0);
+                  }}
+                  className="mt-6 w-full py-2.5 px-4 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm font-medium text-gray-700 transition-colors"
+                >
+                  취소
+                </button>
+              </div>
+            </div>
+          );
+        })()}
+
+      {/* STT 프로세스 모니터 */}
+      <STTProcessMonitor
+        processState={processState}
+        isVisible={showProcessMonitor}
+        onClose={() => setShowProcessMonitor(false)}
+      />
     </div>
   );
 }

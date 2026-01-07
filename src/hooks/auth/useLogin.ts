@@ -5,7 +5,6 @@ import axiosInstance from "../../api/axiosInstance";
 import { useAppDispatch } from "../../store/hooks";
 import { setUser } from "../../store/slices/userSlice";
 import { alert } from "../../utils/alertService";
-import auth from "../../api/modules/auth";
 
 export function useLogin() {
   const navigate = useNavigate();
@@ -49,14 +48,14 @@ export function useLogin() {
         // 3. Redux store에 사용자 정보 저장
         dispatch(setUser(userInfo));
 
-        // 4. React Query 캐시 무효화 (AuthProvider가 최신 데이터를 다시 가져오도록)
+        // 4. React Query 캐시 무효화
         queryClient.invalidateQueries({ queryKey: ["user", "profile"] });
+        queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
       } catch (error) {
-        // 사용자 정보 조회 실패 시 에러 로그만 출력하고 조용히 진행
+        // 사용자 정보 조회 실패 시 에러 로그만 출력
         console.error("Failed to fetch user info during login:", error);
         console.error("Error response:", (error as any).response);
         console.error("Error message:", (error as any).message);
-        // alert를 표시하지 않음 - AuthProvider가 나중에 사용자 정보를 가져올 것
       }
 
       // 5. 대시보드로 이동 (에러가 발생해도 이동)
