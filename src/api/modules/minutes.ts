@@ -205,6 +205,29 @@ export const updateMinutes = async (
   }
 };
 
+/**
+ * 회의록 삭제
+ * DELETE /api/v1/minutes/{id}
+ */
+export const deleteMinutes = async (id: number): Promise<void> => {
+  console.log("=== 회의록 삭제 요청 ===");
+  console.log("회의록 ID:", id);
+
+  try {
+    await api.delete(`/minutes/${id}`);
+
+    console.log("=== 회의록 삭제 완료 ===");
+    console.log("회의록 ID:", id);
+  } catch (error: any) {
+    console.error("=== 회의록 삭제 실패 ===");
+    console.error("회의록 ID:", id);
+    console.error("에러:", error);
+    console.error("에러 응답:", error?.response?.data);
+    console.error("에러 상태:", error?.response?.status);
+    throw error;
+  }
+};
+
 // React Query 패턴 export
 const minutes = {
   // 회의록 생성
@@ -238,6 +261,11 @@ const minutes = {
       id: number;
       updateData: UpdateMinutesRequest;
     }) => updateMinutes(id, updateData),
+  }),
+
+  // 회의록 삭제
+  deleteMinutes: () => ({
+    mutationFn: (id: number) => deleteMinutes(id),
   }),
 };
 

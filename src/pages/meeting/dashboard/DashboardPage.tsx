@@ -56,7 +56,7 @@ export default function DashboardPage() {
   const [sttPollingStartTime, setSttPollingStartTime] = useState<number>(0);
   const [cancelPolling, setCancelPolling] = useState(false);
 
-  // STT 프로세스 모니터링 상태
+  // STT 프로세스 모��터링 상태
   const [processState, setProcessState] = useState<STTProcessState>({
     currentStep: null,
     upload: { status: "waiting" },
@@ -629,9 +629,9 @@ export default function DashboardPage() {
           </button>
         </div>
 
-        {/* Meeting Cards */}
-        <div className="px-4 mt-4 pb-32 space-y-4">
-          {recentMeetings.length === 0 ? (
+        {/* Meeting Cards - Empty state */}
+        <div className="px-4 mt-4 pb-32">
+          {recentMeetings.length === 0 && (
             <div className="flex flex-col items-center justify-center py-12 gap-3">
               <button
                 type="button"
@@ -652,177 +652,6 @@ export default function DashboardPage() {
                 </p>
               </button>
             </div>
-          ) : (
-            recentMeetings.map((meeting) => (
-              <div
-                key={meeting.id}
-                className="bg-white rounded-[13px] p-4 relative cursor-pointer hover:bg-neutral-50 transition-colors"
-                onClick={() => navigate(`/meeting/detail/${meeting.id}`)}
-              >
-                {/* Title */}
-                <p className="font-['SF_Pro:Semibold',sans-serif] font-semibold text-[14px] text-[#111] leading-[1.2] tracking-[-0.08px] pr-16">
-                  {meeting.title || "로젝트 진행 상황 점"}
-                </p>
-
-                {/* Date and Time */}
-                <div className="flex items-center gap-1 mt-[6px]">
-                  <p className="font-['SF_Pro:Regular',sans-serif] text-[9px] text-[#868e96] leading-[1.2] tracking-[-0.08px]">
-                    {meeting.date || "2025-12-03"}
-                  </p>
-                  <p className="font-['SF_Pro:Regular',sans-serif] text-[9px] text-[#868e96] leading-[1.2] tracking-[-0.08px]">
-                    {meeting.startTime || "14:00"} -{" "}
-                    {meeting.endTime || "15:30"}
-                  </p>
-                  <p className="font-['SF_Pro:Regular',sans-serif] text-[9px] text-[#868e96] leading-[1.2] tracking-[-0.08px]">
-                    {meeting.participants?.length || 3}명 참석
-                  </p>
-                </div>
-
-                {/* Main Agenda */}
-                <div className="mt-4">
-                  <span className="font-['SF_Pro:Medium',sans-serif] font-medium text-[12px] text-[#111] leading-[1.2] tracking-[-0.08px]">
-                    주요 요약:{" "}
-                  </span>
-                  <span className="font-['SF_Pro:Regular',sans-serif] text-[11px] text-[#343a40] leading-[1.2] tracking-[-0.08px]">
-                    {meeting.agenda ||
-                      "프로젝트 진행 상 논의 및 향후 일정 계획"}
-                  </span>
-                </div>
-
-                {/* Summary */}
-                <div className="mt-[6px]">
-                  <span className="font-['SF_Pro:Medium',sans-serif] font-medium text-[12px] text-[#111] leading-[1.2] tracking-[-0.08px]">
-                    요약:{" "}
-                  </span>
-                  <span
-                    className="font-['SF_Pro:Regular',sans-serif] text-[11px] text-[#343a40] tracking-[-0.08px]"
-                    style={{
-                      display: "-webkit-box",
-                      WebkitLineClamp: 2,
-                      WebkitBoxOrient: "vertical",
-                      overflow: "hidden",
-                      lineHeight: "1.4",
-                      maxHeight: "calc(1.4em * 2)",
-                    }}
-                  >
-                    {meeting.summary ||
-                      "현재 70% 료, 다음 주 베타 버전 출시 예정. UI 디자인 금요지 완료."}
-                  </span>
-                </div>
-
-                {/* Participants */}
-                <div className="mt-[6px]">
-                  <span className="font-['SF_Pro:Medium',sans-serif] font-medium text-[12px] text-[#111] leading-[1.2] tracking-[-0.08px]">
-                    참석자:{" "}
-                  </span>
-                  <span className="font-['SF_Pro:Regular',sans-serif] text-[11px] text-[#343a40] leading-[1.2] tracking-[-0.08px]">
-                    {meeting.participants?.join(", ") || "김부장, 이장, 박대리"}
-                  </span>
-                </div>
-
-                {/* Schedule (if available) */}
-                {meeting.scheduleCount && (
-                  <div className="mt-[6px]">
-                    <span className="font-['SF_Pro:Medium',sans-serif] font-medium text-[12px] text-[#111] leading-[1.2] tracking-[-0.08px]">
-                      일정:{" "}
-                    </span>
-                    <span className="font-['SF_Pro:Regular',sans-serif] text-[11px] text-[#343a40] leading-[1.2] tracking-[-0.08px]">
-                      {meeting.scheduleCount}건
-                    </span>
-                  </div>
-                )}
-
-                {/* Action Buttons */}
-                <div className="absolute top-[11px] right-4 flex items-center gap-2">
-                  {/* Download Button */}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      downloadMeeting(meeting);
-                    }}
-                    className="w-[22px] h-[22px]"
-                    aria-label="운로드"
-                  >
-                    <svg
-                      className="block size-full"
-                      fill="none"
-                      preserveAspectRatio="none"
-                      viewBox="0 0 22 22"
-                    >
-                      <path
-                        d={svgPaths.p286f6f80}
-                        stroke="#0088FF"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                      />
-                      <path
-                        d={svgPaths.p16404180}
-                        stroke="#0088FF"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                      />
-                      <path
-                        d="M11 13.75V2.75"
-                        stroke="#0088FF"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                      />
-                    </svg>
-                  </button>
-
-                  {/* Delete Button */}
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDeleteMeeting(meeting.id);
-                    }}
-                    className="w-[22px] h-[22px]"
-                    aria-label="삭제"
-                  >
-                    <svg
-                      className="block size-full"
-                      fill="none"
-                      preserveAspectRatio="none"
-                      viewBox="0 0 22 22"
-                    >
-                      <path
-                        d="M2.75 5.5H4.58333H19.25"
-                        stroke="#FF5F57"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                      />
-                      <path
-                        d={svgPaths.p39c3da00}
-                        stroke="#FF5F57"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                      />
-                      <path
-                        d="M9.16667 10.0833V15.5833"
-                        stroke="#FF5F57"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                      />
-                      <path
-                        d="M12.8333 10.0833V15.5833"
-                        stroke="#FF5F57"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth="2"
-                      />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-            ))
           )}
         </div>
 
