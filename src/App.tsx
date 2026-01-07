@@ -13,6 +13,7 @@ import ResetPasswordPage from "./pages/auth/reset-password/ResetPasswordPage";
 import Layout from "./pages/Layout";
 import DashboardPage from "./pages/meeting/dashboard/DashboardPage";
 import RecordingPage from "./pages/meeting/recording/RecordingPage";
+import RecordingTest from "./pages/RecordingTest";
 import TemplateSelectionPage from "./pages/meeting/recording/TemplateSelectionPage";
 import MeetingDocumentPage from "./pages/meeting/[id]/MeetingDocumentPage";
 import MeetingDetailPage from "./pages/meeting/detail/MeetingDetailPage";
@@ -66,6 +67,7 @@ export default function App() {
                     path="/reset-password"
                     element={<ResetPasswordPage />}
                   />
+                   <Route path="/recording-stt" element={<RecordingTest />} />
 
                   {/* Protected routes */}
                   <Route element={<Layout />}>

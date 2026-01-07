@@ -1,4 +1,3 @@
-import { lazy } from "react";
 import { createBrowserRouter, Navigate } from "react-router-dom";
 import RootLayout from "./RootLayout";
 import LoginPage from "./auth/login/LoginPage";
@@ -6,6 +5,7 @@ import SignupPage from "./auth/signup/SignupPage";
 import FindIdPage from "./auth/find-id/FindIdPage";
 import FindPasswordPage from "./auth/find-password/FindPasswordPage";
 import Layout from "./Layout";
+import RecordingTest from "./RecordingTest";
 import DashboardPage from "./meeting/dashboard/DashboardPage";
 import RecordingPage from "./meeting/recording/RecordingPage";
 import TemplateSelectionPage from "./meeting/recording/TemplateSelectionPage";
@@ -47,6 +47,10 @@ const router = createBrowserRouter([
       {
         path: "/find-password",
         element: <FindPasswordPage />,
+      },
+      {
+        path: "/recording-stt",
+        element: <RecordingTest />,
       },
       {
         element: <Layout />,
