@@ -8,7 +8,7 @@ import { urlSettings } from "../settings/url-settings";
 const axiosInstance = axios.create({
   baseURL: urlSettings.apiBaseUrl,
   timeout: 7200000, // 2시간 (긴 오디오 파일 STT 처리 대비)
-  withCredentials: true, // 쿠키, 인증 헤더 등을 자동으로 포함
+  withCredentials: false, // CORS 에러 방지 (백엔드에서 CORS 설정 필요)
 });
 
 // Request 인터셉터: 토큰 자동 추가 및 Content-Type 설정
