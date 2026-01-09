@@ -480,27 +480,25 @@ export default function DashboardPage() {
   };
 
   // 녹음/의 시작 전 시간 체크 함수
-  const checkRemainingTime = (): boolean => {
-    if (totalMinutes === 0) {
-      alert("크레딧을 충전해주세요.");
-      return false;
-    }
-    return true;
-  };
+  // const checkRemainingTime = (): boolean => {
+  //   if (totalMinutes === 0) {
+  //     alert("크레딧을 충전해주세요.");
+  //     return false;
+  //   }
+  //   return true;
+  // };
 
-  // 녹음 시작 핸들러
-  const handleStartRecording = () => {
-    if (!checkRemainingTime()) {
-      return;
-    }
-    navigate("/recording");
-  };
+  // // 녹음 시작 핸들러
+  // const handleStartRecording = () => {
+  //   if (!checkRemainingTime()) {
+  //     return;
+  //   }
+  //   navigate("/recording");
+  // };
 
   // 새 의 생 핸들러
   const handleNewMeeting = () => {
-    if (!checkRemainingTime()) {
-      return;
-    }
+  
     navigate("/recording");
   };
 

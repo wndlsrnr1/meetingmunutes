@@ -1,10 +1,10 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, Pause, Play, Square } from 'lucide-react';
+import { Play } from 'lucide-react';
 import { alert } from '../../../utils/alertService';
 import { useAppSelector, useAppDispatch } from '../../../store/hooks';
 import { deductMinutes } from '../../../store/slices/userSlice';
-import svgPaths from '../../../imports/svg-240ti3z8qp';
+import { useSttStream } from '../../../hooks/useSttStream';
 
 interface TranscriptItem {
   speaker: string;
@@ -26,85 +26,106 @@ export default function RecordingPage() {
   
   const touchStartX = useRef(0);
   const touchEndX = useRef(0);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const animationFrameRef = useRef<number | null>(null);
-  const audioChunksRef = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   // 남은 이용시간 계산
-  const totalMinutes = user?.totalMinutes || 0;
+  // const totalMinutes = user?.totalMinutes || 0;
 
-  // 페이지 진입 시 이용시간 체크
-  useEffect(() => {
-    const checkTime = async () => {
-      if (totalMinutes === 0) {
-        await alert('크레딧을 충전해주세요.');
-        navigate('/dashboard');
-        return;
-      }
-    };
+  // // 페이지 진입 시 이용시간 체크
+  // // useEffect(() => {
+  // //   const checkTime = async () => {
+  // //     if (totalMinutes === 0) {
+  // //       await alert('크레딧을 충전해주세요.');
+  // //       navigate('/dashboard');
+  // //       return;
+  // //     }
+  // //   };
     
-    checkTime();
-  }, [totalMinutes, navigate]);
+  //   checkTime();
+  // }, [totalMinutes, navigate]);
 
-  // Mock transcript data - 실시간 기록
-  const transcript: TranscriptItem[] = [
-    { speaker: '참가자 1', speakerNumber: 1, time: '00:00:03', text: '네 준비되었습니다.' },
-    { speaker: '참가자 2', speakerNumber: 2, time: '00:00:06', text: '먼저 프로젝트 진행상황에 대해 논의하겠습니다.\n현재 개발 진행률은 어떻게 되나요?' },
-    { speaker: '참가자 3', speakerNumber: 3, time: '00:00:10', text: '현재 70% 정도 완료되었습니다. 다음 주 월요일까지 베타 버전을 완성할 예정입니다.' },
-    { speaker: '참가자 2', speakerNumber: 2, time: '00:00:13', text: '좋습니다. 그럼 다음 주 화요일 오후 2��� 베타 테스트 회의를 진행하도록 하겠습니다.' },
-    { speaker: '참가자 1', speakerNumber: 1, time: '00:00:17', text: 'UI 디자인도 이번 주 금요일까지 완료 예정입니다.' },
-    { speaker: '참가자 2', speakerNumber: 2, time: '00:00:20', text: '감사합니다. 모두 수고하셨습니다.' },
-    { speaker: '참가자 1', speakerNumber: 1, time: '00:00:23', text: '모두 수고하셨습니다.' },
-    { speaker: '참가자 3', speakerNumber: 3, time: '00:00:25', text: '수고하셨습니다.' },
-  ];
+  // WebSocket STT 엔드포인트 설정
+  const wsEndpoint = useMemo(
+    () => 'wss://dev.weble.or.kr/ws',
+    []
+  );
 
-  // 시간 문자열을 초로 변환 (00:00:10 -> 10)
-  const timeToSeconds = (timeStr: string): number => {
-    const parts = timeStr.split(':');
-    if (parts.length === 3) {
-      // 시:분:초 형식
-      const hours = parseInt(parts[0], 10);
-      const minutes = parseInt(parts[1], 10);
-      const seconds = parseInt(parts[2], 10);
-      return hours * 3600 + minutes * 60 + seconds;
-    } else {
-      // 분:초 형식
-      const minutes = parseInt(parts[0], 10);
-      const seconds = parseInt(parts[1], 10);
-      return minutes * 60 + seconds;
-    }
+  // WebSocket STT 스트림 훅 사용
+  const { status: wsStatus, transcript: wsTranscript, partialText, errorMessage, start: startWs, stop: stopWs } = useSttStream(wsEndpoint);
+
+  // formatTime 함수 정의 (transcript 변환 전에 필요)
+  const formatTime = (seconds: number): string => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  // 현재 시간까지 표시할 transcript 항목들 필터링
-  const visibleTranscript = hasStarted ? transcript.filter(item => {
-    const itemTime = timeToSeconds(item.time);
-    return itemTime <= recordingTime;
-  }) : [];
+  // WebSocket transcript를 TranscriptItem[] 형식으로 변환 (실시간 기록)
+  // 화자 식별(diarization)이 없으므로 "Unknown" 사용
+  const transcriptItemsRef = useRef<TranscriptItem[]>([]);
+  const lastTranscriptLengthRef = useRef<number>(0);
 
-  // 현재 발언자와 텍스트 (가장 ��까운 항목)
+  const transcript: TranscriptItem[] = useMemo(() => {
+    if (!wsTranscript) return transcriptItemsRef.current;
+
+    // WebSocket transcript는 줄바꿈으로 구분된 문장들
+    const sentences = wsTranscript.split('\n').filter((s: string) => s.trim());
+    
+    // 새로운 문장이 추가되었는지 확인
+    if (sentences.length > lastTranscriptLengthRef.current) {
+      const newSentences = sentences.slice(lastTranscriptLengthRef.current);
+      const newItems: TranscriptItem[] = newSentences.map((text: string) => {
+        const timeSeconds = recordingTime; // 현재 녹음 시간 사용
+        
+        return {
+          speaker: 'Unknown', // Diarization 없음 - 나중에 추가 예정
+          speakerNumber: 1, // 기본값
+          time: formatTime(timeSeconds),
+          text: text.trim(),
+        };
+      });
+      
+      transcriptItemsRef.current = [...transcriptItemsRef.current, ...newItems];
+      lastTranscriptLengthRef.current = sentences.length;
+    }
+    
+    return transcriptItemsRef.current;
+  }, [wsTranscript, recordingTime]);
+
+  // 현재 시간까지 표시할 transcript 항목들 (WebSocket transcript 사용)
+  const visibleTranscript = hasStarted ? transcript : [];
+
+  // 현재 발언자와 텍스트 (WebSocket partialText 포함)
   const currentTranscript = visibleTranscript[visibleTranscript.length - 1];
   const currentSpeaker = currentTranscript?.speaker || '';
-  const currentText = currentTranscript?.text || '';
+  const currentText = currentTranscript?.text || (partialText || '');
 
   // 타이머
   useEffect(() => {
-    if (!isPaused) {
+    if (!isPaused && hasStarted) {
       const timer = setInterval(() => {
         setRecordingTime((prev) => prev + 1);
       }, 1000);
       return () => clearInterval(timer);
     }
-  }, [isPaused]);
+  }, [isPaused, hasStarted]);
 
-  const formatTime = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-  };
+  // WebSocket 상태를 isRecording과 동기화
+  useEffect(() => {
+    setIsRecording(wsStatus === 'streaming');
+    if (wsStatus === 'streaming' && !hasStarted) {
+      setHasStarted(true);
+      setIsPaused(false);
+    }
+    if (wsStatus === 'error' && errorMessage) {
+      alert(errorMessage);
+      setIsPaused(true);
+      setIsRecording(false);
+    }
+  }, [wsStatus, errorMessage, hasStarted]);
 
   const getSpeakerColor = (speakerNumber: number) => {
     switch (speakerNumber) {
@@ -116,27 +137,28 @@ export default function RecordingPage() {
   };
 
   const handleStopRecording = () => {
+    // WebSocket STT 중지
+    stopWs();
+    setIsRecording(false);
+    setIsPaused(true);
+    setHasStarted(false);
+
     // 녹음 시간 계산 및 차감 (초 단위 올림)
     const elapsedMinutes = Math.ceil(recordingTime / 60);
-    if (elapsedMinutes > 0) {
+    if (elapsedMinutes > 0 && user) {
       dispatch(deductMinutes(elapsedMinutes));
     }
 
-    // 녹음 종료 및 리소스 정리
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-      mediaRecorderRef.current.stop();
-    }
-    if (audioContextRef.current) {
-      audioContextRef.current.close();
+    // 리소스 정리 (AudioContext 등)
+    if (analyserRef.current) {
+      analyserRef.current = null;
     }
     if (animationFrameRef.current) {
       cancelAnimationFrame(animationFrameRef.current);
-    }
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach(track => track.stop());
+      animationFrameRef.current = null;
     }
 
-    // 녹음된 텍스트를 템플릿 선택 페이지로 전달
+    // 녹음된 텍스트를 템플릿 선택 페이지로 전달 (WebSocket transcript 사용)
     const transcriptText = visibleTranscript
       .map(item => `${item.speaker}: ${item.text}`)
       .join('\\n\\n');
@@ -151,11 +173,15 @@ export default function RecordingPage() {
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
-    touchStartX.current = e.touches[0].clientX;
+    if (e.touches[0]) {
+      touchStartX.current = e.touches[0].clientX;
+    }
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
-    touchEndX.current = e.touches[0].clientX;
+    if (e.touches[0]) {
+      touchEndX.current = e.touches[0].clientX;
+    }
   };
 
   const handleTouchEnd = () => {
@@ -170,68 +196,64 @@ export default function RecordingPage() {
     }
   };
 
-  // 생/시정지 버튼 클릭 시 녹음 시작 표시
+  // 생/시정지 버튼 클릭 시 녹음 시작 표시 (WebSocket 사용)
   const handlePlayPause = async () => {
     if (!hasStarted) {
       setHasStarted(true);
-      // 첫 시작 시 녹음 권한 요청 및 시작
+      setIsPaused(false);
+      // WebSocket STT 시작
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        streamRef.current = stream;
-        
-        // AudioContext 설정
-        const audioContext = new AudioContext();
-        audioContextRef.current = audioContext;
-        const source = audioContext.createMediaStreamSource(stream);
-        const analyser = audioContext.createAnalyser();
-        analyser.fftSize = 256;
-        analyserRef.current = analyser;
-        source.connect(analyser);
-
-        // MediaRecorder 설정
-        const mediaRecorder = new MediaRecorder(stream);
-        mediaRecorderRef.current = mediaRecorder;
-        
-        mediaRecorder.ondataavailable = (event) => {
-          if (event.data.size > 0) {
-            audioChunksRef.current.push(event.data);
-          }
-        };
-        
-        mediaRecorder.start();
+        await startWs();
         setIsRecording(true);
-        setIsPaused(false);
+        
+        // AudioContext 설정 (파형 애니메이션용) - 별도 stream 필요
+        if (!audioContextRef.current) {
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            streamRef.current = stream;
+            const audioContext = new AudioContext();
+            audioContextRef.current = audioContext;
+            const source = audioContext.createMediaStreamSource(stream);
+            const analyser = audioContext.createAnalyser();
+            analyser.fftSize = 256;
+            analyserRef.current = analyser;
+            source.connect(analyser);
+          } catch (audioError) {
+            // 파형 애니메이션 실패는 무시 (WebSocket은 계속 작동)
+            console.warn('파형 애니메이션 설정 실패:', audioError);
+          }
+        }
       } catch (error) {
-        await alert('마이크 권한이 필요합니다. 브라우저 설정에서 마이크 권한을 허용해주세요.');
+        await alert(errorMessage || '마이크 권한이 필요합니다. 브라우저 설정에서 마이크 권한을 허용해주세요.');
+        setHasStarted(false);
+        setIsPaused(true);
+        setIsRecording(false);
         return;
       }
     } else {
       // 이미 시작된 경우 일시정지/재생
       if (isPaused) {
-        // 재개
-        if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'paused') {
-          mediaRecorderRef.current.resume();
-        }
-        if (audioContextRef.current && audioContextRef.current.state === 'suspended') {
-          audioContextRef.current.resume();
+        // 재개 - WebSocket은 재개할 수 없으므로 다시 시작
+        setIsPaused(false);
+        try {
+          await startWs();
+          setIsRecording(true);
+        } catch (error) {
+          await alert(errorMessage || '녹음을 재개할 수 없습니다.');
         }
       } else {
-        // 일시정지
-        if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
-          mediaRecorderRef.current.pause();
-        }
-        if (audioContextRef.current && audioContextRef.current.state === 'running') {
-          audioContextRef.current.suspend();
-        }
+        // 일시정지 - WebSocket 중지
+        setIsPaused(true);
+        stopWs();
+        setIsRecording(false);
       }
-      setIsPaused(!isPaused);
     }
   };
 
-  // 파형 애니메이션 useEffect
+  // 파형 애니메이션 useEffect (WebSocket stream에서 audioContext 가져오기)
   useEffect(() => {
-    if (!analyserRef.current || isPaused || !hasStarted) {
-      // 일시정지 상태면 애니메이션 중지
+    // WebSocket이 streaming 상태일 때만 파형 애니메이션 시작
+    if (wsStatus !== 'streaming' || !analyserRef.current || isPaused) {
       if (animationFrameRef.current) {
         cancelAnimationFrame(animationFrameRef.current);
         animationFrameRef.current = null;
@@ -240,11 +262,13 @@ export default function RecordingPage() {
     }
 
     const analyser = analyserRef.current;
+    if (!analyser) return;
+
     const bufferLength = analyser.frequencyBinCount;
     const dataArray = new Uint8Array(bufferLength);
 
     const updateWaveform = () => {
-      if (!analyserRef.current || isPaused) {
+      if (!analyserRef.current || isPaused || wsStatus !== 'streaming') {
         return;
       }
       
@@ -256,7 +280,7 @@ export default function RecordingPage() {
       
       for (let i = 0; i < 50; i++) {
         const index = i * step;
-        const value = dataArray[index] / 255; // 0-1 사이 값으로 정규화
+        const value = (dataArray[index] ?? 0) / 255; // 0-1 사이 값으로 정규화
         newLevels.push(value);
       }
       
@@ -272,68 +296,29 @@ export default function RecordingPage() {
         animationFrameRef.current = null;
       }
     };
-  }, [isPaused, hasStarted]);
+  }, [isPaused, wsStatus]);
 
   // 컴포넌트 언마운트 시 소스 정리
   useEffect(() => {
     return () => {
-      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-        mediaRecorderRef.current.stop();
-      }
+      // WebSocket 정리
+      stopWs();
+      
+      // 리소스 정리
       if (audioContextRef.current) {
         audioContextRef.current.close();
+        audioContextRef.current = null;
       }
       if (animationFrameRef.current) {
         cancelAnimationFrame(animationFrameRef.current);
+        animationFrameRef.current = null;
       }
       if (streamRef.current) {
         streamRef.current.getTracks().forEach(track => track.stop());
+        streamRef.current = null;
       }
     };
-  }, []);
-
-  const drawWaveform = () => {
-    if (!analyserRef.current || !canvasRef.current) return;
-
-    const canvas = canvasRef.current;
-    const canvasCtx = canvas.getContext('2d');
-    if (!canvasCtx) return;
-
-    const analyser = analyserRef.current;
-    const bufferLength = analyser.frequencyBinCount;
-    const dataArray = new Uint8Array(bufferLength);
-
-    const draw = () => {
-      animationFrameRef.current = requestAnimationFrame(draw);
-
-      analyser.getByteFrequencyData(dataArray);
-
-      canvasCtx.clearRect(0, 0, canvas.width, canvas.height);
-
-      const barCount = 60; // 막대 개수
-      const barWidth = canvas.width / barCount;
-      const maxBarHeight = canvas.height;
-
-      for (let i = 0; i < barCount; i++) {
-        // 주파수 데이터에서 샘플링
-        const dataIndex = Math.floor((i / barCount) * bufferLength);
-        const value = dataArray[dataIndex];
-        
-        // 값을 0-1 범위로 정규화하고, 최소 높이 20% 유지
-        const normalizedValue = value / 255;
-        const minHeight = 0.2;
-        const barHeight = maxBarHeight * (minHeight + normalizedValue * (1 - minHeight));
-
-        const x = i * barWidth;
-        const y = (maxBarHeight - barHeight) / 2; // 중앙 정렬
-
-        canvasCtx.fillStyle = '#0088FF';
-        canvasCtx.fillRect(x, y, barWidth - 2, barHeight);
-      }
-    };
-
-    draw();
-  };
+  }, [stopWs]);
 
   return (
     <div className="bg-[#f1f3f5] min-h-screen w-full relative overflow-x-hidden">
