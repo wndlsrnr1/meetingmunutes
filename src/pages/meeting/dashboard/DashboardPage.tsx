@@ -167,8 +167,15 @@ export default function DashboardPage() {
         return "0px";
       };
 
-      // 로고 URL 변환 (백엔드 도메인 추)
+      // 로고 URL 변환 (백엔드 도메인 추가)
       const logoUrl = getFullImageUrl(template?.logoPreview);
+
+      console.log("📸 PDF 생성 - 로고 정보:", {
+        hasTemplate: !!template,
+        logoPreview: template?.logoPreview,
+        logoUrl,
+        logoPosition: template?.logoPosition,
+      });
 
       tempContainer.innerHTML = `
         <div style="background: white; position: relative; width: 100%; padding: 30px 20px; font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif;" data-name="A4 - 1">
@@ -176,7 +183,7 @@ export default function DashboardPage() {
             template?.logoPreview
               ? `
             <div style="position: absolute; width: 60px; height: 40px; z-index: 10; ${getLogoPositionStyle()}">
-              <img src="${logoUrl}" alt="Company Logo" style="width: 100%; height: 100%; object-fit: contain;" />
+              <img src="${logoUrl}" alt="Company Logo" style="width: 100%; height: 100%; object-fit: contain;" crossorigin="anonymous" />
             </div>
           `
               : ""

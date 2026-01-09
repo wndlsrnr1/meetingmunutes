@@ -18,26 +18,42 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
   // 로고 URL 변환 (백엔드 도메인 추가)
   const logoUrl = getFullImageUrl(template?.logoPreview);
 
+  console.log("🖼️ MeetingDocument - 로고 정보:", {
+    hasLogoPreview: !!template?.logoPreview,
+    logoPreview: template?.logoPreview,
+    logoUrl,
+    logoPosition: template?.logoPosition,
+    logoPositions: template?.logoPositions,
+  });
+
   // 섹션이 템플릿에 포함되어 있는지 확인하는 헬퍼 함수
   const hasSection = (sectionName: string): boolean => {
     if (templateSections.length === 0) return true; // 섹션 정보가 없으면 모두 표시
     return templateSections.includes(sectionName);
   };
 
-  // 로고 위치 매핑 (한글 -> 영어)
+  // 로고 위치 매핑 (한글 -> 영어, API 형식 -> 영어)
   const mapLogoPosition = (position?: string): string => {
     const mapping: Record<string, string> = {
+      // 한글
       "상단 좌": "top-left",
       "상단 중": "top-center",
       "상단 우": "top-right",
       "하단 좌": "bottom-left",
       "하단 중": "bottom-center",
       "하단 우": "bottom-right",
+      // API 형식 (대문자 + 언더스코어)
+      TOP_LEFT: "top-left",
+      TOP_CENTER: "top-center",
+      TOP_RIGHT: "top-right",
+      BOTTOM_LEFT: "bottom-left",
+      BOTTOM_CENTER: "bottom-center",
+      BOTTOM_RIGHT: "bottom-right",
     };
 
     if (!position) return "top-left";
 
-    // 이미 영어로 된 경우 그대로 반환
+    // 이미 영어로 된 경우 (소문자 + 하이픈) 그대로 반환
     if (position.includes("-")) return position;
 
     return mapping[position] || "top-left";
@@ -103,7 +119,7 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
     "참석자",
     "회의 개요",
     "주요 요약",
-    "결정 사항",
+    "���정 사항",
     "향후 일정",
   ];
 
@@ -183,7 +199,7 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
       );
     }
 
-    // 결정 사항 섹션
+    // 결정 사항 ���션
     if (sectionName === "결정 사항") {
       return (
         <div key={index} className="mb-[27px]">
@@ -295,7 +311,7 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
       );
     }
 
-    // 스텀 섹션 (기본 섹션이 아닌 경우)
+    // 커스텀 섹션 (기본 섹션이 아닌 경우)
     if (!standardSections.includes(sectionName)) {
       return (
         <div key={index} className="mb-[27px]">
@@ -393,7 +409,7 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
         )}
       </div>
 
-      {/* 적 섹션 렌더링 - 템플릿에 정의된 순서대로 */}
+      {/* 동적 섹션 렌더링 - 템플릿에 정의된 순서대로 */}
       {templateSections.length > 0 ? (
         templateSections.map((sectionName, index) =>
           renderSection(sectionName, index)

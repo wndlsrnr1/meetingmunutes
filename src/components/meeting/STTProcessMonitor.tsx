@@ -46,11 +46,9 @@ const StepIcon = ({ status }: { status: StepStatus }) => {
 const StepLabel = ({
   label,
   status,
-  detail,
 }: {
   label: string;
   status: StepStatus;
-  detail?: string;
 }) => {
   const textColor =
     status === "success" || status === "processing"
@@ -58,18 +56,11 @@ const StepLabel = ({
       : "text-[#868E96]";
 
   return (
-    <div>
-      <span
-        className={`font-['SF_Pro:Medium',sans-serif] text-[14px] ${textColor}`}
-      >
-        {label}
-      </span>
-      {detail && status === "processing" && (
-        <p className="font-['SF_Pro:Regular',sans-serif] text-[12px] text-[#868E96] mt-1">
-          {detail}
-        </p>
-      )}
-    </div>
+    <span
+      className={`font-['SF_Pro:Medium',sans-serif] text-[13px] ${textColor}`}
+    >
+      {label}
+    </span>
   );
 };
 
@@ -131,11 +122,11 @@ export default function STTProcessMonitor({
 
   return (
     <div className="fixed top-0 left-0 right-0 bottom-0 bg-black/40 z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-[20px] shadow-[0px_4px_20px_rgba(0,0,0,0.15)] max-w-[420px] w-full">
+      <div className="bg-white rounded-[16px] shadow-[0px_4px_20px_rgba(0,0,0,0.15)] max-w-[360px] w-full">
         {/* 헤더 */}
-        <div className="px-6 py-5 border-b border-[#E9ECEF] flex items-center justify-between">
-          <h2 className="font-['SF_Pro:Semibold',sans-serif] text-[18px] text-[#111]">
-            {isComplete ? "변환 완료" : "STT 변환 중"}
+        <div className="px-5 py-4 border-b border-[#E9ECEF] flex items-center justify-between">
+          <h2 className="font-['SF_Pro:Semibold',sans-serif] text-[16px] text-[#111]">
+            {isComplete ? "✅ 변환 완료" : "STT 변환 중"}
           </h2>
           {(!isProcessing || hasError || isComplete) && onClose && (
             <button
@@ -149,83 +140,102 @@ export default function STTProcessMonitor({
         </div>
 
         {/* 프로세스 단계 */}
-        <div className="p-6">
+        <div className="p-5">
           {/* 진행 중 상태 표시 */}
           {isProcessing && !hasError && !isComplete && (
-            <div className="mb-6 p-4 bg-[#F8F9FA] rounded-[13px]">
-              <div className="flex items-center justify-center gap-3 mb-3">
-                <Loader2 className="w-5 h-5 text-[#0088FF] animate-spin" />
-                <p className="font-['SF_Pro:Medium',sans-serif] text-[14px] text-[#111]">
+            <div className="mb-4 p-4 bg-[#F8F9FA] rounded-[12px]">
+              <div className="flex flex-col items-center gap-3">
+                <Loader2 className="w-7 h-7 text-[#0088FF] animate-spin" />
+                <p className="font-['SF_Pro:Medium',sans-serif] text-[13px] text-[#111] text-center leading-tight">
                   {getCurrentStepMessage()}
                 </p>
-              </div>
-
-              <div className="flex items-center justify-between pt-3 border-t border-[#E9ECEF]">
-                <span className="font-['SF_Pro:Regular',sans-serif] text-[13px] text-[#868E96]">
-                  경과 시간
-                </span>
-                <span className="font-['SF_Pro:Medium',sans-serif] text-[13px] text-[#0088FF]">
-                  {formatTime(elapsedTime)}
-                </span>
+                <div className="w-full pt-3 border-t border-[#E9ECEF] flex items-center justify-between">
+                  <span className="font-['SF_Pro:Regular',sans-serif] text-[12px] text-[#868E96]">
+                    경과 시간
+                  </span>
+                  <span className="font-['SF_Pro:Medium',sans-serif] text-[12px] text-[#0088FF]">
+                    {formatTime(elapsedTime)}
+                  </span>
+                </div>
               </div>
             </div>
           )}
 
-          <div className="space-y-4">
+          <div className="space-y-3">
             {/* 1단계: 오디오 업로드 */}
-            <div className="flex items-center gap-3">
-              <StepIcon status={processState.upload.status} />
-              <StepLabel
-                label="1. 오디오 파일 업로드"
-                status={processState.upload.status}
-                detail={processState.upload.fileName}
-              />
+            <div className="flex items-start gap-2.5">
+              <div className="mt-0.5">
+                <StepIcon status={processState.upload.status} />
+              </div>
+              <div className="flex-1 min-w-0">
+                <StepLabel
+                  label="1. 오디오 업로드"
+                  status={processState.upload.status}
+                />
+                {processState.upload.fileName &&
+                  processState.upload.status === "processing" && (
+                    <p className="font-['SF_Pro:Regular',sans-serif] text-[11px] text-[#868E96] mt-0.5 truncate">
+                      {processState.upload.fileName}
+                    </p>
+                  )}
+              </div>
             </div>
 
             {/* 2단계: STT 변환 시작 */}
-            <div className="flex items-center gap-3">
-              <StepIcon status={processState.convert.status} />
-              <StepLabel
-                label="2. STT 변환 시작"
-                status={processState.convert.status}
-                detail="STT 변환 요청 중..."
-              />
+            <div className="flex items-start gap-2.5">
+              <div className="mt-0.5">
+                <StepIcon status={processState.convert.status} />
+              </div>
+              <div className="flex-1 min-w-0">
+                <StepLabel
+                  label="2. STT 변환 시작"
+                  status={processState.convert.status}
+                />
+              </div>
             </div>
 
             {/* 3단계: STT 변환 폴링 */}
-            <div className="flex items-center gap-3">
-              <StepIcon status={processState.polling.status} />
-              <StepLabel
-                label="3. STT 변환 대기 (폴링)"
-                status={processState.polling.status}
-                detail={
-                  processState.polling.status === "processing"
-                    ? "오디오 파일을 텍스트로 변환하고 있습니다."
-                    : undefined
-                }
-              />
+            <div className="flex items-start gap-2.5">
+              <div className="mt-0.5">
+                <StepIcon status={processState.polling.status} />
+              </div>
+              <div className="flex-1 min-w-0">
+                <StepLabel
+                  label="3. STT 변환 대기"
+                  status={processState.polling.status}
+                />
+                {processState.polling.status === "processing" && (
+                  <p className="font-['SF_Pro:Regular',sans-serif] text-[11px] text-[#868E96] mt-0.5">
+                    텍스트 변환 중...
+                  </p>
+                )}
+              </div>
             </div>
 
-            {/* 4단계: 회의록 생성 */}
-            <div className="flex items-center gap-3">
-              <StepIcon status={processState.minutes.status} />
-              <StepLabel
-                label="4. 회의록 생성"
-                status={processState.minutes.status}
-              />
+            {/* 4단계: 템플릿 선택 */}
+            <div className="flex items-start gap-2.5">
+              <div className="mt-0.5">
+                <StepIcon status={processState.minutes.status} />
+              </div>
+              <div className="flex-1 min-w-0">
+                <StepLabel
+                  label="4. 템플릿 선택"
+                  status={processState.minutes.status}
+                />
+              </div>
             </div>
           </div>
 
           {/* 에러 메시지 */}
           {hasError && processState.error && (
-            <div className="mt-6 p-4 bg-[#FFF5F5] rounded-[13px] border border-[#FFE0E0]">
-              <div className="flex items-start gap-3">
-                <XCircle className="w-5 h-5 text-[#FF5F57] flex-shrink-0 mt-0.5" />
-                <div>
-                  <div className="font-['SF_Pro:Medium',sans-serif] text-[14px] text-[#FF5F57]">
+            <div className="mt-4 p-3 bg-[#FFF5F5] rounded-[12px] border border-[#FFE0E0]">
+              <div className="flex items-start gap-2.5">
+                <XCircle className="w-4 h-4 text-[#FF5F57] flex-shrink-0 mt-0.5" />
+                <div className="flex-1 min-w-0">
+                  <div className="font-['SF_Pro:Medium',sans-serif] text-[13px] text-[#FF5F57]">
                     오류 발생
                   </div>
-                  <div className="font-['SF_Pro:Regular',sans-serif] text-[12px] text-[#868E96] mt-1">
+                  <div className="font-['SF_Pro:Regular',sans-serif] text-[11px] text-[#868E96] mt-1">
                     {processState.error}
                   </div>
                 </div>
@@ -235,17 +245,15 @@ export default function STTProcessMonitor({
 
           {/* 완료 메시지 */}
           {processState.minutes.status === "success" && (
-            <div className="mt-6 p-4 bg-[#F0F9FF] rounded-[13px] border border-[#B3E0FF]">
-              <div className="flex items-start gap-3">
-                <CheckCircle2 className="w-5 h-5 text-[#0088FF] flex-shrink-0 mt-0.5" />
-                <div>
-                  <div className="font-['SF_Pro:Medium',sans-serif] text-[14px] text-[#0088FF]">
+            <div className="mt-4 p-3 bg-[#F0F9FF] rounded-[12px] border border-[#B3E0FF]">
+              <div className="flex items-start gap-2.5">
+                <CheckCircle2 className="w-4 h-4 text-[#0088FF] flex-shrink-0 mt-0.5" />
+                <div className="flex-1 min-w-0">
+                  <div className="font-['SF_Pro:Medium',sans-serif] text-[13px] text-[#0088FF]">
                     변환 완료!
                   </div>
-                  <div className="font-['SF_Pro:Regular',sans-serif] text-[12px] text-[#868E96] mt-1">
-                    잠시 기다려주세요.
-                    <br />
-                    잠시만 기다려주세요.
+                  <div className="font-['SF_Pro:Regular',sans-serif] text-[11px] text-[#868E96] mt-1">
+                    템플릿 선택 페이지로 이동합니다.
                   </div>
                 </div>
               </div>
@@ -255,12 +263,12 @@ export default function STTProcessMonitor({
 
         {/* 취소 버튼 - 처리 중이 아닐 때만 */}
         {!isProcessing && hasError && (
-          <div className="px-6 pb-6">
+          <div className="px-5 pb-5">
             <button
               onClick={onClose}
-              className="w-full py-3 bg-[#F8F9FA] text-[#111] rounded-[13px] font-['SF_Pro:Medium',sans-serif] text-[14px] hover:bg-[#E9ECEF] transition-colors"
+              className="w-full py-2.5 bg-[#F8F9FA] text-[#111] rounded-[12px] font-['SF_Pro:Medium',sans-serif] text-[13px] hover:bg-[#E9ECEF] transition-colors"
             >
-              취소
+              닫기
             </button>
           </div>
         )}

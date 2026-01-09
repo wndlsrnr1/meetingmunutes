@@ -91,7 +91,7 @@ export default function PreviewPage() {
       {
         id: "2",
         speaker: "참가자 2",
-        text: "먼저 프로젝트 진행상황에 대해 논의하겠습니다. 현재 개발 진행률 어떻게 되나요?",
+        text: "먼저 프��� 진행상황에 대해 논의하겠습니다. 현재 개발 진행률 어떻게 되나요?",
         timestamp: "00:00:15",
       },
       {
@@ -163,7 +163,8 @@ export default function PreviewPage() {
           authorEmail: formData.authorEmail,
           participants: formData.participants,
           additionalEmail: formData.additionalEmail,
-          logoPosition: formData.logoPosition,
+          logoPosition: formData.logoPositions?.[0] || "", // 첫 번째 위치를 기본값으로
+          logoPositions: formData.logoPositions || [], // 여러 로고 위치
           logoPreview: logoPreview,
           includeItems: formData.includeItems,
         }
