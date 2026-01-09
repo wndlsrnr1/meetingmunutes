@@ -1,5 +1,7 @@
-import { Save, Trash2, Plus } from "lucide-react";
+import { Upload, Plus, X } from "lucide-react";
+import { Template } from "../../../../api/modules/templates";
 import { useRef, useState, useEffect } from "react";
+import { getFullImageUrl } from "../../../../utils/imageUrl";
 
 interface TemplateFormData {
   name: string;
@@ -156,6 +158,11 @@ export default function TemplateForm({
                     src={logoPreview}
                     alt="로고 미리보기"
                     className="w-full h-full object-contain"
+                    onError={(e) => {
+                      console.error("로고 이미지 로드 실패:", logoPreview);
+                      e.currentTarget.src =
+                        'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="64" height="64"%3E%3Crect width="64" height="64" fill="%23f0f0f0"/%3E%3Ctext x="50%25" y="50%25" text-anchor="middle" dy=".3em" fill="%23999"%3E?%3C/text%3E%3C/svg%3E';
+                    }}
                   />
                 </div>
                 <button
@@ -309,7 +316,7 @@ export default function TemplateForm({
                   onClick={() => dispatch({ type: "REMOVE_SECTION", index })}
                   className="px-3 py-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 transition-colors flex-shrink-0"
                 >
-                  <Trash2 className="w-5 h-5" />
+                  <X className="w-5 h-5" />
                 </button>
               </div>
             ))}
@@ -355,7 +362,7 @@ export default function TemplateForm({
                       onClick={() => handleRemoveRecipient(index)}
                       className="px-3 py-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 transition-colors flex-shrink-0"
                     >
-                      <Trash2 className="w-5 h-5" />
+                      <X className="w-5 h-5" />
                     </button>
                   </div>
                 ))
@@ -396,7 +403,7 @@ export default function TemplateForm({
             disabled={isSubmitting}
             className="flex-1 flex items-center justify-center gap-2 bg-indigo-600 text-white py-3 rounded-lg hover:bg-indigo-700 transition-colors disabled:opacity-50"
           >
-            <Save className="w-5 h-5" />
+            <Upload className="w-5 h-5" />
             {isSubmitting ? "저장 중..." : "저장"}
           </button>
           <button

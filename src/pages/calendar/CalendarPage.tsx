@@ -1,21 +1,26 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ChevronRight, Plus, X, ChevronUp, LogOut } from 'lucide-react';
-import svgPaths from '../../imports/svg-3abvmwk84l';
-import { TimeWheelPicker } from '../../components/TimeWheelPicker';
-import { DynamicCalendar } from '../../components/DynamicCalendar';
-import { DatePickerModal } from '../../components/DatePickerModal';
-import { TimePickerModal } from '../../components/TimePickerModal';
-import { getKoreanDateParts } from '../../utils/dateUtils';
-import { useLogout } from '../../hooks/auth/useLogout';
-import logoImg from '@/assets/219813deda7d218c030e490612865690a2081f47.png';
-import svgPathsProfile from '../../imports/svg-tmpp8oqopu';
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { ChevronRight, Plus, X, ChevronUp, LogOut } from "lucide-react";
+import svgPaths from "../../imports/svg-3abvmwk84l";
+import { DynamicCalendar } from "../../components/DynamicCalendar";
+import { DatePickerModal } from "../../components/DatePickerModal";
+import { TimePickerModal } from "../../components/TimePickerModal";
+import { getKoreanDateParts } from "../../utils/dateUtils";
+import { useLogout } from "../../hooks/auth/useLogout";
+import calendar, {
+  Calendar,
+  CalendarCreateRequest,
+} from "../../api/modules/calendar";
+import { alert } from "../../utils/alertService";
+import svgPathsProfile from "../../imports/svg-tmpp8oqopu";
 
 export default function CalendarPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { mutate: logout } = useLogout();
   const [isExpanded, setIsExpanded] = useState(true);
-  
+
   // 한국 시간대로 초기 날짜 설정
   const koreanDate = getKoreanDateParts();
   const [selectedDate, setSelectedDate] = useState(koreanDate.day);
@@ -23,14 +28,14 @@ export default function CalendarPage() {
   const [selectedYear, setSelectedYear] = useState(koreanDate.year);
   const [selectedMonth, setSelectedMonth] = useState(koreanDate.month);
   const [showEventModal, setShowEventModal] = useState(false);
-  const [editingEvent, setEditingEvent] = useState<number | null>(null);
-  
+  const [editingEvent, setEditingEvent] = useState<Calendar | null>(null);
+
   // Event form states
-  const [eventTitle, setEventTitle] = useState('');
-  const [eventDate, setEventDate] = useState('');
-  const [eventTime, setEventTime] = useState('');
-  const [eventContent, setEventContent] = useState('');
-  
+  const [eventTitle, setEventTitle] = useState("");
+  const [eventDate, setEventDate] = useState("");
+  const [eventTime, setEventTime] = useState("");
+  const [eventContent, setEventContent] = useState("");
+
   // Date/Time picker states
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showTimePicker, setShowTimePicker] = useState(false);
@@ -40,13 +45,47 @@ export default function CalendarPage() {
   const [pickerHour, setPickerHour] = useState(14);
   const [pickerMinute, setPickerMinute] = useState(0);
 
-  // 샘플 일정 데이터
-  const [events, setEvents] = useState([
-    { id: 1, title: 'UI디자인 완료', date: '2025-12-12', time: null, content: '' },
-    { id: 2, title: '베타 버전 완성', date: '2025-12-15', time: null, content: '' },
-    { id: 3, title: '베타 테스트 회의', date: '2025-12-16', time: '14:00', content: '' },
-    { id: 4, title: '베타 테스트 회의', date: '2025-12-18', time: null, content: '' },
-  ]);
+  // React Query: 캘린더 목록 조회
+  const { data: calendars = [], isLoading } = useQuery(calendar.getCalendars());
+
+  // React Query: 캘린더 생성
+  const createMutation = useMutation({
+    ...calendar.createCalendar(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["calendars"] });
+      alert("일정이 생성되었습니다.");
+      setShowEventModal(false);
+    },
+    onError: (error: any) => {
+      alert(error?.response?.data?.errorMessage || "일정 생성에 실패했습니다.");
+    },
+  });
+
+  // React Query: 캘린더 수정
+  const updateMutation = useMutation({
+    ...calendar.updateCalendar(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["calendars"] });
+      alert("일정이 수정되었습니다.");
+      setShowEventModal(false);
+    },
+    onError: (error: any) => {
+      alert(error?.response?.data?.errorMessage || "일정 수정에 실패했습니다.");
+    },
+  });
+
+  // React Query: 캘린더 삭제
+  const deleteMutation = useMutation({
+    ...calendar.deleteCalendar(),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["calendars"] });
+      alert("일정이 삭제되었습니다.");
+      setShowEventModal(false);
+    },
+    onError: (error: any) => {
+      alert(error?.response?.data?.errorMessage || "일정 삭제에 실패했습니다.");
+    },
+  });
 
   const handleDateClick = (day: number) => {
     setSelectedDate(day);
@@ -57,46 +96,45 @@ export default function CalendarPage() {
   };
 
   const handleAddEvent = () => {
-    // 현재 한국 시간 가져오기
     const currentKoreanTime = getKoreanDateParts();
-    
+
     setEditingEvent(null);
-    setEventTitle('');
-    
-    // 현재 날짜로 설정
-    const formattedDate = `${currentKoreanTime.year}-${String(currentKoreanTime.month).padStart(2, '0')}-${String(currentKoreanTime.day).padStart(2, '0')}`;
+    setEventTitle("");
+
+    const formattedDate = `${currentKoreanTime.year}-${String(currentKoreanTime.month).padStart(2, "0")}-${String(currentKoreanTime.day).padStart(2, "0")}`;
     setEventDate(formattedDate);
-    
-    // 현재 시간으로 설정
-    const formattedTime = `${String(currentKoreanTime.hour).padStart(2, '0')}:${String(currentKoreanTime.minute).padStart(2, '0')}`;
+
+    const formattedTime = `${String(currentKoreanTime.hour).padStart(2, "0")}:${String(currentKoreanTime.minute).padStart(2, "0")}`;
     setEventTime(formattedTime);
-    
-    // Picker 상태도 현재 시간으로 설정
+
     setPickerYear(currentKoreanTime.year);
     setPickerMonth(currentKoreanTime.month);
     setPickerDay(currentKoreanTime.day);
     setPickerHour(currentKoreanTime.hour);
     setPickerMinute(currentKoreanTime.minute);
-    
-    setEventContent('');
+
+    setEventContent("");
     setShowEventModal(true);
   };
 
-  const handleEditEvent = (eventId: number) => {
-    const event = events.find(e => e.id === eventId);
-    if (event) {
-      setEditingEvent(eventId);
-      setEventTitle(event.title);
-      setEventDate(event.date);
-      setEventTime(event.time || '');
-      setEventContent(event.content); // In real app, load from event data
-      setShowEventModal(true);
-    }
+  const handleEditEvent = (event: Calendar) => {
+    setEditingEvent(event);
+    setEventTitle(event.name);
+
+    // dueAt을 날짜와 시간으로 분리
+    const dateObj = new Date(event.dueAt);
+    const formattedDate = `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, "0")}-${String(dateObj.getDate()).padStart(2, "0")}`;
+    const formattedTime = `${String(dateObj.getHours()).padStart(2, "0")}:${String(dateObj.getMinutes()).padStart(2, "0")}`;
+
+    setEventDate(formattedDate);
+    setEventTime(formattedTime);
+    setEventContent(event.originText || "");
+    setShowEventModal(true);
   };
-  
+
   const handleDatePickerOpen = () => {
     if (eventDate) {
-      const parts = eventDate.split('-');
+      const parts = eventDate.split("-");
       if (parts.length === 3) {
         setPickerYear(parseInt(parts[0]));
         setPickerMonth(parseInt(parts[1]));
@@ -105,16 +143,22 @@ export default function CalendarPage() {
     }
     setShowDatePicker(true);
   };
-  
-  const handleDatePickerConfirm = () => {
-    const formattedDate = `${pickerYear}-${String(pickerMonth).padStart(2, '0')}-${String(pickerDay).padStart(2, '0')}`;
+
+  const handleDatePickerConfirm = (
+    year: number,
+    month: number,
+    day: number
+  ) => {
+    const formattedDate = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
     setEventDate(formattedDate);
-    setShowDatePicker(false);
+    setPickerYear(year);
+    setPickerMonth(month);
+    setPickerDay(day);
   };
-  
+
   const handleTimePickerOpen = () => {
     if (eventTime) {
-      const parts = eventTime.split(':');
+      const parts = eventTime.split(":");
       if (parts.length >= 2) {
         setPickerHour(parseInt(parts[0]));
         setPickerMinute(parseInt(parts[1]));
@@ -122,52 +166,112 @@ export default function CalendarPage() {
     }
     setShowTimePicker(true);
   };
-  
-  const handleTimePickerConfirm = () => {
-    const formattedTime = `${String(pickerHour).padStart(2, '0')}:${String(pickerMinute).padStart(2, '0')}`;
+
+  const handleTimePickerConfirm = (hour: number, minute: number) => {
+    const formattedTime = `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
     setEventTime(formattedTime);
-    setShowTimePicker(false);
+    setPickerHour(hour);
+    setPickerMinute(minute);
   };
 
   const handleSaveEvent = () => {
     if (!eventTitle || !eventDate) {
-      return; // 제목과 짜는 필수
+      alert("제목과 날짜는 필수 입력 항목입니다.");
+      return;
     }
+
+    // 날짜/시간을 Date 객체로 변환 후 ISO 8601 형식으로 변환
+    const [year, month, day] = eventDate.split("-").map(Number);
+    const [hour = 0, minute = 0] = eventTime
+      ? eventTime.split(":").map(Number)
+      : [0, 0];
+
+    // 한국 시간대로 Date 객체 생성
+    const dateObj = new Date(year, month - 1, day, hour, minute, 0);
+
+    // ISO 8601 형식으로 변환 (로컬 시대)
+    const isoString = dateObj.toISOString();
+
+    console.log("=== 일정 저장 시도 ===");
+    console.log("제목:", eventTitle);
+    console.log("입력 날짜:", eventDate);
+    console.log("입력 시간:", eventTime);
+    console.log("변환된 ISO:", isoString);
+    console.log("내용:", eventContent);
 
     if (editingEvent) {
-      // 기존 일정 수정
-      setEvents(events.map(event => 
-        event.id === editingEvent
-          ? {
-              ...event,
-              title: eventTitle,
-              date: eventDate,
-              time: eventTime || null,
-              content: eventContent
-            }
-          : event
-      ));
-    } else {
-      // 새 일정 추가
-      const newEvent = {
-        id: Math.max(...events.map(e => e.id), 0) + 1,
-        title: eventTitle,
-        date: eventDate,
-        time: eventTime || null,
-        content: eventContent
+      // 수정 - 필수 필드만 포함, optional 필드는 값이 있을 때만
+      const updateData: any = {
+        name: eventTitle,
+        dueAt: isoString,
       };
-      setEvents([...events, newEvent]);
-    }
 
-    setShowEventModal(false);
+      if (eventContent && eventContent.trim()) {
+        updateData.originText = eventContent.trim();
+      }
+
+      console.log("수정 데이터:", updateData);
+      updateMutation.mutate({ id: editingEvent.id, data: updateData });
+    } else {
+      // 생성 - 필수 필드만 포함, optional 필드는 값이 있을 때만
+      const createData: any = {
+        name: eventTitle,
+        dueAt: isoString,
+      };
+
+      if (eventContent && eventContent.trim()) {
+        createData.originText = eventContent.trim();
+      }
+
+      console.log("생성 데이터:", createData);
+      createMutation.mutate(createData);
+    }
   };
 
   const handleDeleteEvent = () => {
     if (editingEvent) {
-      setEvents(events.filter(event => event.id !== editingEvent));
-      setShowEventModal(false);
+      if (window.confirm("정말 삭제하시겠습니까?")) {
+        deleteMutation.mutate(editingEvent.id);
+      }
     }
   };
+
+  // 필터링된 이벤트 목록
+  const getFilteredEvents = () => {
+    if (isExpanded) {
+      // 확장 모드: 현재 월의 모든 일정
+      return calendars.filter((event) => {
+        const eventDate = new Date(event.dueAt);
+        return (
+          eventDate.getFullYear() === selectedYear &&
+          eventDate.getMonth() + 1 === selectedMonth
+        );
+      });
+    } else {
+      // 축소 모드: 선택된 날짜가 속한 주의 일정
+      const currentDate = new Date(
+        selectedYear,
+        selectedMonth - 1,
+        selectedDate
+      );
+      const dayOfWeek = currentDate.getDay();
+
+      const weekStart = new Date(currentDate);
+      weekStart.setDate(currentDate.getDate() - dayOfWeek);
+
+      const weekEnd = new Date(weekStart);
+      weekEnd.setDate(weekStart.getDate() + 6);
+
+      return calendars.filter((event) => {
+        const eventDate = new Date(event.dueAt);
+        return eventDate >= weekStart && eventDate <= weekEnd;
+      });
+    }
+  };
+
+  const filteredEvents = getFilteredEvents().sort((a, b) => {
+    return new Date(a.dueAt).getTime() - new Date(b.dueAt).getTime();
+  });
 
   return (
     <div className="bg-[#f1f3f5] h-screen w-full relative overflow-hidden flex flex-col">
@@ -176,26 +280,43 @@ export default function CalendarPage() {
         <div className="flex items-center justify-between px-4 pt-4 pb-3 flex-shrink-0">
           <button
             type="button"
-            onClick={() => navigate('/main')}
+            onClick={() => navigate("/main")}
             className="flex items-center"
           >
-            <img 
-              src={logoImg} 
-              alt="Core Meet Logo" 
+            <img
+              src="/coremeetlogo.png"
+              alt="Core Meet Logo"
               className="h-[50px] w-auto object-contain"
             />
           </button>
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => navigate('/profile')}
+              onClick={() => navigate("/profile")}
               className="w-6 h-6 flex items-center justify-center"
-              aria-label="프로필"
+              aria-label="프필"
             >
               <div className="w-6 h-6">
-                <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 24 24">
-                  <path d={svgPathsProfile.p82039c0} stroke="#111111" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-                  <path d={svgPathsProfile.p2c19cb00} stroke="#111111" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+                <svg
+                  className="block size-full"
+                  fill="none"
+                  preserveAspectRatio="none"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    d={svgPathsProfile.p82039c0}
+                    stroke="#111111"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                  />
+                  <path
+                    d={svgPathsProfile.p2c19cb00}
+                    stroke="#111111"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                  />
                 </svg>
               </div>
             </button>
@@ -211,27 +332,31 @@ export default function CalendarPage() {
         </div>
 
         {/* Calendar Section */}
-        <div className={`content-stretch flex flex-col items-start px-4 mt-6 flex-shrink-0 transition-all duration-300 ${
-          isExpanded ? 'h-auto' : 'h-[126px]'
-        }`}>
+        <div
+          className={`content-stretch flex flex-col items-start px-4 mt-6 flex-shrink-0 transition-all duration-300 ${
+            isExpanded ? "h-auto" : "h-[126px]"
+          }`}
+        >
           {/* Month Header */}
           <div className="h-[40px] relative shrink-0 w-full">
             <div className="flex flex-row items-center size-full">
               <div className="content-stretch flex items-center justify-between px-[16px] py-0 relative size-full">
-                {/* Month Title - Click to open Year/Month picker */}
                 <button
                   type="button"
                   onClick={() => setShowYearMonthPicker(true)}
                   className="content-stretch flex gap-[2px] items-start relative shrink-0"
                 >
-                  <div className="flex flex-col font-['SF_Pro:Semibold',sans-serif] font-[590] justify-center leading-[0] relative shrink-0 text-[17px] text-black text-nowrap tracking-[-0.43px]" style={{ fontVariationSettings: "'wdth' 100" }}>
-                    <p className="leading-[22px]">{selectedYear}년 {selectedMonth}월</p>
+                  <div
+                    className="flex flex-col font-['SF_Pro:Semibold',sans-serif] font-[590] justify-center leading-[0] relative shrink-0 text-[17px] text-black text-nowrap tracking-[-0.43px]"
+                    style={{ fontVariationSettings: "'wdth' 100" }}
+                  >
+                    <p className="leading-[22px]">
+                      {selectedYear}년 {selectedMonth}월
+                    </p>
                   </div>
                 </button>
 
-                {/* Right Buttons: Always show in order: Expand/Collapse arrow → Plus button */}
                 <div className="flex items-center gap-2">
-                  {/* Expand/Collapse Button */}
                   {isExpanded ? (
                     <button
                       type="button"
@@ -253,8 +378,7 @@ export default function CalendarPage() {
                       </div>
                     </button>
                   )}
-                  
-                  {/* Add Event Button */}
+
                   <button
                     type="button"
                     onClick={handleAddEvent}
@@ -274,25 +398,46 @@ export default function CalendarPage() {
             <div className="h-[20px] relative shrink-0 w-full">
               <div className="flex flex-row items-center size-full">
                 <div className="content-stretch flex font-['SF_Pro:Semibold',sans-serif] font-[590] items-center justify-between leading-[0] px-[16px] py-0 relative size-full text-[13px] text-center uppercase">
-                  <div className="flex flex-col h-[18px] justify-center relative shrink-0 text-[rgba(255,56,60,0.5)] w-[32px]" style={{ fontVariationSettings: "'wdth' 100" }}>
+                  <div
+                    className="flex flex-col h-[18px] justify-center relative shrink-0 text-[rgba(255,56,60,0.5)] w-[32px]"
+                    style={{ fontVariationSettings: "'wdth' 100" }}
+                  >
                     <p className="leading-[18px]">일</p>
                   </div>
-                  <div className="flex flex-col h-[18px] justify-center relative shrink-0 text-[rgba(60,60,67,0.3)] w-[32px]" style={{ fontVariationSettings: "'wdth' 100" }}>
+                  <div
+                    className="flex flex-col h-[18px] justify-center relative shrink-0 text-[rgba(60,60,67,0.3)] w-[32px]"
+                    style={{ fontVariationSettings: "'wdth' 100" }}
+                  >
                     <p className="leading-[18px]">월</p>
                   </div>
-                  <div className="flex flex-col h-[18px] justify-center relative shrink-0 text-[rgba(60,60,67,0.3)] w-[32px]" style={{ fontVariationSettings: "'wdth' 100" }}>
+                  <div
+                    className="flex flex-col h-[18px] justify-center relative shrink-0 text-[rgba(60,60,67,0.3)] w-[32px]"
+                    style={{ fontVariationSettings: "'wdth' 100" }}
+                  >
                     <p className="leading-[18px]">화</p>
                   </div>
-                  <div className="flex flex-col h-[18px] justify-center relative shrink-0 text-[rgba(60,60,67,0.3)] w-[32px]" style={{ fontVariationSettings: "'wdth' 100" }}>
+                  <div
+                    className="flex flex-col h-[18px] justify-center relative shrink-0 text-[rgba(60,60,67,0.3)] w-[32px]"
+                    style={{ fontVariationSettings: "'wdth' 100" }}
+                  >
                     <p className="leading-[18px]">수</p>
                   </div>
-                  <div className="flex flex-col h-[18px] justify-center relative shrink-0 text-[rgba(60,60,67,0.3)] w-[32px]" style={{ fontVariationSettings: "'wdth' 100" }}>
+                  <div
+                    className="flex flex-col h-[18px] justify-center relative shrink-0 text-[rgba(60,60,67,0.3)] w-[32px]"
+                    style={{ fontVariationSettings: "'wdth' 100" }}
+                  >
                     <p className="leading-[18px]">목</p>
                   </div>
-                  <div className="flex flex-col h-[18px] justify-center relative shrink-0 text-[rgba(60,60,67,0.3)] w-[32px]" style={{ fontVariationSettings: "'wdth' 100" }}>
+                  <div
+                    className="flex flex-col h-[18px] justify-center relative shrink-0 text-[rgba(60,60,67,0.3)] w-[32px]"
+                    style={{ fontVariationSettings: "'wdth' 100" }}
+                  >
                     <p className="leading-[18px]">금</p>
                   </div>
-                  <div className="flex flex-col h-[18px] justify-center relative shrink-0 text-[rgba(60,60,67,0.3)] w-[32px]" style={{ fontVariationSettings: "'wdth' 100" }}>
+                  <div
+                    className="flex flex-col h-[18px] justify-center relative shrink-0 text-[rgba(60,60,67,0.3)] w-[32px]"
+                    style={{ fontVariationSettings: "'wdth' 100" }}
+                  >
                     <p className="leading-[18px]">토</p>
                   </div>
                 </div>
@@ -312,109 +457,75 @@ export default function CalendarPage() {
 
         {/* Events List - Scrollable Area */}
         <div className="flex-1 overflow-y-auto px-4 pb-4 mt-[20px]">
-          <div className="flex flex-col gap-[10px] items-start w-full">
-          {isExpanded ? (
-            // Show all events for the current month when expanded
-            events
-              .filter(event => {
-                const [eventYear, eventMonth] = event.date.split('-').map(Number);
-                return eventYear === selectedYear && eventMonth === selectedMonth;
-              })
-              .sort((a, b) => {
-                // 날짜+시간 순서대로 정렬
-                const dateTimeA = new Date(a.date + (a.time ? 'T' + a.time : 'T00:00'));
-                const dateTimeB = new Date(b.date + (b.time ? 'T' + b.time : 'T00:00'));
-                return dateTimeA.getTime() - dateTimeB.getTime();
-              })
-              .map((event) => (
-              <button
-                key={event.id}
-                type="button"
-                onClick={() => handleEditEvent(event.id)}
-                className="bg-[rgba(0,136,255,0.1)] h-[78px] relative rounded-[8px] shrink-0 w-full"
-              >
-                <div className="flex flex-row items-center overflow-clip rounded-[inherit] size-full">
-                  <div className="content-stretch flex items-center px-[15px] py-0 relative size-full">
-                    <div className="content-stretch flex flex-col items-start leading-[1.2] relative shrink-0 text-nowrap">
-                      <p className="font-['SF_Pro:Medium',sans-serif] font-[510] relative shrink-0 text-[#111] text-[16px]" style={{ fontVariationSettings: "'wdth' 100" }}>
-                        {event.title}
-                      </p>
-                      <div className="flex items-center gap-2">
-                        <p className="font-['SF_Pro:Regular',sans-serif] font-normal relative shrink-0 text-[#343a40] text-[11px]" style={{ fontVariationSettings: "'wdth' 100" }}>
-                          {event.date}
-                        </p>
-                        {event.time && (
-                          <div className="flex items-center gap-1">
-                            <div className="relative shrink-0 size-[11px]">
-                              <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 11 11">
-                                <path d={svgPaths.p1f658e00} fill="white" stroke="#343a40" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-                                <path d={svgPaths.p105d7900} stroke="#343a40" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-                              </svg>
-                            </div>
-                            <p className="font-['SF_Pro:Regular',sans-serif] font-normal text-[#343a40] text-[11px]" style={{ fontVariationSettings: "'wdth' 100" }}>
-                              {event.time}
-                            </p>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </button>
-            ))
+          {isLoading ? (
+            <div className="text-center py-10 text-gray-500">로딩 중...</div>
+          ) : filteredEvents.length === 0 ? (
+            <div className="text-center py-10 text-gray-500">
+              일정이 없습니다.
+            </div>
           ) : (
-            // Show events for the entire week when collapsed
-            (() => {
-              // Calculate the week range for the selected date
-              const currentDate = new Date(selectedYear, selectedMonth - 1, selectedDate);
-              const dayOfWeek = currentDate.getDay(); // 0 (일요일) ~ 6 (토요일)
-              
-              // 주의 시작일 (일요일)
-              const weekStart = new Date(currentDate);
-              weekStart.setDate(currentDate.getDate() - dayOfWeek);
-              
-              // 주의 종료일 (토요일)
-              const weekEnd = new Date(weekStart);
-              weekEnd.setDate(weekStart.getDate() + 6);
-              
-              return events
-                .filter(event => {
-                  const eventDate = new Date(event.date);
-                  return eventDate >= weekStart && eventDate <= weekEnd;
-                })
-                .sort((a, b) => {
-                  // 날짜+시간 순서대로 정렬
-                  const dateTimeA = new Date(a.date + (a.time ? 'T' + a.time : 'T00:00'));
-                  const dateTimeB = new Date(b.date + (b.time ? 'T' + b.time : 'T00:00'));
-                  return dateTimeA.getTime() - dateTimeB.getTime();
-                })
-                .map((event) => (
+            <div className="flex flex-col gap-[10px] items-start w-full">
+              {filteredEvents.map((event) => {
+                const eventDate = new Date(event.dueAt);
+                const dateStr = `${eventDate.getFullYear()}-${String(eventDate.getMonth() + 1).padStart(2, "0")}-${String(eventDate.getDate()).padStart(2, "0")}`;
+                const timeStr = `${String(eventDate.getHours()).padStart(2, "0")}:${String(eventDate.getMinutes()).padStart(2, "0")}`;
+
+                return (
                   <button
                     key={event.id}
                     type="button"
-                    onClick={() => handleEditEvent(event.id)}
+                    onClick={() => handleEditEvent(event)}
                     className="bg-[rgba(0,136,255,0.1)] h-[78px] relative rounded-[8px] shrink-0 w-full"
                   >
                     <div className="flex flex-row items-center overflow-clip rounded-[inherit] size-full">
                       <div className="content-stretch flex items-center px-[15px] py-0 relative size-full">
                         <div className="content-stretch flex flex-col items-start leading-[1.2] relative shrink-0 text-nowrap">
-                          <p className="font-['SF_Pro:Medium',sans-serif] font-[510] relative shrink-0 text-[#111] text-[16px]" style={{ fontVariationSettings: "'wdth' 100" }}>
-                            {event.title}
+                          <p
+                            className="font-['SF_Pro:Medium',sans-serif] font-[510] relative shrink-0 text-[#111] text-[16px]"
+                            style={{ fontVariationSettings: "'wdth' 100" }}
+                          >
+                            {event.name}
                           </p>
                           <div className="flex items-center gap-2">
-                            <p className="font-['SF_Pro:Regular',sans-serif] font-normal relative shrink-0 text-[#343a40] text-[11px]" style={{ fontVariationSettings: "'wdth' 100" }}>
-                              {event.date}
+                            <p
+                              className="font-['SF_Pro:Regular',sans-serif] font-normal relative shrink-0 text-[#343a40] text-[11px]"
+                              style={{ fontVariationSettings: "'wdth' 100" }}
+                            >
+                              {dateStr}
                             </p>
-                            {event.time && (
+                            {timeStr !== "00:00" && (
                               <div className="flex items-center gap-1">
                                 <div className="relative shrink-0 size-[11px]">
-                                  <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 11 11">
-                                    <path d={svgPaths.p1f658e00} fill="white" stroke="#343a40" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-                                    <path d={svgPaths.p105d7900} stroke="#343a40" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+                                  <svg
+                                    className="block size-full"
+                                    fill="none"
+                                    preserveAspectRatio="none"
+                                    viewBox="0 0 11 11"
+                                  >
+                                    <path
+                                      d={svgPaths.p1f658e00}
+                                      fill="white"
+                                      stroke="#343a40"
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      strokeWidth="2"
+                                    />
+                                    <path
+                                      d={svgPaths.p105d7900}
+                                      stroke="#343a40"
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      strokeWidth="2"
+                                    />
                                   </svg>
                                 </div>
-                                <p className="font-['SF_Pro:Regular',sans-serif] font-normal text-[#343a40] text-[11px]" style={{ fontVariationSettings: "'wdth' 100" }}>
-                                  {event.time}
+                                <p
+                                  className="font-['SF_Pro:Regular',sans-serif] font-normal text-[#343a40] text-[11px]"
+                                  style={{
+                                    fontVariationSettings: "'wdth' 100",
+                                  }}
+                                >
+                                  {timeStr}
                                 </p>
                               </div>
                             )}
@@ -423,10 +534,10 @@ export default function CalendarPage() {
                       </div>
                     </div>
                   </button>
-                ));
-            })()
+                );
+              })}
+            </div>
           )}
-          </div>
         </div>
 
         {/* Year/Month Picker Modal */}
@@ -434,7 +545,10 @@ export default function CalendarPage() {
           <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center">
             <div className="bg-white rounded-[16px] w-[340px] p-6">
               <div className="flex items-center justify-between mb-6">
-                <h3 className="font-['SF_Pro:Semibold',sans-serif] text-[20px] text-[#111]" style={{ fontVariationSettings: "'wdth' 100" }}>
+                <h3
+                  className="font-['SF_Pro:Semibold',sans-serif] text-[20px] text-[#111]"
+                  style={{ fontVariationSettings: "'wdth' 100" }}
+                >
                   년/월 선택
                 </h3>
                 <button
@@ -448,7 +562,10 @@ export default function CalendarPage() {
 
               {/* Year Selector */}
               <div className="mb-4">
-                <p className="font-['SF_Pro:Medium',sans-serif] text-[14px] text-[#666] mb-2" style={{ fontVariationSettings: "'wdth' 100" }}>
+                <p
+                  className="font-['SF_Pro:Medium',sans-serif] text-[14px] text-[#666] mb-2"
+                  style={{ fontVariationSettings: "'wdth' 100" }}
+                >
                   년도
                 </p>
                 <div className="flex items-center gap-2">
@@ -459,7 +576,10 @@ export default function CalendarPage() {
                   >
                     <ChevronRight className="w-5 h-5 rotate-180" />
                   </button>
-                  <div className="flex-1 text-center font-['SF_Pro:Semibold',sans-serif] text-[18px] text-[#111]" style={{ fontVariationSettings: "'wdth' 100" }}>
+                  <div
+                    className="flex-1 text-center font-['SF_Pro:Semibold',sans-serif] text-[18px] text-[#111]"
+                    style={{ fontVariationSettings: "'wdth' 100" }}
+                  >
                     {selectedYear}
                   </div>
                   <button
@@ -474,7 +594,10 @@ export default function CalendarPage() {
 
               {/* Month Selector */}
               <div className="mb-6">
-                <p className="font-['SF_Pro:Medium',sans-serif] text-[14px] text-[#666] mb-2" style={{ fontVariationSettings: "'wdth' 100" }}>
+                <p
+                  className="font-['SF_Pro:Medium',sans-serif] text-[14px] text-[#666] mb-2"
+                  style={{ fontVariationSettings: "'wdth' 100" }}
+                >
                   월
                 </p>
                 <div className="grid grid-cols-4 gap-2">
@@ -485,8 +608,8 @@ export default function CalendarPage() {
                       onClick={() => setSelectedMonth(month)}
                       className={`h-[44px] rounded-[8px] font-['SF_Pro:Medium',sans-serif] text-[16px] ${
                         selectedMonth === month
-                          ? 'bg-[#0088FF] text-white'
-                          : 'bg-[#f1f3f5] text-[#111]'
+                          ? "bg-[#0088FF] text-white"
+                          : "bg-[#f1f3f5] text-[#111]"
                       }`}
                       style={{ fontVariationSettings: "'wdth' 100" }}
                     >
@@ -503,7 +626,7 @@ export default function CalendarPage() {
                 className="w-full h-[48px] bg-[#0088FF] rounded-[8px] font-['SF_Pro:Semibold',sans-serif] text-[16px] text-white"
                 style={{ fontVariationSettings: "'wdth' 100" }}
               >
-                확인
+                인
               </button>
             </div>
           </div>
@@ -512,10 +635,13 @@ export default function CalendarPage() {
         {/* Event Modal */}
         {showEventModal && (
           <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center">
-            <div className="bg-white rounded-[16px] w-[340px] p-6">
+            <div className="bg-white rounded-[16px] w-[340px] p-6 max-h-[90vh] overflow-y-auto">
               <div className="flex items-center justify-between mb-6">
-                <h3 className="font-['SF_Pro:Semibold',sans-serif] text-[20px] text-[#111]" style={{ fontVariationSettings: "'wdth' 100" }}>
-                  {editingEvent ? '일정 수정' : '일정 추가'}
+                <h3
+                  className="font-['SF_Pro:Semibold',sans-serif] text-[20px] text-[#111]"
+                  style={{ fontVariationSettings: "'wdth' 100" }}
+                >
+                  {editingEvent ? "일정 수정" : "일정 추가"}
                 </h3>
                 <button
                   type="button"
@@ -528,8 +654,11 @@ export default function CalendarPage() {
 
               {/* Event Title */}
               <div className="mb-4">
-                <p className="font-['SF_Pro:Medium',sans-serif] text-[14px] text-[#666] mb-2" style={{ fontVariationSettings: "'wdth' 100" }}>
-                  제목
+                <p
+                  className="font-['SF_Pro:Medium',sans-serif] text-[14px] text-[#666] mb-2"
+                  style={{ fontVariationSettings: "'wdth' 100" }}
+                >
+                  제목 *
                 </p>
                 <input
                   type="text"
@@ -542,8 +671,11 @@ export default function CalendarPage() {
 
               {/* Event Date */}
               <div className="mb-4">
-                <p className="font-['SF_Pro:Medium',sans-serif] text-[14px] text-[#666] mb-2" style={{ fontVariationSettings: "'wdth' 100" }}>
-                  날짜
+                <p
+                  className="font-['SF_Pro:Medium',sans-serif] text-[14px] text-[#666] mb-2"
+                  style={{ fontVariationSettings: "'wdth' 100" }}
+                >
+                  날짜 *
                 </p>
                 <div className="relative">
                   <input
@@ -568,7 +700,10 @@ export default function CalendarPage() {
 
               {/* Event Time */}
               <div className="mb-4">
-                <p className="font-['SF_Pro:Medium',sans-serif] text-[14px] text-[#666] mb-2" style={{ fontVariationSettings: "'wdth' 100" }}>
+                <p
+                  className="font-['SF_Pro:Medium',sans-serif] text-[14px] text-[#666] mb-2"
+                  style={{ fontVariationSettings: "'wdth' 100" }}
+                >
                   시간
                 </p>
                 <div className="relative">
@@ -594,7 +729,10 @@ export default function CalendarPage() {
 
               {/* Content */}
               <div className="mb-6">
-                <p className="font-['SF_Pro:Medium',sans-serif] text-[14px] text-[#666] mb-2" style={{ fontVariationSettings: "'wdth' 100" }}>
+                <p
+                  className="font-['SF_Pro:Medium',sans-serif] text-[14px] text-[#666] mb-2"
+                  style={{ fontVariationSettings: "'wdth' 100" }}
+                >
                   내용
                 </p>
                 <textarea
@@ -602,41 +740,57 @@ export default function CalendarPage() {
                   onChange={(e) => setEventContent(e.target.value)}
                   className="w-full h-[80px] bg-[#f1f3f5] rounded-[8px] px-[10px] py-[10px] font-['SF_Pro:Regular',sans-serif] text-[14px] text-[#111] outline-none resize-none"
                   style={{ fontVariationSettings: "'wdth' 100" }}
+                  placeholder="일정 내용을 입력하세요"
                 />
               </div>
 
-              {/* Buttons */}
-              {editingEvent ? (
-                <div className="flex gap-3">
-                  {/* Delete Button */}
-                  <button
-                    type="button"
-                    onClick={handleDeleteEvent}
-                    className="flex-1 h-[48px] bg-[#ff3b30] rounded-[8px] font-['SF_Pro:Semibold',sans-serif] text-[16px] text-white"
-                    style={{ fontVariationSettings: "'wdth' 100" }}
-                  >
-                    삭제
-                  </button>
-                  {/* Save Button */}
+              {/* Action Buttons */}
+              <div className="flex gap-2 w-full">
+                {editingEvent ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleDeleteEvent}
+                      disabled={deleteMutation.isPending}
+                      className="flex-1 h-[48px] rounded-[8px] font-['SF_Pro:Semibold',sans-serif] text-[16px] disabled:opacity-50"
+                      style={{
+                        backgroundColor: "#FF3B3C",
+                        color: "#FFFFFF",
+                        fontVariationSettings: "'wdth' 100",
+                      }}
+                    >
+                      {deleteMutation.isPending ? "삭제 중..." : "삭제"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSaveEvent}
+                      disabled={updateMutation.isPending}
+                      className="flex-1 h-[48px] rounded-[8px] font-['SF_Pro:Semibold',sans-serif] text-[16px] disabled:opacity-50"
+                      style={{
+                        backgroundColor: "#0088FF",
+                        color: "#FFFFFF",
+                        fontVariationSettings: "'wdth' 100",
+                      }}
+                    >
+                      {updateMutation.isPending ? "저장 중..." : "저장"}
+                    </button>
+                  </>
+                ) : (
                   <button
                     type="button"
                     onClick={handleSaveEvent}
-                    className="flex-1 h-[48px] bg-[#0088FF] rounded-[8px] font-['SF_Pro:Semibold',sans-serif] text-[16px] text-white"
-                    style={{ fontVariationSettings: "'wdth' 100" }}
+                    disabled={createMutation.isPending}
+                    className="w-full h-[48px] rounded-[8px] font-['SF_Pro:Semibold',sans-serif] text-[16px] disabled:opacity-50"
+                    style={{
+                      backgroundColor: "#0088FF",
+                      color: "#FFFFFF",
+                      fontVariationSettings: "'wdth' 100",
+                    }}
                   >
-                    저장
+                    {createMutation.isPending ? "저장 중..." : "저장"}
                   </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleSaveEvent}
-                  className="w-full h-[48px] bg-[#0088FF] rounded-[8px] font-['SF_Pro:Semibold',sans-serif] text-[16px] text-white"
-                  style={{ fontVariationSettings: "'wdth' 100" }}
-                >
-                  저장
-                </button>
-              )}
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -647,13 +801,7 @@ export default function CalendarPage() {
             initialYear={pickerYear}
             initialMonth={pickerMonth}
             initialDay={pickerDay}
-            onConfirm={(year, month, day) => {
-              setPickerYear(year);
-              setPickerMonth(month);
-              setPickerDay(day);
-              const formattedDate = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-              setEventDate(formattedDate);
-            }}
+            onConfirm={handleDatePickerConfirm}
             onClose={() => setShowDatePicker(false)}
           />
         )}
@@ -663,12 +811,7 @@ export default function CalendarPage() {
           <TimePickerModal
             initialHour={pickerHour}
             initialMinute={pickerMinute}
-            onConfirm={(hour, minute) => {
-              setPickerHour(hour);
-              setPickerMinute(minute);
-              const formattedTime = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
-              setEventTime(formattedTime);
-            }}
+            onConfirm={handleTimePickerConfirm}
             onClose={() => setShowTimePicker(false)}
           />
         )}

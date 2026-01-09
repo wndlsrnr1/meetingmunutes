@@ -34,7 +34,7 @@ interface TemplateFormState {
     isDefault: boolean;
     logoPreview?: string;
     logoFile?: File; // 실제 파일 객체 저장
-    logoPosition?: string; // 단일 위치 (Swagger 스펙대로 수정)
+    logoPosition?: string; // 일 위치 (Swagger 스펙대로 수정)
     authorEmail?: string;
     emailRecipients?: string[]; // recipientEmails 대신 emailRecipients (Swagger 대로 수정)
   };
@@ -158,13 +158,14 @@ function templateFormReducer(
       }
 
       // 로고 URL 복원 (logoFileUrl 우선, 없으면 logoUrl)
+      // normalizeTemplate이 이미 절대 URL로 변환했으므로 그대로 사용
       const logoPreview =
         action.template.logoFileUrl || action.template.logoUrl || "";
 
       // 이메일 수신자 복원 (emailRecipients 배열 우선, 없으면 emailRecipientsJson 파싱)
       let emailRecipients: string[] = [];
       if (Array.isArray(action.template.emailRecipients)) {
-        // ✅ 백엔드 응답에 배열로 온 경우
+        // ✅ ��엔드 응답에 배열로 온 경우
         emailRecipients = action.template.emailRecipients;
       } else if (action.template.emailRecipientsJson) {
         // 문자열로 온 경우 파싱
@@ -332,6 +333,12 @@ export default function TemplatesPage() {
     // 필수 필드
     formData.append("name", state.formData.name.trim());
 
+    // description은 필수 필드 (빈 문자열이라도 전송)
+    formData.append(
+      "description",
+      state.formData.description?.trim() || "양식에 대한 설명을 입력하세요"
+    );
+
     // 섹션별 사용 여부 boolean 필드 (필수)
     const sectionMap: Record<string, string> = {
       "회의 개요": "useMeetingOverview",
@@ -341,7 +348,7 @@ export default function TemplatesPage() {
       "향후 일정": "useFutureSchedule",
     };
 
-    // 모든 섹션 필드 초기화 (필수�� 모두 false로라도 보내야 함)
+    // 모든 섹션 필드 초기화 (필수, 모두 false로라도 보내야 함)
     formData.append("useMeetingOverview", "false");
     formData.append("useParticipants", "false");
     formData.append("useTitle", "true"); // 제목은 항상 사용
@@ -365,22 +372,23 @@ export default function TemplatesPage() {
       (name) => !standardSectionNames.includes(name)
     );
 
-    // fieldsSchemaJsonString 생성 (커스텀 섹션이 없어도 빈 배열 전송)
-    const fieldsSchema = customSections.map((name) => ({
-      name,
-      type: "text",
-      required: false,
-    }));
-    formData.append("fieldsSchemaJsonString", JSON.stringify(fieldsSchema));
-    console.log("커스텀 섹션:", customSections);
-    console.log("fieldsSchemaJsonString:", JSON.stringify(fieldsSchema));
+    // fieldsSchemaJsonString - 선택 필드 (커스텀 섹션이 있을 때만 전송)
+    if (customSections.length > 0) {
+      const fieldsSchema = customSections.map((name) => ({
+        name,
+        type: "text",
+        required: false,
+      }));
+      formData.append("fieldsSchemaJsonString", JSON.stringify(fieldsSchema));
+      console.log("커스텀 섹션:", customSections);
+      console.log("fieldsSchemaJsonString:", JSON.stringify(fieldsSchema));
+    } else {
+      console.log("⚠️ 커스텀 섹션 없음 - fieldsSchemaJsonString 전송 안 함");
+    }
 
-    // 선택 필드 - 값이 있을 때만 전송 (빈 문자열 전송 금지!)
+    // departmentName - 선택 필드 (값이 있을 때만 전송)
     if (state.formData.department?.trim()) {
       formData.append("departmentName", state.formData.department.trim());
-    }
-    if (state.formData.description?.trim()) {
-      formData.append("description", state.formData.description.trim());
     }
 
     // logoPosition - 필수 필드이므로 항상 전송
@@ -388,26 +396,31 @@ export default function TemplatesPage() {
     const enumPosition = position.toUpperCase().replaceAll("-", "_");
     formData.append("logPosition", enumPosition); // 백엔드 필드명: logPosition (logo 아님!)
 
+    // isDefault - 필수 boolean 필드
+    formData.append("isDefault", state.formData.isDefault ? "true" : "false");
+
     // 로고 파일 - 선택 필드이므로 있을 때만 전송
     if (state.formData.logoFile) {
+      console.log(
+        "✅ logoFile 있음 - FormData에 추가:",
+        state.formData.logoFile
+      );
       formData.append("logoFile", state.formData.logoFile);
+    } else {
+      console.log(
+        "⚠️ logoFile 없음 - FormData에 추가하지 않음 (백엔드가 기존 로고 유지해야 함)"
+      );
+      console.log("   - logoPreview:", state.formData.logoPreview);
     }
 
-    // 작성자 이메일 - 선택 필드이므로 있을 때만 전송
-    if (user?.email?.trim()) {
-      formData.append("authorEmail", user.email.trim());
-    }
-
-    // 이메일 수신자 - 값이 있을 때만 전송
+    // 이메일 수신자 - 선택 필드 (이메일이 있을 때만 전송)
     const emailRecipients =
       state.formData.emailRecipients?.filter((email) => email.trim()) || [];
     if (emailRecipients.length > 0) {
       formData.append("emailRecipientsJson", JSON.stringify(emailRecipients));
-    }
-
-    // isDefault - true일 때만 전송
-    if (state.formData.isDefault) {
-      formData.append("isDefault", "true");
+      console.log("✅ 이메일 수신자 있음:", emailRecipients);
+    } else {
+      console.log("⚠️ 이메일 수신자 없음 - emailRecipientsJson 전송 안 함");
     }
 
     console.log("=== 템플릿 저장 시도 (선택 필드 최소화) ===");
@@ -461,7 +474,7 @@ export default function TemplatesPage() {
                     });
                   }
                 } catch (error) {
-                  console.error("fieldsSchemaJsonString 파싱 실패:", error);
+                  console.error("fieldsSchemaJsonString 파��� 실패:", error);
                 }
               }
 
@@ -469,13 +482,67 @@ export default function TemplatesPage() {
               responseData.sections = reconstructedSections;
             }
 
-            // 백엔드가 누락한 필드들을 프론트엔드에서 보완
+            // ⚠️ 백엔드가 logoFileUrl을 반환했지만 404일 경우를 대비해 로컬 미리보기 유지
             if (!responseData.logoUrl && state.formData.logoPreview) {
               responseData.logoUrl = state.formData.logoPreview;
               console.log(
-                "⚠️ 백엔드가 logoUrl을 반환하지 않아 logoPreview 사용:",
+                "⚠️ 백엔드 logoFileUrl 404 대비 - logoPreview 사용:",
                 state.formData.logoPreview
               );
+            }
+
+            // logoFileUrl이 있으면 logoUrl에도 복사 (하위 호환성)
+            if (responseData.logoFileUrl && !responseData.logoUrl) {
+              responseData.logoUrl = responseData.logoFileUrl;
+            }
+
+            // 백엔드가 logoFileUrl을 반환했는데 실제로 404라면, 로컬 미리보기를 fallback으로 사용
+            if (responseData.logoFileUrl && state.formData.logoPreview) {
+              // 이미지 로드 테스트
+              const img = new Image();
+              img.onload = () => {
+                console.log(
+                  "✅ 백엔드 로고 이미지 로드 성공:",
+                  responseData.logoFileUrl
+                );
+              };
+              img.onerror = () => {
+                console.warn(
+                  "❌ 백엔드 로고 ���미지 404 - 로컬 미리보기로 fallback:",
+                  state.formData.logoPreview
+                );
+
+                // ⚠️ localStorage에 저장 (새로고침 시에도 유지)
+                const storageKey = `template-logo-${responseData.id}`;
+                try {
+                  localStorage.setItem(
+                    storageKey,
+                    state.formData.logoPreview || ""
+                  );
+                  console.log("💾 localStorage에 로고 저장:", storageKey);
+                } catch (error) {
+                  console.error("localStorage 저장 실패:", error);
+                }
+
+                // React Query 캐시 업데이트: 로컬 미리보기로 대체
+                queryClient.setQueryData(
+                  ["templates"],
+                  (oldData: Template[] | undefined) => {
+                    if (!oldData) return [responseData];
+                    return oldData.map((template) => {
+                      if (template.id === responseData.id) {
+                        return {
+                          ...template,
+                          logoUrl: state.formData.logoPreview,
+                          logoFileUrl: state.formData.logoPreview,
+                        };
+                      }
+                      return template;
+                    });
+                  }
+                );
+              };
+              img.src = responseData.logoFileUrl;
             }
 
             if (
@@ -522,12 +589,40 @@ export default function TemplatesPage() {
             await alert("템플릿이 수정되었습니다.");
           },
           onError: async (error: any) => {
-            console.error("템플릿 수정 실패:", error);
-            console.error("응답 데이터:", error?.response?.data);
-            const errorMessage =
-              error?.response?.data?.errorMessage ||
-              error?.message ||
-              "템플릿 수정에 실패했습니.";
+            console.error("\n======================================");
+            console.error("❌ 템플릿 수정 onError 핸들러");
+            console.error("======================================");
+            console.error("🔴 에러 객체:", error);
+            console.error("🔴 에러 메시지:", error?.message);
+            console.error("🔴 HTTP 상태:", error?.response?.status);
+            console.error("🔴 응답 데이터:", error?.response?.data);
+            console.error(
+              "🔴 errorMessage 필드:",
+              error?.response?.data?.errorMessage
+            );
+            console.error("======================================\n");
+
+            let errorMessage = "템플릿 수정에 실패했습니다.";
+
+            // 백엔드가 반환한 errorMessage 우선 사용
+            if (error?.response?.data?.errorMessage) {
+              errorMessage = error.response.data.errorMessage;
+            } else if (error?.message) {
+              errorMessage = error.message;
+            }
+
+            // 상태 코드별 메시지
+            if (error?.response?.status === 400) {
+              errorMessage += "\n(400 Bad Request: 력 데이터를 확인해주세요)";
+            } else if (error?.response?.status === 404) {
+              errorMessage += "\n(404 Not Found: 템플릿을 찾을 수 없습니다)";
+            } else if (error?.response?.status === 500) {
+              errorMessage += "\n(500 Internal Server Error: 백엔드 서버 오류)";
+            } else if (!error?.response) {
+              errorMessage +=
+                "\n(Network Error: 서버 연결 실패 또는 CORS 오류)";
+            }
+
             await alert(errorMessage);
           },
         }
@@ -572,13 +667,67 @@ export default function TemplatesPage() {
             responseData.sections = reconstructedSections;
           }
 
-          // 백엔드가 누락한 필드들을 프론트엔드에서 보완
+          // ⚠️ 백엔드가 logoFileUrl을 반환했지만 404일 경우를 대비해 로컬 미리보기 유지
           if (!responseData.logoUrl && state.formData.logoPreview) {
             responseData.logoUrl = state.formData.logoPreview;
             console.log(
-              "⚠️ 백엔드가 logoUrl을 반환하지 않아 logoPreview 사용:",
+              "⚠️ 백엔드 logoFileUrl 404 대비 - logoPreview 사용:",
               state.formData.logoPreview
             );
+          }
+
+          // logoFileUrl이 있으면 logoUrl에도 복사 (하위 호환성)
+          if (responseData.logoFileUrl && !responseData.logoUrl) {
+            responseData.logoUrl = responseData.logoFileUrl;
+          }
+
+          // 백엔드가 logoFileUrl을 반환했는데 실제로 404라면, 로컬 미리보기를 fallback으로 사용
+          if (responseData.logoFileUrl && state.formData.logoPreview) {
+            // 이미지 로드 테스트
+            const img = new Image();
+            img.onload = () => {
+              console.log(
+                "✅ 백엔드 로고 이미지 로드 성공:",
+                responseData.logoFileUrl
+              );
+            };
+            img.onerror = () => {
+              console.warn(
+                "❌ 백엔드 로고 이미지 404 - 로컬 미리보기로 fallback:",
+                state.formData.logoPreview
+              );
+
+              // ⚠️ localStorage에 저장 (새로고침 시에도 유지)
+              const storageKey = `template-logo-${responseData.id}`;
+              try {
+                localStorage.setItem(
+                  storageKey,
+                  state.formData.logoPreview || ""
+                );
+                console.log("💾 localStorage에 로고 저장:", storageKey);
+              } catch (error) {
+                console.error("localStorage 저장 실패:", error);
+              }
+
+              // React Query 캐시 업데이트: 로컬 미리보기로 대체
+              queryClient.setQueryData(
+                ["templates"],
+                (oldData: Template[] | undefined) => {
+                  if (!oldData) return [responseData];
+                  return oldData.map((template) => {
+                    if (template.id === responseData.id) {
+                      return {
+                        ...template,
+                        logoUrl: state.formData.logoPreview,
+                        logoFileUrl: state.formData.logoPreview,
+                      };
+                    }
+                    return template;
+                  });
+                }
+              );
+            };
+            img.src = responseData.logoFileUrl;
           }
 
           if (
@@ -615,7 +764,7 @@ export default function TemplatesPage() {
           console.log("✅ React Query 캐시 업데이트 완료");
 
           dispatch({ type: "RESET" });
-          await alert("템플릿이 생성되었습니다.");
+          await alert("템플���이 생성되었습니다.");
         },
         onError: async (error: any) => {
           console.error("템플릿 생성 실패:", error);

@@ -1,98 +1,224 @@
 import { UseQueryOptions, UseMutationOptions } from "@tanstack/react-query";
 import axiosInstance from "../axiosInstance";
 
-export interface CalendarEvent {
+// 백엔드 Calendar 인터페이스 (Swagger 스펙)
+export interface Calendar {
   id: number;
-  title: string;
-  date: string; // YYYY-MM-DD
-  time: string | null; // HH:MM or null
-  content: string;
-  source?: "manual" | "meeting"; // 수동 추가 vs 회의록에서 자동 생성
-  meetingId?: string; // 연결된 회의록 ID (있는 경우)
+  minutesId?: number; // 회의록 ID (optional)
+  minutesTitle?: string; // 회의록 제목 (응답에만 포함)
+  departmentId?: number; // 부서 ID (optional)
+  name: string; // 일정 제목 (필수)
+  dueAt: string; // ISO 8601 datetime (필수) - 마감일
+  assignee?: string; // 담당자
+  speaker?: string; // 발표자
+  originText?: string; // 원문 텍스트
+  utteredAt?: string; // 발화일 (응답에만 포함)
+  createdAt?: string; // 생성일 (응답에만 포함)
+}
+
+// 백엔드 페이지네이션 응답 타입
+interface PaginatedResponse<T> {
+  errorCode: string;
+  errorMessage: string;
+  body: {
+    count: number;
+    next: string | null;
+    previous: string | null;
+    results: T[];
+  };
+}
+
+// 단일 응답 타입
+interface CalendarResponse {
+  errorCode: string;
+  errorMessage: string;
+  body: Calendar;
+}
+
+// 요청 타입 (생성/수정 시 사용)
+export interface CalendarCreateRequest {
+  minutesId?: number;
+  departmentId?: number;
+  name: string;
+  dueAt: string; // ISO 8601 datetime
+  assignee?: string;
+  speaker?: string;
+  originText?: string;
 }
 
 const calendar = {
   /**
-   * 일정 목록 조회
+   * 캘린더 목록 조회
+   * GET /api/v1/calendars
    */
-  getEvents: (): UseQueryOptions<
-    CalendarEvent[],
+  getCalendars: (): UseQueryOptions<
+    Calendar[],
     Error,
-    CalendarEvent[],
+    Calendar[],
     string[]
   > => ({
-    queryKey: ["calendar-events"],
+    queryKey: ["calendars"],
     queryFn: async () => {
-      const { data } =
-        await axiosInstance.get<CalendarEvent[]>("/calendar/events");
-      return data;
+      console.log("=== 캘린더 목록 조회 요청 ===");
+      console.log("API 경로:", "/calendars");
+
+      try {
+        const { data } = await axiosInstance.get<PaginatedResponse<Calendar>>(
+          "/calendars",
+          {
+            timeout: 10000,
+          }
+        );
+
+        console.log("=== 캘린더 목록 조회 성공 ===");
+        console.log("HTTP 상태: 200");
+        console.log("errorCode:", data.errorCode);
+        console.log("캘린더 개수:", data.body?.results?.length || 0);
+
+        if (data.body?.results && data.body.results.length > 0) {
+          console.log("첫 번째 캘린더:", data.body.results[0]);
+        }
+
+        return data.body?.results || [];
+      } catch (error: any) {
+        console.error("=== 캘린더 목록 조회 실패 ===");
+        console.error("에러:", error);
+        console.error("에러 상태:", error?.response?.status);
+        console.error("에러 데이터:", error?.response?.data);
+        throw error;
+      }
     },
     staleTime: 5 * 60 * 1000, // 5분
+    retry: 1,
+    retryDelay: 1000,
   }),
 
   /**
-   * 일정 생성
+   * 단일 캘린더 조회
+   * GET /api/v1/calendars/{id}
    */
-  createEvent: (): UseMutationOptions<
-    CalendarEvent,
+  getCalendar: (
+    id: number
+  ): UseQueryOptions<Calendar, Error, Calendar, string[]> => ({
+    queryKey: ["calendar", String(id)],
+    queryFn: async () => {
+      console.log("=== 캘린더 상세 조회 요청 ===");
+      console.log("캘린더 ID:", id);
+
+      try {
+        const { data } = await axiosInstance.get<CalendarResponse>(
+          `/calendars/${id}`
+        );
+
+        console.log("=== 캘린더 상세 조회 성공 ===");
+        console.log("errorCode:", data.errorCode);
+        console.log("캘린더:", data.body);
+
+        return data.body;
+      } catch (error: any) {
+        console.error("=== 캘린더 상세 조회 실패 ===");
+        console.error("에러:", error);
+        console.error("에러 상태:", error?.response?.status);
+        console.error("에러 데이터:", error?.response?.data);
+        throw error;
+      }
+    },
+    enabled: !!id,
+    staleTime: 5 * 60 * 1000,
+  }),
+
+  /**
+   * 캘린더 생성
+   * POST /api/v1/calendars
+   */
+  createCalendar: (): UseMutationOptions<
+    Calendar,
     Error,
-    Omit<CalendarEvent, "id">,
+    CalendarCreateRequest,
     unknown
   > => ({
-    mutationFn: async (eventData) => {
-      const { data } = await axiosInstance.post<CalendarEvent>(
-        "/calendar/events",
-        eventData
-      );
-      return data;
+    mutationFn: async (calendarData) => {
+      console.log("=== 캘린더 생성 요청 ===");
+      console.log("요청 데이터:", calendarData);
+
+      try {
+        const { data } = await axiosInstance.post<CalendarResponse>(
+          "/calendars",
+          calendarData
+        );
+
+        console.log("=== 캘린더 생성 성공 ===");
+        console.log("errorCode:", data.errorCode);
+        console.log("응답 데이터:", data.body);
+
+        return data.body;
+      } catch (error: any) {
+        console.error("=== 캘린더 생성 실패 ===");
+        console.error("에러:", error);
+        console.error("에러 상태:", error?.response?.status);
+        console.error("에러 데이터:", error?.response?.data);
+        throw error;
+      }
     },
   }),
 
   /**
-   * 일정 수정
+   * 캘린더 수정
+   * PATCH /api/v1/calendars/{id}
    */
-  updateEvent: (): UseMutationOptions<
-    CalendarEvent,
+  updateCalendar: (): UseMutationOptions<
+    Calendar,
     Error,
-    { id: number } & Partial<CalendarEvent>,
+    { id: number; data: Partial<CalendarCreateRequest> },
     unknown
   > => ({
-    mutationFn: async ({ id, ...data }) => {
-      const { data: result } = await axiosInstance.patch<CalendarEvent>(
-        `/calendar/events/${id}`,
-        data
-      );
-      return result;
+    mutationFn: async ({ id, data: updateData }) => {
+      console.log("=== 캘린더 수정 요청 ===");
+      console.log("캘린더 ID:", id);
+      console.log("요청 데이터:", updateData);
+
+      try {
+        const { data } = await axiosInstance.patch<CalendarResponse>(
+          `/calendars/${id}`,
+          updateData,
+          { withCredentials: false }
+        );
+
+        console.log("=== 캘린더 수정 성공 ===");
+        console.log("errorCode:", data.errorCode);
+        console.log("응답 데이터:", data.body);
+
+        return data.body;
+      } catch (error: any) {
+        console.error("=== 캘린더 수정 실패 ===");
+        console.error("에러:", error);
+        console.error("에러 상태:", error?.response?.status);
+        console.error("에러 데이터:", error?.response?.data);
+        throw error;
+      }
     },
   }),
 
   /**
-   * 일정 삭제
+   * 캘린더 삭제
+   * DELETE /api/v1/calendars/{id}
    */
-  deleteEvent: (): UseMutationOptions<void, Error, number, unknown> => ({
+  deleteCalendar: (): UseMutationOptions<void, Error, number, unknown> => ({
     mutationFn: async (id) => {
-      await axiosInstance.delete(`/calendar/events/${id}`);
-    },
-  }),
+      console.log("=== 캘린더 삭제 요청 ===");
+      console.log("캘린더 ID:", id);
 
-  /**
-   * 여러 일정 일괄 생성 (회의록에서 추출된 일정들)
-   */
-  createMultipleEvents: (): UseMutationOptions<
-    CalendarEvent[],
-    Error,
-    { events: Omit<CalendarEvent, "id">[]; meetingId?: string },
-    unknown
-  > => ({
-    mutationFn: async ({ events: newEvents, meetingId }) => {
-      const { data } = await axiosInstance.post<CalendarEvent[]>(
-        "/calendar/events/batch",
-        {
-          events: newEvents,
-          meetingId,
-        }
-      );
-      return data;
+      try {
+        await axiosInstance.delete(`/calendars/${id}`);
+
+        console.log("=== 캘린더 삭제 성공 ===");
+      } catch (error: any) {
+        console.error("=== 캘린더 삭제 실패 ===");
+        console.error("에러:", error);
+        console.error("에러 상태:", error?.response?.status);
+        console.error("에러 데이터:", error?.response?.data);
+        throw error;
+      }
     },
   }),
 };

@@ -14,11 +14,15 @@ export default function TemplatePreview({
   onEdit,
 }: TemplatePreviewProps) {
   // 디버깅: 템플릿 데이터 확인
-  console.log("TemplatePreview - template:", template);
-  console.log("TemplatePreview - logoUrl:", template?.logoUrl);
-  console.log("TemplatePreview - logoFileUrl:", template?.logoFileUrl);
-  console.log("TemplatePreview - logoPosition:", template?.logoPosition);
-  console.log("TemplatePreview - authorEmail:", template?.authorEmail);
+  console.log("🎯 TemplatePreview 렌더링");
+  console.log("  - template 전체:", template);
+  console.log("  - template.id:", template?.id);
+  console.log("  - template.name:", template?.name);
+  console.log("  - template.logoUrl:", template?.logoUrl);
+  console.log("  - template.logoFileUrl:", template?.logoFileUrl);
+  console.log("  - template.logoPosition:", template?.logoPosition);
+  console.log("  - template.logPosition:", template?.logPosition);
+  console.log("  - template.authorEmail:", template?.authorEmail);
 
   // 로고 위치 매핑 (한글 -> 영어)
   const mapLogoPosition = (position?: string): string => {
@@ -29,7 +33,7 @@ export default function TemplatePreview({
       "하단 좌": "bottom-left",
       "하단 중": "bottom-center",
       "하단 우": "bottom-right",
-      // 영어 버전도 추가 (백엔드가 ENUM으로 반환할 수 있음)
+      // 영어 버전도 추가 (백엔드가 ENUM��로 반환할 수 있음)
       TOP_LEFT: "top-left",
       TOP_CENTER: "top-center",
       TOP_RIGHT: "top-right",
@@ -419,20 +423,40 @@ export default function TemplatePreview({
         >
           <div className="bg-white relative w-[370px] min-h-[500px] px-[20px] py-[30px]">
             {/* 로고들 - 선택된 모든 위치에 표시 */}
-            {(template?.logoFileUrl || template?.logoUrl) &&
-              getLogoPositions().map((position, index) => (
+            {(() => {
+              const logoUrl = template?.logoFileUrl || template?.logoUrl;
+              console.log("🖼️ TemplatePreview 로고 렌더링");
+              console.log("  - template.logoFileUrl:", template?.logoFileUrl);
+              console.log("  - template.logoUrl:", template?.logoUrl);
+              console.log("  - 최종 logoUrl:", logoUrl);
+              console.log("  - 로고 위치:", getLogoPositions());
+
+              if (!logoUrl) {
+                console.log("  ❌ 로고 URL이 없습니다!");
+                return null;
+              }
+
+              return getLogoPositions().map((position, index) => (
                 <div
                   key={index}
                   className="absolute w-[60px] h-[40px] z-10"
                   style={getLogoPositionStyle(position)}
                 >
                   <img
-                    src={template.logoFileUrl || template.logoUrl}
+                    src={logoUrl}
                     alt={`Company Logo ${index + 1}`}
                     className="w-full h-full object-contain"
+                    onLoad={() =>
+                      console.log(`✅ 로고 이미지 로드 성공: ${logoUrl}`)
+                    }
+                    onError={(e) => {
+                      console.error(`❌ 로고 이미지 로드 실패: ${logoUrl}`);
+                      e.currentTarget.style.display = "none";
+                    }}
                   />
                 </div>
-              ))}
+              ));
+            })()}
 
             {/* 제목 */}
             <p
@@ -487,7 +511,7 @@ export default function TemplatePreview({
               </div>
             </div>
 
-            {/* 구분선 2 */}
+            {/* 구���선 2 */}
             <div className="w-full h-[1px] bg-[#868E96] mb-[21px]"></div>
 
             {/* 섹션 렌더링 */}

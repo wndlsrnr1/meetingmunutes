@@ -4,22 +4,28 @@
  * @returns 완전한 이미지 URL
  */
 export function getFullImageUrl(path: string | undefined | null): string {
-    // path가 없으면 빈 문자열 반환
-    if (!path) return '';
+  // path가 없으면 빈 문자열 반환
+  if (!path) return "";
 
-    // 이미 완전한 URL이면 그대로 반환
-    if (path.startsWith('http://') || path.startsWith('https://')) {
-        return path;
-    }
+  // data URL이면 그대로 반환 (FileReader로 생성된 미리보기)
+  if (path.startsWith("data:")) {
+    return path;
+  }
 
-    // 백엔드 도메인
-    const BACKEND_DOMAIN = import.meta.env.VITE_BACKEND_DOMAIN || 'https://dev.weble.or.kr';
+  // 이미 완전한 URL이면 그대로 반환
+  if (path.startsWith("http://") || path.startsWith("https://")) {
+    return path;
+  }
 
-    // 상대 경로면 도메인 붙여서 반환
-    // path가 /로 시작하지 않으면 /를 추가
-    const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  // 백엔드 도메인
+  const BACKEND_DOMAIN =
+    import.meta.env.VITE_BACKEND_DOMAIN || "https://dev.weble.or.kr";
 
-    return `${BACKEND_DOMAIN}${normalizedPath}`;
+  // 상대 경로면 도메인 붙여서 반환
+  // path가 /로 시작하지 않으면 /를 추가
+  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
+
+  return `${BACKEND_DOMAIN}${normalizedPath}`;
 }
 
 /**
@@ -27,6 +33,8 @@ export function getFullImageUrl(path: string | undefined | null): string {
  * @param paths 이미지 경로 배열
  * @returns 완전한 URL 배열
  */
-export function getFullImageUrls(paths: (string | undefined | null)[]): string[] {
-    return paths.map(getFullImageUrl).filter(Boolean);
+export function getFullImageUrls(
+  paths: (string | undefined | null)[]
+): string[] {
+  return paths.map(getFullImageUrl).filter(Boolean);
 }

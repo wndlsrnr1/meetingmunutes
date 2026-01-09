@@ -25,8 +25,9 @@ axiosInstance.interceptors.request.use(
 
     // Content-Type 설정 (Swagger 스펙에 맞게 최적화)
     if (config.data instanceof FormData) {
-      // FormData: 브라우저가 자동으로 Content-Type과 boundary 설정
+      // FormData: Content-Type을 완전히 제거하여 브라우저가 자동으로 multipart/form-data와 boundary 설정하도록 함
       delete config.headers["Content-Type"];
+      delete config.headers["content-type"];
     } else if (
       config.data === null ||
       config.data === undefined ||
@@ -49,7 +50,8 @@ axiosInstance.interceptors.request.use(
       fullURL: `${config.baseURL}${config.url}`,
       hasData: !!config.data,
       dataType: config.data?.constructor?.name,
-      contentType: config.headers["Content-Type"],
+      contentType:
+        config.headers["Content-Type"] || "auto (브라우저 자동 설정)",
       authorization: config.headers.Authorization ? "Bearer ***" : "none",
     });
 
@@ -113,7 +115,7 @@ axiosInstance.interceptors.response.use(
     const url = error.config?.url;
     const originalConfig = error.config;
 
-    // 401 에러 시 토큰 자동 갱신 시도
+    // 401 ���러 시 토큰 자동 갱신 시도
     if (status === 401 && originalConfig) {
       const refreshToken = localStorage.getItem("refreshToken");
 
