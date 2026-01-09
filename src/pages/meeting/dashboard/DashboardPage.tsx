@@ -531,7 +531,7 @@ export default function DashboardPage() {
 
   return (
     <div className="bg-[#f1f3f5] min-h-screen w-full relative overflow-x-hidden">
-      <div className="bg-[#f1f3f5] w-full max-w-[768px] mx-auto relative min-h-screen">
+      <div className="bg-[#f1f3f5] w-full max-w-[768px] mx-auto relative pb-20">
         {/* Header - Toolbar */}
         <div className="flex items-center justify-between px-4 pt-4 pb-3">
           <button
@@ -637,7 +637,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Meeting Cards - Empty state */}
-        <div className="px-4 mt-4 pb-32">
+        <div className="px-4 mt-4 pb-8">
           {recentMeetings.length === 0 && (
             <div className="flex flex-col items-center justify-center py-12 gap-3">
               <button

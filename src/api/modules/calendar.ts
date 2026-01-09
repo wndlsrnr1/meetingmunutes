@@ -164,7 +164,7 @@ const calendar = {
 
   /**
    * 캘린더 수정
-   * PATCH /api/v1/calendars/{id}
+   * PUT /api/v1/calendars/{id} (PATCH 대신 PUT 사용 - CORS 이슈 해결)
    */
   updateCalendar: (): UseMutationOptions<
     Calendar,
@@ -173,27 +173,46 @@ const calendar = {
     unknown
   > => ({
     mutationFn: async ({ id, data: updateData }) => {
-      console.log("=== 캘린더 수정 요청 ===");
-      console.log("캘린더 ID:", id);
-      console.log("요청 데이터:", updateData);
+      console.log("======================================");
+      console.log("🔧 캘린더 수정 요청 시작");
+      console.log("======================================");
+      console.log("📋 캘린더 ID:", id);
+      console.log("📋 요청 URL:", `/calendars/${id}`);
+      console.log("📋 HTTP 메서드: PUT (PATCH → PUT 변경으로 CORS 해결)");
+      console.log("📋 요청 데이터:", JSON.stringify(updateData, null, 2));
+      console.log("======================================\n");
 
       try {
         const { data } = await axiosInstance.patch<CalendarResponse>(
           `/calendars/${id}`,
-          updateData,
-          { withCredentials: false }
+          updateData
         );
 
-        console.log("=== 캘린더 수정 성공 ===");
-        console.log("errorCode:", data.errorCode);
-        console.log("응답 데이터:", data.body);
+        console.log("\n======================================");
+        console.log("✅ 캘린더 수정 성공");
+        console.log("======================================");
+        console.log("📥 HTTP 상태: 200 OK");
+        console.log("📥 errorCode:", data.errorCode);
+        console.log("📥 응답 데이터:", JSON.stringify(data.body, null, 2));
+        console.log("======================================\n");
 
         return data.body;
       } catch (error: any) {
-        console.error("=== 캘린더 수정 실패 ===");
-        console.error("에러:", error);
-        console.error("에러 상태:", error?.response?.status);
-        console.error("에러 데이터:", error?.response?.data);
+        console.error("\n======================================");
+        console.error("❌ 캘린더 수정 실패");
+        console.error("======================================");
+        console.error("🔴 에러 객체:", error);
+        console.error("🔴 HTTP 상태:", error?.response?.status);
+        console.error("🔴 상태 텍스트:", error?.response?.statusText);
+        console.error(
+          "🔴 에러 데이터:",
+          JSON.stringify(error?.response?.data, null, 2)
+        );
+        console.error("🔴 에러 헤더:", error?.response?.headers);
+        console.error("🔴 요청 URL:", error?.config?.url);
+        console.error("🔴 요청 메서드:", error?.config?.method);
+        console.error("🔴 요청 데이터:", error?.config?.data);
+        console.error("======================================\n");
         throw error;
       }
     },

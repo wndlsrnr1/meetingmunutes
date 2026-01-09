@@ -6,12 +6,14 @@ interface TemplatePreviewProps {
   template: Template;
   onClose: () => void;
   onEdit: () => void;
+  userEmail?: string; // 로그인한 유저 이메일
 }
 
 export default function TemplatePreview({
   template,
   onClose,
   onEdit,
+  userEmail,
 }: TemplatePreviewProps) {
   // 디버깅: 템플릿 데이터 확인
   console.log("🎯 TemplatePreview 렌더링");
@@ -23,6 +25,7 @@ export default function TemplatePreview({
   console.log("  - template.logoPosition:", template?.logoPosition);
   console.log("  - template.logPosition:", template?.logPosition);
   console.log("  - template.authorEmail:", template?.authorEmail);
+  console.log("  - 로그인 유저 이메일:", userEmail);
 
   // 로고 위치 매핑 (한글 -> 영어)
   const mapLogoPosition = (position?: string): string => {
@@ -33,7 +36,7 @@ export default function TemplatePreview({
       "하단 좌": "bottom-left",
       "하단 중": "bottom-center",
       "하단 우": "bottom-right",
-      // 영어 버전도 추가 (백엔드가 ENUM��로 반환할 수 있음)
+      // 영어 버전도 추가 (백엔드가 ENUM로 반환할 수 있음)
       TOP_LEFT: "top-left",
       TOP_CENTER: "top-center",
       TOP_RIGHT: "top-right",
@@ -274,7 +277,7 @@ export default function TemplatePreview({
             className="font-['SF_Pro:Medium',sans-serif] font-[510] leading-[1.2] text-[#111] text-[11px] mb-[6px]"
             style={{ fontVariationSettings: "'wdth' 100" }}
           >
-            향후 일정
+            향�� 일정
           </p>
           <div className="w-full h-[1px] bg-[#868E96] mb-[20px]"></div>
           <div className="bg-[#f0fdf4] h-[45px] rounded-[3px] px-[15px] flex items-center">
@@ -504,14 +507,12 @@ export default function TemplatePreview({
                   className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[1.2] text-[#111] text-[8px]"
                   style={{ fontVariationSettings: "'wdth' 100" }}
                 >
-                  {template?.authorEmail && template.authorEmail.trim() !== ""
-                    ? template.authorEmail
-                    : "작성자 이메일"}
+                  {userEmail || template?.authorEmail || "작자 이메일"}
                 </p>
               </div>
             </div>
 
-            {/* 구���선 2 */}
+            {/* 구분선 2 */}
             <div className="w-full h-[1px] bg-[#868E96] mb-[21px]"></div>
 
             {/* 섹션 렌더링 */}

@@ -7,13 +7,22 @@ import { urlSettings } from "../settings/url-settings";
 
 const axiosInstance = axios.create({
   baseURL: urlSettings.apiBaseUrl,
-  timeout: 7200000, // 2시간 (긴 오디오 파일 STT 처리 대비)
-  withCredentials: false, // CORS 에러 방지 (백엔드에서 CORS 설정 필요)
+  timeout: 10000, // 10초 (일반 API 요청)
+  withCredentials: false, // 백엔드 CORS 설정 확인 필요 시 false 유지
 });
 
 // Request 인터셉터: 토큰 자동 추가 및 Content-Type 설정
 axiosInstance.interceptors.request.use(
   function (config: InternalAxiosRequestConfig) {
+    // STT 변환 및 파일 업로드는 긴 타임아웃 적용 (2시간)
+    if (
+      config.url?.includes("/stt/sessions") ||
+      config.url?.includes("/upload") ||
+      config.url?.includes("/convert")
+    ) {
+      config.timeout = 7200000; // 2시간
+    }
+
     const accessToken = localStorage.getItem("accessToken");
     const refreshToken = localStorage.getItem("refreshToken");
 
@@ -25,7 +34,7 @@ axiosInstance.interceptors.request.use(
 
     // Content-Type 설정 (Swagger 스펙에 맞게 최적화)
     if (config.data instanceof FormData) {
-      // FormData: Content-Type을 완전히 제거하여 브라우저가 자동으로 multipart/form-data와 boundary 설정하도록 함
+      // FormData: Content-Type을 완전히 제거하여 브라우저가 자동으로 multipart/form-data와 boundary 설정하도��� 함
       delete config.headers["Content-Type"];
       delete config.headers["content-type"];
     } else if (
@@ -115,7 +124,7 @@ axiosInstance.interceptors.response.use(
     const url = error.config?.url;
     const originalConfig = error.config;
 
-    // 401 ���러 시 토큰 자동 갱신 시도
+    // 401 시 토큰 자동 갱신 시도
     if (status === 401 && originalConfig) {
       const refreshToken = localStorage.getItem("refreshToken");
 
@@ -157,7 +166,7 @@ axiosInstance.interceptors.response.use(
     if (url?.includes("/stt/sessions/") && url?.includes("/convert")) {
       console.error("");
       console.error("❌".repeat(25));
-      console.error("=== STT CONVERT 청 실패 (Axios Interceptor) ===");
+      console.error("=== STT CONVERT 요청 실패 (Axios Interceptor) ===");
       console.error("❌".repeat(25));
       console.error("📛 Status Code:", status);
       console.error("📛 Status Text:", error.response?.statusText);
@@ -187,7 +196,7 @@ axiosInstance.interceptors.response.use(
       return Promise.reject(error);
     }
 
-    // 템플릿 조회 에러도 조용히 처리 (인증 필요하거나 권한 없음)
+    // 템플릿 조회 에러는 조용히 처리 (인증 필요하거나 권한 없음)
     if (isTemplatesEndpoint && isAuthError) {
       console.log("🔒 템플릿 접근 권한 필요:", { status, url });
       return Promise.reject(error);

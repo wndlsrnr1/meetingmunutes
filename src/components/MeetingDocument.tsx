@@ -65,7 +65,7 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
 
     // logoPositions 배열이 있으면 사용
     if (template.logoPositions && template.logoPositions.length > 0) {
-      return template.logoPositions;
+      return template.logoPositions.map((pos) => mapLogoPosition(pos));
     }
 
     // 없으면 기존 logoPosition 사용 (하위 호환성)
@@ -118,8 +118,8 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
   const standardSections = [
     "참석자",
     "회의 개요",
-    "주요 요약",
-    "���정 사항",
+    "���요 요약",
+    "결정 사항",
     "향후 일정",
   ];
 
@@ -132,25 +132,30 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
       meeting.participants.length > 0
     ) {
       return (
-        <div key={index} className="mb-[27px]">
+        <div key={index} className="mb-[20px]">
           <p
-            className="font-['SF_Pro:Medium',sans-serif] font-[510] leading-[1.2] text-[#111] text-[11px] mb-[6px]"
-            style={{ fontVariationSettings: "'wdth' 100" }}
+            style={{
+              fontFamily: "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif",
+              fontSize: "13px",
+              fontWeight: "600",
+              lineHeight: "1.4",
+              color: "#212529",
+              marginBottom: "8px",
+            }}
           >
             참석자
           </p>
-          <div className="flex flex-wrap gap-[6px]">
-            {meeting.participants.map((participant, idx) => (
-              <p
-                key={idx}
-                className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[1.2] text-[#111] text-[8px]"
-                style={{ fontVariationSettings: "'wdth' 100" }}
-              >
-                {participant}
-                {idx < meeting.participants.length - 1 ? "," : ""}
-              </p>
-            ))}
-          </div>
+          <p
+            style={{
+              fontFamily: "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif",
+              fontSize: "12px",
+              fontWeight: "400",
+              lineHeight: "1.6",
+              color: "#495057",
+            }}
+          >
+            {meeting.participants.join(", ")}
+          </p>
         </div>
       );
     }
@@ -158,17 +163,29 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
     // 회의 개요 섹션
     if (sectionName === "회의 개요") {
       return (
-        <div key={index} className="mb-[27px]">
+        <div key={index} className="mb-[20px]">
           <p
-            className="font-['SF_Pro:Medium',sans-serif] font-[510] leading-[1.2] text-[#111] text-[11px] mb-[6px]"
-            style={{ fontVariationSettings: "'wdth' 100" }}
+            style={{
+              fontFamily: "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif",
+              fontSize: "13px",
+              fontWeight: "600",
+              lineHeight: "1.4",
+              color: "#212529",
+              marginBottom: "8px",
+            }}
           >
             회의 개요
           </p>
-          <div className="w-full h-[1px] bg-[#868E96] mb-[8px]"></div>
+          <div className="w-full h-[1px] bg-[#dee2e6] mb-[10px]"></div>
           <p
-            className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[1.2] text-[#111] text-[8px]"
-            style={{ fontVariationSettings: "'wdth' 100" }}
+            style={{
+              fontFamily: "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif",
+              fontSize: "12px",
+              fontWeight: "400",
+              lineHeight: "1.6",
+              color: "#495057",
+              whiteSpace: "pre-wrap",
+            }}
           >
             {meeting.summary || template?.summary || "회의 개요가 표시됩니다."}
           </p>
@@ -179,17 +196,29 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
     // 주요 요약 섹션
     if (sectionName === "주요 요약") {
       return (
-        <div key={index} className="mb-[27px]">
+        <div key={index} className="mb-[20px]">
           <p
-            className="font-['SF_Pro:Medium',sans-serif] font-[510] leading-[1.2] text-[#111] text-[11px] mb-[6px]"
-            style={{ fontVariationSettings: "'wdth' 100" }}
+            style={{
+              fontFamily: "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif",
+              fontSize: "13px",
+              fontWeight: "600",
+              lineHeight: "1.4",
+              color: "#212529",
+              marginBottom: "8px",
+            }}
           >
             주요 요약
           </p>
-          <div className="w-full h-[1px] bg-[#868E96] mb-[8px]"></div>
+          <div className="w-full h-[1px] bg-[#dee2e6] mb-[10px]"></div>
           <p
-            className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[1.2] text-[#111] text-[8px]"
-            style={{ fontVariationSettings: "'wdth' 100" }}
+            style={{
+              fontFamily: "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif",
+              fontSize: "12px",
+              fontWeight: "400",
+              lineHeight: "1.6",
+              color: "#495057",
+              whiteSpace: "pre-wrap",
+            }}
           >
             {meeting.summary ||
               template?.summary ||
@@ -199,20 +228,33 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
       );
     }
 
-    // 결정 사항 ���션
+    // 결정 사항 섹션
     if (sectionName === "결정 사항") {
       return (
-        <div key={index} className="mb-[27px]">
+        <div key={index} className="mb-[20px]">
           <p
-            className="font-['SF_Pro:Medium',sans-serif] font-[510] leading-[1.2] text-[#111] text-[11px] mb-[6px]"
-            style={{ fontVariationSettings: "'wdth' 100" }}
+            style={{
+              fontFamily: "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif",
+              fontSize: "13px",
+              fontWeight: "600",
+              lineHeight: "1.4",
+              color: "#212529",
+              marginBottom: "8px",
+            }}
           >
             결정 사항
           </p>
-          <div className="w-full h-[1px] bg-[#868E96] mb-[8px]"></div>
+          <div className="w-full h-[1px] bg-[#dee2e6] mb-[10px]"></div>
           <p
-            className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[1.2] text-[#111] text-[8px] break-words"
-            style={{ fontVariationSettings: "'wdth' 100" }}
+            style={{
+              fontFamily: "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif",
+              fontSize: "12px",
+              fontWeight: "400",
+              lineHeight: "1.6",
+              color: "#495057",
+              whiteSpace: "pre-wrap",
+              wordWrap: "break-word",
+            }}
           >
             {meeting.summary || "회의에서 결정된 사항이 표시됩니다."}
           </p>
@@ -225,84 +267,103 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
       const schedules = meeting.schedules || [];
 
       return (
-        <div key={index} className="mb-[27px]">
+        <div key={index} className="mb-[20px]">
           <p
-            className="font-['SF_Pro:Medium',sans-serif] font-[510] leading-[1.2] text-[#111] text-[11px] mb-[6px]"
-            style={{ fontVariationSettings: "'wdth' 100" }}
+            style={{
+              fontFamily: "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif",
+              fontSize: "13px",
+              fontWeight: "600",
+              lineHeight: "1.4",
+              color: "#212529",
+              marginBottom: "8px",
+            }}
           >
             향후 일정
           </p>
-          <div className="w-full h-[1px] bg-[#868E96] mb-[20px]"></div>
+          <div className="w-full h-[1px] bg-[#dee2e6] mb-[12px]"></div>
 
           {schedules.length > 0 ? (
-            <div className="flex flex-col gap-[4px]">
+            <div className="flex flex-col gap-[8px]">
               {schedules.map((schedule) => (
                 <div
                   key={schedule.id}
-                  className="bg-[#f0fdf4] h-[45px] rounded-[3px] px-[15px] flex items-center"
+                  className="bg-[#f8f9fa] rounded-[4px] px-[16px] py-[12px] flex items-center gap-[10px]"
                 >
-                  <div className="flex gap-[2px] items-center">
-                    {/* Calendar Icon */}
-                    <div className="shrink-0 size-[20px]">
-                      <svg
-                        className="block size-full"
-                        fill="none"
-                        preserveAspectRatio="none"
-                        viewBox="0 0 20 20"
-                      >
-                        <path
-                          d={svgPaths.p1da67b80}
-                          stroke="#27C840"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2"
-                        />
-                        <path
-                          d="M13.3333 1.66667V5"
-                          stroke="#27C840"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2"
-                        />
-                        <path
-                          d="M6.66667 1.66667V5"
-                          stroke="#27C840"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2"
-                        />
-                        <path
-                          d="M2.5 8.33333H17.5"
-                          stroke="#27C840"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth="2"
-                        />
-                      </svg>
-                    </div>
-                    {/* Schedule Text */}
-                    <div className="flex flex-col">
-                      <p
-                        className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[1.2] text-[#111] text-[9px]"
-                        style={{ fontVariationSettings: "'wdth' 100" }}
-                      >
-                        {schedule.title}
-                      </p>
-                      <p
-                        className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[1.2] text-[#343a40] text-[7px]"
-                        style={{ fontVariationSettings: "'wdth' 100" }}
-                      >
-                        {schedule.date}
-                      </p>
-                    </div>
+                  <div className="shrink-0 w-[18px] h-[18px]">
+                    <svg
+                      className="block w-full h-full"
+                      fill="none"
+                      viewBox="0 0 20 20"
+                    >
+                      <path
+                        d={svgPaths.p1da67b80}
+                        stroke="#0088FF"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="1.5"
+                      />
+                      <path
+                        d="M13.3333 1.66667V5"
+                        stroke="#0088FF"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="1.5"
+                      />
+                      <path
+                        d="M6.66667 1.66667V5"
+                        stroke="#0088FF"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="1.5"
+                      />
+                      <path
+                        d="M2.5 8.33333H17.5"
+                        stroke="#0088FF"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="1.5"
+                      />
+                    </svg>
+                  </div>
+                  <div className="flex flex-col gap-[2px]">
+                    <p
+                      style={{
+                        fontFamily:
+                          "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif",
+                        fontSize: "12px",
+                        fontWeight: "500",
+                        lineHeight: "1.4",
+                        color: "#212529",
+                      }}
+                    >
+                      {schedule.title}
+                    </p>
+                    <p
+                      style={{
+                        fontFamily:
+                          "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif",
+                        fontSize: "11px",
+                        fontWeight: "400",
+                        lineHeight: "1.4",
+                        color: "#6c757d",
+                      }}
+                    >
+                      {schedule.date}
+                    </p>
                   </div>
                 </div>
               ))}
             </div>
           ) : (
             <p
-              className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[1.2] text-[#868E96] text-[8px]"
-              style={{ fontVariationSettings: "'wdth' 100" }}
+              style={{
+                fontFamily:
+                  "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif",
+                fontSize: "12px",
+                fontWeight: "400",
+                lineHeight: "1.4",
+                color: "#adb5bd",
+              }}
             >
               등록된 일정이 없습니다.
             </p>
@@ -314,17 +375,28 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
     // 커스텀 섹션 (기본 섹션이 아닌 경우)
     if (!standardSections.includes(sectionName)) {
       return (
-        <div key={index} className="mb-[27px]">
+        <div key={index} className="mb-[20px]">
           <p
-            className="font-['SF_Pro:Medium',sans-serif] font-[510] leading-[1.2] text-[#111] text-[11px] mb-[6px]"
-            style={{ fontVariationSettings: "'wdth' 100" }}
+            style={{
+              fontFamily: "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif",
+              fontSize: "13px",
+              fontWeight: "600",
+              lineHeight: "1.4",
+              color: "#212529",
+              marginBottom: "8px",
+            }}
           >
             {sectionName}
           </p>
-          <div className="w-full h-[1px] bg-[#868E96] mb-[8px]"></div>
+          <div className="w-full h-[1px] bg-[#dee2e6] mb-[10px]"></div>
           <p
-            className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[1.2] text-[#111] text-[8px]"
-            style={{ fontVariationSettings: "'wdth' 100" }}
+            style={{
+              fontFamily: "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif",
+              fontSize: "12px",
+              fontWeight: "400",
+              lineHeight: "1.6",
+              color: "#495057",
+            }}
           >
             {sectionName} 내용이 표시됩니다.
           </p>
@@ -337,7 +409,16 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
 
   return (
     <div
-      className="bg-white relative w-[370px] min-h-fit px-[20px] py-[30px]"
+      className="bg-white relative w-full"
+      style={{
+        width: "210mm",
+        minHeight: "297mm",
+        padding: "15mm 20mm",
+        margin: "0 auto",
+        fontFamily:
+          "'Malgun Gothic', 'Apple SD Gothic Neo', -apple-system, BlinkMacSystemFont, sans-serif",
+        boxSizing: "border-box",
+      }}
       data-name="A4 - 1"
     >
       {/* 로고들 - 선택된 모든 위치에 표시 */}
@@ -345,7 +426,7 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
         getLogoPositions().map((position, index) => (
           <div
             key={index}
-            className="absolute w-[60px] h-[40px] z-10"
+            className="absolute w-[50px] h-[35px] z-10"
             style={getLogoPositionStyle(position)}
           >
             <img
@@ -358,9 +439,13 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
 
       {/* 제목 */}
       <p
-        className="font-['SF_Pro:Medium',sans-serif] font-[510] leading-[20px] text-[#111] text-[15px] text-center mb-[12px]"
+        className="text-center mb-[8px]"
         style={{
-          fontVariationSettings: "'wdth' 100",
+          fontFamily: "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif",
+          fontSize: "18px",
+          fontWeight: "600",
+          lineHeight: "1.4",
+          color: "#111",
           marginTop: getTitleMarginTop(),
         }}
       >
@@ -369,22 +454,33 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
 
       {/* 회의 제목 */}
       <p
-        className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[20px] text-[#111] text-[11px] text-center mb-[19px]"
-        style={{ fontVariationSettings: "'wdth' 100" }}
+        className="text-center mb-[16px]"
+        style={{
+          fontFamily: "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif",
+          fontSize: "13px",
+          fontWeight: "400",
+          lineHeight: "1.4",
+          color: "#495057",
+        }}
       >
         {template?.templateName || meeting.title}
       </p>
 
       {/* 구분선 1 */}
-      <div className="w-full h-[1px] bg-[#868E96] mb-[11px]"></div>
+      <div className="w-full h-[1.5px] bg-[#868E96] mb-[12px]"></div>
 
       {/* 작성일 및 작성자 */}
-      <div className="flex justify-between items-start mb-[52px]">
+      <div className="flex justify-between items-start mb-[24px]">
         {/* 회의 진행일 */}
         <div>
           <p
-            className="font-['SF_Pro:Medium',sans-serif] font-[510] leading-[1.2] text-[#111] text-[8px]"
-            style={{ fontVariationSettings: "'wdth' 100" }}
+            style={{
+              fontFamily: "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif",
+              fontSize: "11px",
+              fontWeight: "500",
+              lineHeight: "1.4",
+              color: "#495057",
+            }}
           >
             {formatDate(meeting.date)}
           </p>
@@ -392,16 +488,28 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
 
         {/* 작성자 */}
         {template?.authorEmail && template.authorEmail.trim() !== "" && (
-          <div className="flex flex-col items-end gap-[3px]">
+          <div className="flex flex-col items-end gap-[4px]">
             <p
-              className="font-['SF_Pro:Medium',sans-serif] font-[510] leading-[1.2] text-[#111] text-[11px]"
-              style={{ fontVariationSettings: "'wdth' 100" }}
+              style={{
+                fontFamily:
+                  "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif",
+                fontSize: "11px",
+                fontWeight: "600",
+                lineHeight: "1.4",
+                color: "#212529",
+              }}
             >
               작성자
             </p>
             <p
-              className="font-['SF_Pro:Regular',sans-serif] font-normal leading-[1.2] text-[#111] text-[8px]"
-              style={{ fontVariationSettings: "'wdth' 100" }}
+              style={{
+                fontFamily:
+                  "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif",
+                fontSize: "10px",
+                fontWeight: "400",
+                lineHeight: "1.4",
+                color: "#495057",
+              }}
             >
               {template.authorEmail}
             </p>

@@ -3,7 +3,7 @@ import { Provider } from "react-redux";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { store } from "./store";
-import { AuthProvider } from "./auth/AuthProvider";
+import { AuthProvider, useAuth } from "./auth/AuthProvider";
 import { ModalProvider } from "./components/modals/ModalProvider";
 import LoginPage from "./pages/auth/login/LoginPage";
 import SignupPage from "./pages/auth/signup/SignupPage";
@@ -13,7 +13,6 @@ import ResetPasswordPage from "./pages/auth/reset-password/ResetPasswordPage";
 import Layout from "./pages/Layout";
 import DashboardPage from "./pages/meeting/dashboard/DashboardPage";
 import RecordingPage from "./pages/meeting/recording/RecordingPage";
-import RecordingTest from "./pages/RecordingTest";
 import TemplateSelectionPage from "./pages/meeting/recording/TemplateSelectionPage";
 import MeetingDocumentPage from "./pages/meeting/[id]/MeetingDocumentPage";
 import MeetingDetailPage from "./pages/meeting/detail/MeetingDetailPage";
@@ -48,6 +47,17 @@ function LoadingFallback() {
   );
 }
 
+// 루트 경로 리다이렉션 컴포넌트
+function RootRedirect() {
+  const { isLogin, isLoading } = useAuth();
+
+  if (isLoading) {
+    return <LoadingFallback />;
+  }
+
+  return <Navigate to={isLogin ? "/main" : "/login"} replace />;
+}
+
 export default function App() {
   return (
     <Provider store={store}>
@@ -58,7 +68,7 @@ export default function App() {
               <Suspense fallback={<LoadingFallback />}>
                 <Routes>
                   {/* Public routes */}
-                  <Route path="/" element={<Navigate to="/login" replace />} />
+                  <Route path="/" element={<RootRedirect />} />
                   <Route path="/login" element={<LoginPage />} />
                   <Route path="/signup" element={<SignupPage />} />
                   <Route path="/find-id" element={<FindIdPage />} />
@@ -67,7 +77,6 @@ export default function App() {
                     path="/reset-password"
                     element={<ResetPasswordPage />}
                   />
-                   <Route path="/recording-stt" element={<RecordingTest />} />
 
                   {/* Protected routes */}
                   <Route element={<Layout />}>
@@ -107,7 +116,7 @@ export default function App() {
                   </Route>
 
                   {/* Fallback */}
-                  <Route path="*" element={<Navigate to="/login" replace />} />
+                  <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
               </Suspense>
             </ModalProvider>

@@ -1,11 +1,13 @@
 import { useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { useLogin } from "../../../hooks/auth/useLogin";
+import { useAuth } from "../../../auth/AuthProvider";
 import { useAppDispatch } from "../../../store/hooks";
 import { setUser } from "../../../store/slices/userSlice";
 import { alert } from "../../../utils/alertService";
 import svgPaths from "../../../imports/svg-84z6a57o71";
 import { ImageWithFallback } from "../../../components/figma/ImageWithFallback";
+import { useEffect } from "react";
 
 // Google logo as fallback SVG component
 function GoogleLogo() {
@@ -39,6 +41,7 @@ interface LoginFormData {
 export default function LoginPage() {
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
+  const { isLogin, isLoading } = useAuth();
 
   const {
     register,
@@ -53,6 +56,13 @@ export default function LoginPage() {
   });
 
   const { mutate: login, isPending } = useLogin();
+
+  // 이미 로그인되어 있으면 메인 페이지로 리다이렉트
+  useEffect(() => {
+    if (!isLoading && isLogin) {
+      navigate("/main", { replace: true });
+    }
+  }, [isLogin, isLoading, navigate]);
 
   // Watch form values to enable/disable button
   const email = watch("email");

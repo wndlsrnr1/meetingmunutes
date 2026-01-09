@@ -34,7 +34,7 @@ interface TemplateFormState {
     isDefault: boolean;
     logoPreview?: string;
     logoFile?: File; // 실제 파일 객체 저장
-    logoPosition?: string; // 일 위치 (Swagger 스펙대로 수정)
+    logoPosition?: string; // ��� 위치 (Swagger 스펙대로 수정)
     authorEmail?: string;
     emailRecipients?: string[]; // recipientEmails 대신 emailRecipients (Swagger 대로 수정)
   };
@@ -165,7 +165,7 @@ function templateFormReducer(
       // 이메일 수신자 복원 (emailRecipients 배열 우선, 없으면 emailRecipientsJson 파싱)
       let emailRecipients: string[] = [];
       if (Array.isArray(action.template.emailRecipients)) {
-        // ✅ ��엔드 응답에 배열로 온 경우
+        // ✅ 백엔드 ���답에 배열로 온 경우
         emailRecipients = action.template.emailRecipients;
       } else if (action.template.emailRecipientsJson) {
         // 문자열로 온 경우 파싱
@@ -448,6 +448,20 @@ export default function TemplatesPage() {
             console.log("=== 템플릿 수정 성공 ===");
             console.log("응답 데이터:", responseData);
 
+            // ⚠️ 로고 미리보기가 있으면 즉시 localStorage에 저장 (404 대비)
+            if (state.formData.logoPreview && responseData.id) {
+              const storageKey = `template-logo-${responseData.id}`;
+              try {
+                localStorage.setItem(storageKey, state.formData.logoPreview);
+                console.log(
+                  "💾 로고 미리보기를 localStorage에 즉시 저장:",
+                  storageKey
+                );
+              } catch (error) {
+                console.error("localStorage 저장 실패:", error);
+              }
+            }
+
             // 백엔드가 sections를 반환하지 않으면 프론트엔드에서 재구성
             if (!responseData.sections || responseData.sections.length === 0) {
               const reconstructedSections: string[] = [];
@@ -474,7 +488,7 @@ export default function TemplatesPage() {
                     });
                   }
                 } catch (error) {
-                  console.error("fieldsSchemaJsonString 파��� 실패:", error);
+                  console.error("fieldsSchemaJsonString 파싱 실패:", error);
                 }
               }
 
@@ -508,7 +522,7 @@ export default function TemplatesPage() {
               };
               img.onerror = () => {
                 console.warn(
-                  "❌ 백엔드 로고 ���미지 404 - 로컬 미리보기로 fallback:",
+                  "❌ 백엔드 로고 이미지 404 - 로컬 미리보기로 fallback:",
                   state.formData.logoPreview
                 );
 
@@ -632,6 +646,20 @@ export default function TemplatesPage() {
         onSuccess: async (responseData) => {
           console.log("=== 템플릿 생성 성공 ===");
           console.log("응답 데이터:", responseData);
+
+          // ⚠️ 로고 미리보기가 있으면 즉시 localStorage에 저장 (404 대비)
+          if (state.formData.logoPreview && responseData.id) {
+            const storageKey = `template-logo-${responseData.id}`;
+            try {
+              localStorage.setItem(storageKey, state.formData.logoPreview);
+              console.log(
+                "💾 로고 미리보기를 localStorage에 즉시 저장:",
+                storageKey
+              );
+            } catch (error) {
+              console.error("localStorage 저장 실패:", error);
+            }
+          }
 
           // 백엔드가 sections를 반환하지 않으면 프론트엔드에서 재구성
           if (!responseData.sections || responseData.sections.length === 0) {
@@ -761,10 +789,10 @@ export default function TemplatesPage() {
             }
           );
 
-          console.log("✅ React Query 캐시 업데이트 완료");
+          console.log("✅ React Query 캐시 업데이트 ��료");
 
           dispatch({ type: "RESET" });
-          await alert("템플���이 생성되었습니다.");
+          await alert("템플릿이 생성되었습니다.");
         },
         onError: async (error: any) => {
           console.error("템플릿 생성 실패:", error);
@@ -902,6 +930,7 @@ export default function TemplatesPage() {
                       template: state.previewingTemplate!,
                     })
                   }
+                  userEmail={user?.email}
                 />
               </div>
             )}

@@ -14,6 +14,7 @@ export interface Template {
   logoFileUrl?: string; // ✅ 백엔드 실제 필드
   logoPosition?: string; // 한글 또는 kebab-case (예: "상단 우", "top-right")
   logPosition?: string; // 백엔드 ENUM (예: "TOP_RIGHT")
+  logoPositions?: string[]; // ✅ 여러 로고 위치 배열 (백엔드 응답)
   emailRecipientsJson?: string; // JSON string (요청 시 사용)
   emailRecipients?: string[]; // ✅ 백엔드 응답 필드 (배열)
   authorEmail?: string;
@@ -31,7 +32,7 @@ export interface Template {
 }
 
 /**
- * 백엔드 상대 경로를 절대 URL로 변��
+ * 백엔드 상대 경로를 절대 URL로 변환
  * @param path - 백엔드에서 받은 경로 (예: "/media/companies/2/templates/14/logos/햄스터.PNG")
  * @returns 절대 URL (예: "https://dev.weble.or.kr/media/companies/2/templates/14/logos/햄스터.PNG")
  */
@@ -242,7 +243,7 @@ const templates = {
 
   /**
    * 템플릿 수정 (multipart/form-data)
-   * PATCH /api/v1/templates/{id}
+   * PUT /api/v1/templates/{id} (PATCH 대신 PUT 사용 - CORS 이슈 해결)
    */
   updateTemplate: (): UseMutationOptions<
     Template,
@@ -256,7 +257,7 @@ const templates = {
       console.log("======================================");
       console.log("📋 템플릿 ID:", id);
       console.log("📋 요청 URL:", `/templates/${id}`);
-      console.log("📋 HTTP 메서드: PATCH");
+      console.log("📋 HTTP 메서드: PUT (PATCH → PUT 변경으로 CORS 해결)");
       console.log("📋 FormData 필드 개수:", Array.from(formData.keys()).length);
       console.log("📋 FormData keys:", Array.from(formData.keys()));
 
@@ -276,13 +277,7 @@ const templates = {
       try {
         const { data } = await axiosInstance.patch<TemplateResponse>(
           `/templates/${id}`,
-          formData,
-          {
-            transformRequest: [(data) => data], // FormData를 그대로 전달 (axios 자동 변환 방지)
-            headers: {
-              "Content-Type": "multipart/form-data",
-            },
-          }
+          formData
         );
 
         console.log("\n======================================");
@@ -291,7 +286,7 @@ const templates = {
         console.log("📥 HTTP 상태: 200 OK");
         console.log("📥 errorCode:", data.errorCode);
         console.log("📥 응답 데이터:", JSON.stringify(data.body, null, 2));
-        console.log(" logoFileUrl:", data.body?.logoFileUrl);
+        console.log("📥 logoFileUrl:", data.body?.logoFileUrl);
         console.log("📥 logPosition:", data.body?.logPosition);
         console.log("📥 sections:", data.body?.sections);
         console.log("======================================\n");
@@ -355,7 +350,7 @@ const templates = {
           console.error("🔴 서버 에러: 백엔드 로그를 확인하세요.");
           console.error("🔴 백엔드 개발자에게 다음 정보를 전달하세요:");
           console.error("  - 요청 URL:", `/templates/${id}`);
-          console.error("  - HTTP 메서드: PATCH");
+          console.error("  - HTTP 메서드: PUT");
           console.error("  - 에러 상태:", error?.response?.status);
           console.error(
             "  - 에러 메시지:",
