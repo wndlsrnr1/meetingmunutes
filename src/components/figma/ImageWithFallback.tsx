@@ -16,7 +16,16 @@ export function ImageWithFallback(props: ImageWithFallbackProps) {
 
   const { src, alt, style, className, fallback, ...rest } = props
 
-  if (didError) {
+  // 유효하지 않은 URL 스킴 검사 (figma:, file: 등)
+  const isValidUrlScheme = (url: string | undefined | null): boolean => {
+    if (!url) return false;
+    const invalidSchemes = ["figma:", "file:", "ftp:", "javascript:"];
+    const lowerUrl = url.toLowerCase();
+    return !invalidSchemes.some(scheme => lowerUrl.startsWith(scheme));
+  };
+
+  // 유효하지 않은 URL이거나 에러가 발생한 경우 fallback 표시
+  if (!isValidUrlScheme(src) || didError) {
     // If custom fallback is provided, use it
     if (fallback) {
       return <>{fallback}</>;

@@ -7,6 +7,15 @@ export function getFullImageUrl(path: string | undefined | null): string {
   // path가 없으면 빈 문자열 반환
   if (!path) return "";
 
+  // 유효하지 않은 URL 스킴 필터링 (figma:, file:, 등)
+  const invalidSchemes = ["figma:", "file:", "ftp:", "javascript:"];
+  const lowerPath = path.toLowerCase();
+  for (const scheme of invalidSchemes) {
+    if (lowerPath.startsWith(scheme)) {
+      return "";
+    }
+  }
+
   // data URL이면 그대로 반환 (FileReader로 생성된 미리보기)
   if (path.startsWith("data:")) {
     return path;
