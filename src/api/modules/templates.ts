@@ -276,13 +276,7 @@ const templates = {
       try {
         const { data } = await axiosInstance.patch<TemplateResponse>(
           `/templates/${id}`,
-          formData,
-          {
-            transformRequest: [(data) => data], // FormData를 그대로 전달 (axios 자동 변환 방지)
-            headers: {
-              "Content-Type": "multipart/form-data",
-            },
-          }
+          formData
         );
 
         console.log("\n======================================");

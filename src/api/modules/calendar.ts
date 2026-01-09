@@ -180,8 +180,7 @@ const calendar = {
       try {
         const { data } = await axiosInstance.patch<CalendarResponse>(
           `/calendars/${id}`,
-          updateData,
-          { withCredentials: false }
+          updateData
         );
 
         console.log("=== 캘린더 수정 성공 ===");
