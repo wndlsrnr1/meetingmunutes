@@ -1,8 +1,28 @@
+import { useState } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
+import { ChevronLeft, FileText, Loader2 } from "lucide-react";
 import { useAppSelector, useAppDispatch } from "../../../store/hooks";
 import { useLogout } from "../../../hooks/auth/useLogout";
+import { useTemplates } from "../../../hooks/templates/useTemplates";
+import { createMinutes } from "../../../api/modules/minutes";
 import { alert } from "../../../utils/alertService";
 import svgPaths from "../../../imports/svg-h6lknrexnx";
 import svgPathsProfile from "../../../imports/svg-tmpp8oqopu";
+
+interface TranscriptItem {
+  id: string;
+  speakerId: string;
+  speakerName: string;
+  text: string;
+  startTime: number;
+  endTime: number;
+}
+
+interface CreateMinutesRequest {
+  sessionId: number;
+  templateId: number;
+  meetingDateTime: string;
+}
 
 export default function TemplateSelectionPage() {
   const dispatch = useAppDispatch();
@@ -63,7 +83,7 @@ export default function TemplateSelectionPage() {
       console.log("  - templateId:", selectedTemplate.id);
       console.log("  - templateName:", selectedTemplate.name);
 
-      // 현재 시간을 ISO 8601 형식으로 생성
+      // 현재 시간을 ISO 8601 형식��로 생성
       const meetingDateTime = new Date().toISOString();
       console.log("  - meetingDateTime:", meetingDateTime);
 
@@ -97,7 +117,7 @@ export default function TemplateSelectionPage() {
         // 템플릿 로고 저장
         const templateStorageKey = `template-logo-${templateId}`;
         try {
-          // 이미 base64 데이터면 그대로 저장, 아니면 URL만 저장 (나중에 fetch 시도 가능)
+          // 이미 base64 데이터면 그대로 저장, 아니면 URL만 저장 (나���에 fetch 시도 가능)
           if (logoUrl.startsWith("data:")) {
             localStorage.setItem(templateStorageKey, logoUrl);
             console.log(
@@ -113,7 +133,7 @@ export default function TemplateSelectionPage() {
 
       await alert("회의록이 성공적으로 생성되었습니다.");
 
-      // 생성된 회의�� 상세 페이지로 이동
+      // 생성된 회의록 상세 페이지로 이동
       navigate(`/meeting/${minutesResponse.body.id}`, {
         replace: true,
       });
@@ -163,7 +183,7 @@ export default function TemplateSelectionPage() {
           <div className="w-6"></div>
         </div>
 
-        {/* AI 생 중 오버레이 */}
+        {/* AI 생성 중 오버레이 */}
         {isGenerating && (
           <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
             <div className="bg-white rounded-2xl p-8 max-w-sm mx-4 text-center">

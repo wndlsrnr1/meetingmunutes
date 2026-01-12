@@ -1,9 +1,12 @@
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { LogOut } from "lucide-react";
+import { LogOut, Info, HelpCircle, Edit, Save } from "lucide-react";
 import { useLogout } from "../../hooks/auth/useLogout";
 import { useAppSelector } from "../../store/hooks";
 import svgPaths from "../../imports/svg-mobkozatue";
 import svgPathsProfile from "../../imports/svg-tmpp8oqopu";
+
+type PromptType = "advanced" | "summary";
 
 export default function PromptsPage() {
   const navigate = useNavigate();
@@ -25,7 +28,7 @@ export default function PromptsPage() {
 1) 텍스트 교정 및 자연화
 - 각 STT에서는 진행자인 "Moderator"가 반드시 들어갑니다. #참가자에 없더라도 "Moderator"는 반드시 넣습니다.
 - 각 #발화의 #발화텍스트에서 음성 인식 오류, 맞춤법, 띄쓰기, 조사 오류를 교정합니다.
-- 문장은 자연스럽고 이해하기 쉽게 다듬되, **의미를 바꾸거나 요���하거나 생략하지 않습니다.**
+- 문장은 자연스럽고 이해하기 쉽게 다듬되, **의미를 바꾸거나 요약하거나 생략하지 않습니다.**
 - 브랜드, 고유명사, 제품명, 회사이름은 #코멘트 내용을 보고 최대한 정확하게 복원합니다.
 - #화자고유번호, 시간 정보 등 메타데이터는 절대 수정하지 않고 #발화텍스트 내용만 수정합니다.
 - 출력 시 각 #발화에 반드시 #화자고유번호 필드를 포함하고, 입력된 #화자고유번호 값을 그대로 유지합니다.
@@ -52,7 +55,7 @@ export default function PromptsPage() {
   - 같은 #화자고유번호라도 시간 순서상 다른 사람의 발화일 수 있습니다. 자기 소개 내용을 기준으로 화자를 매칭하세요.
 - 가능한 경우, 실명(예: "김민지", "송하")을 추론하여 그 #화자고유번호의 대표 이름으 사용합니다.
 - 실명을 확실히 알 수 없으 다음과 같이 일관된 역할 기반 이름을 부여합니다.
-- 같은 사람에 대해 다양한 호칭("김민지", "민지��", "김민지 연구원님")이 등장하면, #화자정보에 저장할 대표 #화자이름은 하나로 통합합니다. (예: "김민지")
+- 같은 사람에 대해 다양한 호칭("김민지", "민지", "김민지 연구원님")이 등장하면, #화자정보에 저장할 대표 #화자이름은 하나로 통합합니다. (예: "김민지")
 
 RULE
 - 새로운 인물을 만들지 마시고 #참가자 와 "Moderator"만 존재해야합니다.
@@ -71,7 +74,7 @@ RULE
 핵심 인사이트를 도출하는데, #비니스질문을 참고하세요
 #코멘트에 언급된 특별 고려사항이 있다면 반영해주세요.
 
-1. 각 #질문 별로 #전���본 전체를 읽고, 관련된 답변/논의/의견을 찾아 정리해라.
+1. 각 #질문 별로 #전사본 전체를 읽고, 관련된 답변/논의/의견을 찾아 정리해라.
 
 2. 인사이트는 아래 항목을 포함해라: 
 
