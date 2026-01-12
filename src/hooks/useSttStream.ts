@@ -4,9 +4,12 @@ import { float32ToInt16 } from "../utils/audio";
 type SttStatus = "idle" | "connecting" | "streaming" | "error";
 
 interface SttMessage {
-  type: "transcription";
-  text: string;
-  is_final: boolean;
+  type: "transcription" | "silence" | "connected" | "error";
+  text?: string;
+  is_final?: boolean;
+  is_flush?: boolean;
+  session_id?: string;
+  message?: string;
 }
 
 interface UseSttStreamResult {
@@ -16,6 +19,7 @@ interface UseSttStreamResult {
   errorMessage: string;
   start: () => Promise<void>;
   stop: () => void;
+  sendControl: (action: string) => void;
 }
 
 export function useSttStream(endpoint: string): UseSttStreamResult {
@@ -67,15 +71,37 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
     try {
       const data: SttMessage = JSON.parse(event.data);
       console.log("[stt] message", data);
-      if (data.type !== "transcription") return;
-
-      if (data.is_final) {
-        setTranscript((prev) => (prev ? `${prev}\n${data.text}` : data.text));
-        setPartialText("");
-        return;
+      
+      switch (data.type) {
+        case "connected":
+          console.log("[stt] Session ID:", data.session_id);
+          break;
+          
+        case "transcription":
+          if (data.is_final && data.text) {
+            // Append to final transcript with flush flag
+            const textWithFlush = data.is_flush ? `[FLUSH]${data.text}` : data.text;
+            setTranscript((prev) => (prev ? `${prev}\n${textWithFlush}` : textWithFlush));
+            setPartialText("");
+          } else if (data.text) {
+            // Show partial (ephemeral, will be overwritten)
+            setPartialText(data.text);
+          }
+          break;
+          
+        case "silence":
+          // Clear partial text on silence
+          setPartialText("");
+          break;
+          
+        case "error":
+          setStatus("error");
+          setErrorMessage(data.message || "서버 오류가 발생했습니다.");
+          break;
+          
+        default:
+          break;
       }
-
-      setPartialText(data.text);
     } catch (error) {
       setStatus("error");
       setErrorMessage("서버 응답을 읽지 못했습니다.");
@@ -145,6 +171,15 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
     cleanup();
   }, [cleanup]);
 
+  const sendControl = useCallback((action: string): void => {
+    if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
+      socketRef.current.send(JSON.stringify({
+        type: 'control',
+        action: action
+      }));
+    }
+  }, []);
+
   useEffect(() => {
     return () => {
       cleanup();
@@ -158,6 +193,7 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
     errorMessage,
     start,
     stop,
+    sendControl,
   };
 }
 

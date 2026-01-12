@@ -1,18 +1,17 @@
-import { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
-import { ChevronLeft, Pause, Play, Square } from "lucide-react";
-import { alert } from "../../../utils/alertService";
-import { useAppSelector, useAppDispatch } from "../../../store/hooks";
-import { deductMinutes } from "../../../store/slices/userSlice";
-import { uploadAudioFile } from "../../../api/modules/audio";
-import { convertSTT, getSTTStatus } from "../../../api/modules/stt";
-import svgPaths from "../../../imports/svg-240ti3z8qp";
+import { useState, useEffect, useRef, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Play } from 'lucide-react';
+import { alert } from '../../../utils/alertService';
+import { useAppSelector, useAppDispatch } from '../../../store/hooks';
+import { deductMinutes } from '../../../store/slices/userSlice';
+import { useSttStream } from '../../../hooks/useSttStream';
 
 interface TranscriptItem {
   speaker: string;
   speakerNumber: number;
   time: string;
   text: string;
+  isFlush?: boolean;
 }
 
 export default function RecordingPage() {
@@ -30,136 +29,116 @@ export default function RecordingPage() {
 
   const touchStartX = useRef(0);
   const touchEndX = useRef(0);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const animationFrameRef = useRef<number | null>(null);
-  const audioChunksRef = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const hasAttemptedStartRef = useRef(false);
 
   // 남은 이용시간 계산
-  const totalMinutes = user?.totalMinutes || 0;
+  // const totalMinutes = user?.totalMinutes || 0;
 
-  // 페이지 진입 시 이용시간 체크
-  useEffect(() => {
-    const checkTime = async () => {
-      // TODO: 테스트용으로 크레딧 체크 비활성화
-      // if (totalMinutes === 0) {
-      //   await alert('크레딧을 충전해주세요.');
-      //   navigate('/dashboard');
-      //   return;
-      // }
-    };
+  // // 페이지 진입 시 이용시간 체크
+  // // useEffect(() => {
+  // //   const checkTime = async () => {
+  // //     if (totalMinutes === 0) {
+  // //       await alert('크레딧을 충전해주세요.');
+  // //       navigate('/dashboard');
+  // //       return;
+  // //     }
+  // //   };
+    
+  //   checkTime();
+  // }, [totalMinutes, navigate]);
 
-    checkTime();
-  }, [totalMinutes, navigate]);
+  // WebSocket STT 엔드포인트 설정
+  const wsEndpoint = useMemo(
+    () => 'wss://dev.weble.or.kr/ws',
+    []
+  );
 
-  // Mock transcript data - 실시간 기록
-  const transcript: TranscriptItem[] = [
-    {
-      speaker: "참가자 1",
-      speakerNumber: 1,
-      time: "00:00:03",
-      text: "네 준비되었습니다.",
-    },
-    {
-      speaker: "참가자 2",
-      speakerNumber: 2,
-      time: "00:00:06",
-      text: "먼저 프로젝트 진행상황에 대해 논의하겠습니다.\n현재 개발 진행률은 어떻게 되나요?",
-    },
-    {
-      speaker: "참가자 3",
-      speakerNumber: 3,
-      time: "00:00:10",
-      text: "현재 70% 정도 완료되었습니다. 다음 주 월요일까지 베타 버전을 완성할 예정입니다.",
-    },
-    {
-      speaker: "참가자 2",
-      speakerNumber: 2,
-      time: "00:00:13",
-      text: "좋습니다. 그럼 다음 주 화요일 오후 2 베타 테스트 회의를 진행하도록 하겠습니다.",
-    },
-    {
-      speaker: "참가자 1",
-      speakerNumber: 1,
-      time: "00:00:17",
-      text: "UI 디자인도 이번 주 금요일까지 완료 예정입니다.",
-    },
-    {
-      speaker: "참가자 2",
-      speakerNumber: 2,
-      time: "00:00:20",
-      text: "감사합니다. 모두 수고하셨습니다.",
-    },
-    {
-      speaker: "참가자 1",
-      speakerNumber: 1,
-      time: "00:00:23",
-      text: "모두 수고하셨습니다.",
-    },
-    {
-      speaker: "참가자 3",
-      speakerNumber: 3,
-      time: "00:00:25",
-      text: "수고하셨습니다.",
-    },
-  ];
+  // WebSocket STT 스트림 훅 사용
+  const { status: wsStatus, transcript: wsTranscript, partialText, errorMessage, start: startWs, stop: stopWs, sendControl } = useSttStream(wsEndpoint);
 
-  // 시간 문자열을 초로 변환 (00:00:10 -> 10)
-  const timeToSeconds = (timeStr: string): number => {
-    const parts = timeStr.split(":");
-    if (parts.length === 3) {
-      // 시:분:초 형식
-      const hours = parseInt(parts[0], 10);
-      const minutes = parseInt(parts[1], 10);
-      const seconds = parseInt(parts[2], 10);
-      return hours * 3600 + minutes * 60 + seconds;
-    } else {
-      // 분:초 형식
-      const minutes = parseInt(parts[0], 10);
-      const seconds = parseInt(parts[1], 10);
-      return minutes * 60 + seconds;
-    }
+  // formatTime 함수 정의 (transcript 변환 전에 필요)
+  const formatTime = (seconds: number): string => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  // 현재 시간까지 ���시할 transcript 항목들 필터링
-  const visibleTranscript = hasStarted
-    ? transcript.filter((item) => {
-        const itemTime = timeToSeconds(item.time);
-        return itemTime <= recordingTime;
-      })
-    : [];
+  // WebSocket transcript를 TranscriptItem[] 형식으로 변환 (실시간 기록)
+  // 화자 식별(diarization)이 없으므로 "Unknown" 사용
+  const transcriptItemsRef = useRef<TranscriptItem[]>([]);
+  const lastTranscriptLengthRef = useRef<number>(0);
 
-  // 현재 발언자와 텍스트 (가장 최근 항목)
+  const transcript: TranscriptItem[] = useMemo(() => {
+    if (!wsTranscript) return transcriptItemsRef.current;
+
+    // WebSocket transcript는 줄바꿈으로 구분된 문장들
+    const sentences = wsTranscript.split('\n').filter((s: string) => s.trim());
+    
+    // 새로운 문장이 추가되었는지 확인
+    if (sentences.length > lastTranscriptLengthRef.current) {
+      const newSentences = sentences.slice(lastTranscriptLengthRef.current);
+      const newItems: TranscriptItem[] = newSentences.map((text: string) => {
+        const timeSeconds = recordingTime; // 현재 녹음 시간 사용
+        const isFlush = text.startsWith('[FLUSH]');
+        const cleanText = isFlush ? text.replace('[FLUSH]', '') : text;
+        
+        return {
+          speaker: 'Speaker', // Diarization 없음 - 나중에 추가 예정
+          speakerNumber: 1, // 기본값
+          time: formatTime(timeSeconds),
+          text: cleanText.trim(),
+          isFlush: isFlush,
+        };
+      });
+      
+      transcriptItemsRef.current = [...transcriptItemsRef.current, ...newItems];
+      lastTranscriptLengthRef.current = sentences.length;
+    }
+    
+    return transcriptItemsRef.current;
+  }, [wsTranscript, recordingTime]);
+
+  // 현재 시간까지 표시할 transcript 항목들 (WebSocket transcript 사용)
+  const visibleTranscript = hasStarted ? transcript : [];
+
+  // 현재 발언자와 텍스트 (WebSocket partialText는 별도로 표시)
   const currentTranscript = visibleTranscript[visibleTranscript.length - 1];
   const currentSpeaker = currentTranscript?.speaker || "";
   const currentText = currentTranscript?.text || "";
 
   // 타이머
   useEffect(() => {
-    if (!isPaused) {
+    if (!isPaused && hasStarted) {
       const timer = setInterval(() => {
         setRecordingTime((prev) => prev + 1);
       }, 1000);
       return () => clearInterval(timer);
     }
-  }, [isPaused]);
+  }, [isPaused, hasStarted]);
 
-  const formatTime = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
-  };
+  // WebSocket 상태를 isRecording과 동기화
+  useEffect(() => {
+    setIsRecording(wsStatus === 'streaming');
+    if (wsStatus === 'streaming' && !hasStarted) {
+      setHasStarted(true);
+      setIsPaused(false);
+    }
+    if (wsStatus === 'error' && errorMessage) {
+      alert(errorMessage);
+      setIsPaused(true);
+      setIsRecording(false);
+    }
+  }, [wsStatus, errorMessage, hasStarted]);
 
   const getSpeakerColor = (speakerNumber: number) => {
     switch (speakerNumber) {
       case 1:
         return "#0088FF";
       case 2:
-        return "#FF6B6B";
+        return "#FF5F57";
       case 3:
         return "#FFD43B";
       default:
@@ -167,209 +146,64 @@ export default function RecordingPage() {
     }
   };
 
-  const handleStopRecording = async () => {
-    // 녹음 시간 계산 및 차감 (초 단위 올림)
-    const elapsedMinutes = Math.ceil(recordingTime / 60);
-    if (elapsedMinutes > 0) {
-      dispatch(deductMinutes(elapsedMinutes));
-    }
+  const handleStopRecording = () => {
+    // Send control message to flush remaining audio
+    if (wsStatus === 'streaming') {
+      sendControl('stop');
+      
+      // Wait 500ms for final flush, then close
+      setTimeout(() => {
+        stopWs();
+        setIsRecording(false);
+        setIsPaused(true);
+        setHasStarted(false);
 
-    // MediaRecorder 종료 대기 (onstop 이벤트 처리)
-    const stopRecordingAndGetBlob = (): Promise<Blob | null> => {
-      return new Promise((resolve) => {
-        if (
-          !mediaRecorderRef.current ||
-          mediaRecorderRef.current.state === "inactive"
-        ) {
-          resolve(null);
-          return;
+        // 녹음 시간 계산 및 차감 (초 단위 올림)
+        const elapsedMinutes = Math.ceil(recordingTime / 60);
+        if (elapsedMinutes > 0 && user) {
+          dispatch(deductMinutes(elapsedMinutes));
         }
 
-        mediaRecorderRef.current.onstop = () => {
-          if (audioChunksRef.current.length > 0) {
-            const audioBlob = new Blob(audioChunksRef.current, {
-              type: "audio/webm",
-            });
-            resolve(audioBlob);
-          } else {
-            resolve(null);
-          }
-        };
-
-        mediaRecorderRef.current.stop();
-      });
-    };
-
-    try {
-      // 녹음 종료 및 Blob 생성
-      const audioBlob = await stopRecordingAndGetBlob();
-
-      // 리소스 정리
-      if (audioContextRef.current) {
-        audioContextRef.current.close();
-      }
-      if (animationFrameRef.current) {
-        cancelAnimationFrame(animationFrameRef.current);
-      }
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((track) => track.stop());
-      }
-
-      // 녹음된 텍스트 준비
-      const transcriptText = visibleTranscript
-        .map((item) => `${item.speaker}: ${item.text}`)
-        .join("\\n\\n");
-
-      console.log("");
-      console.log("🎙️".repeat(30));
-      console.log("🎙️ 녹음 종료 - 처리 시작");
-      console.log("🎙️".repeat(30));
-      console.log("  - transcript 항목 수:", visibleTranscript.length);
-      console.log("  - transcriptText 길이:", transcriptText.length);
-      console.log(
-        "  - audioBlob 크기:",
-        audioBlob ? (audioBlob.size / 1024 / 1024).toFixed(2) + " MB" : "null"
-      );
-
-      // 녹음된 오디오가 있으면 업로드하여 sessionId 받기
-      if (audioBlob && audioBlob.size > 0) {
-        console.log("");
-        console.log("📤 Step 1: 오디오 파일 업로드 시작...");
-
-        // Blob을 File로 변환
-        const audioFile = new File(
-          [audioBlob],
-          `recording-${Date.now()}.webm`,
-          { type: "audio/webm" }
-        );
-
-        console.log("📋 업로드할 파일 정보:");
-        console.log("  - 파일명:", audioFile.name);
-        console.log(
-          "  - 파일 크기:",
-          (audioFile.size / 1024 / 1024).toFixed(2),
-          "MB"
-        );
-        console.log("  - MIME 타입:", audioFile.type);
-        console.log("");
-
-        // Step 1: 오디오 업로드 (sessionId 없이 ��출 -> 새 세션 생성)
-        const uploadResponse = await uploadAudioFile(audioFile);
-
-        const sessionId = uploadResponse.body?.session?.id;
-
-        console.log("");
-        console.log("✅ Step 1 완료: 오디오 업로드 성공!");
-        console.log("  - sessionId:", sessionId);
-
-        if (!sessionId) {
-          throw new Error("세션 ID를 받지 못했습니다.");
+        // 리소스 정리
+        if (analyserRef.current) {
+          analyserRef.current = null;
+        }
+        if (animationFrameRef.current) {
+          cancelAnimationFrame(animationFrameRef.current);
+          animationFrameRef.current = null;
         }
 
-        // Step 2: STT 변환 요청
-        console.log("");
-        console.log("🎯 Step 2: STT 변환 요청 시작...");
+        // 녹음된 텍스트를 템플릿 선택 페이지로 전달
+        const transcriptText = visibleTranscript
+          .map(item => `${item.speaker}: ${item.text}`)
+          .join('\\n\\n');
 
-        try {
-          await convertSTT(sessionId);
-          console.log("✅ Step 2 완료: STT 변환 요청 성공 (비동기 처리 시작)");
-        } catch (sttError: any) {
-          console.error("⚠️ STT 변환 요청 실패:", sttError);
-          // STT 변환 실패해도 계속 진행 (폴링에서 확인)
-        }
-
-        // Step 3: STT 변환 상태 폴링
-        console.log("");
-        console.log("⏳ Step 3: STT 변환 완료 대기 중...");
-
-        let sttCompleted = false;
-        let sttError: string | undefined;
-        let transcriptItems: any[] = [];
-        let fullText = "";
-        const maxAttempts = 60; // 최대 60번 시도 (60초)
-        let attempts = 0;
-
-        while (!sttCompleted && attempts < maxAttempts) {
-          attempts++;
-
-          try {
-            const statusResponse = await getSTTStatus(sessionId);
-
-            if (statusResponse.body) {
-              // STT 완료됨
-              sttCompleted = true;
-              transcriptItems = statusResponse.body.transcript || [];
-              fullText =
-                statusResponse.body.fullText || statusResponse.body.text || "";
-
-              console.log("");
-              console.log("✅ Step 3 완료: STT 변환 성공!");
-              console.log("  - transcript 항목:", transcriptItems.length);
-              console.log("  - fullText 길이:", fullText.length);
-              break;
-            }
-          } catch (error: any) {
-            // 404 또는 다른 오류 = 아직 변환 중
-            if (attempts < maxAttempts) {
-              console.log(`  ⏳ 대기 중... (${attempts}/${maxAttempts})`);
-              await new Promise((resolve) => setTimeout(resolve, 1000)); // 1초 대기
-            } else {
-              sttError = "STT 변환 시간이 초과되었습니다.";
-              console.error("❌ STT 변환 타임아웃");
-            }
-          }
-        }
-
-        console.log("");
-        console.log("🎯 모든 단계 완료 - 템플릿 선택 페이지로 이동");
-        console.log("");
-
-        // 템플릿 선택 페이지로 이동
-        navigate("/meeting/template-selection", {
+        navigate('/meeting/template-selection', {
           state: {
-            transcript: sttCompleted ? transcriptItems : visibleTranscript, // STT 성공 시 실제 데이터, 실패 시 mock 데이터
-            transcriptText: sttCompleted ? fullText : transcriptText,
-            sessionId: sessionId, // 백엔드에서 받은 실제 sessionId 전달
-            sttError: sttError, // STT 오류가 있으면 전달
+            transcript: visibleTranscript,
+            transcriptText,
           },
         });
-      } else {
-        // 녹음된 오디오가 없는 경우 (에러 처리)
-        console.warn("⚠️ 녹음된 오디오가 없습니다.");
-        await alert("녹음된 오디오가 없습니다. 다시 시도해주세요.");
-        navigate("/dashboard");
-      }
-    } catch (error: any) {
-      console.error("");
-      console.error("❌ 녹음 처리 중 오류 발생:", error);
-      console.error("");
-
-      // 리소스 정리
-      if (audioContextRef.current) {
-        audioContextRef.current.close();
-      }
-      if (animationFrameRef.current) {
-        cancelAnimationFrame(animationFrameRef.current);
-      }
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((track) => track.stop());
-      }
-
-      const errorMessage =
-        error?.response?.data?.errorMessage ||
-        error?.message ||
-        "녹음 처리 중 오류가 발생했습니다.";
-      await alert(errorMessage + " 다시 시도해주세요.");
-      navigate("/dashboard");
+      }, 500);
+    } else {
+      // If not streaming, just cleanup
+      stopWs();
+      setIsRecording(false);
+      setIsPaused(true);
+      setHasStarted(false);
     }
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
-    touchStartX.current = e.touches[0].clientX;
+    if (e.touches[0]) {
+      touchStartX.current = e.touches[0].clientX;
+    }
   };
 
   const handleTouchMove = (e: React.TouchEvent) => {
-    touchEndX.current = e.touches[0].clientX;
+    if (e.touches[0]) {
+      touchEndX.current = e.touches[0].clientX;
+    }
   };
 
   const handleTouchEnd = () => {
@@ -384,84 +218,64 @@ export default function RecordingPage() {
     }
   };
 
-  // 생/시정지 버튼 클릭 시 녹음 시작 표시
+  // 생/시정지 버튼 클릭 시 녹음 시작 표시 (WebSocket 사용)
   const handlePlayPause = async () => {
     if (!hasStarted) {
       setHasStarted(true);
-      // 첫 시작 시 녹음 권한 요청 및 시작
+      setIsPaused(false);
+      // WebSocket STT 시작
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          audio: true,
-        });
-        streamRef.current = stream;
-
-        // AudioContext 설정
-        const audioContext = new AudioContext();
-        audioContextRef.current = audioContext;
-        const source = audioContext.createMediaStreamSource(stream);
-        const analyser = audioContext.createAnalyser();
-        analyser.fftSize = 256;
-        analyserRef.current = analyser;
-        source.connect(analyser);
-
-        // MediaRecorder 설정
-        const mediaRecorder = new MediaRecorder(stream);
-        mediaRecorderRef.current = mediaRecorder;
-
-        mediaRecorder.ondataavailable = (event) => {
-          if (event.data.size > 0) {
-            audioChunksRef.current.push(event.data);
-          }
-        };
-
-        mediaRecorder.start();
+        await startWs();
         setIsRecording(true);
-        setIsPaused(false);
+        
+        // AudioContext 설정 (파형 애니메이션용) - 별도 stream 필요
+        if (!audioContextRef.current) {
+          try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            streamRef.current = stream;
+            const audioContext = new AudioContext();
+            audioContextRef.current = audioContext;
+            const source = audioContext.createMediaStreamSource(stream);
+            const analyser = audioContext.createAnalyser();
+            analyser.fftSize = 256;
+            analyserRef.current = analyser;
+            source.connect(analyser);
+          } catch (audioError) {
+            // 파형 애니메이션 실패는 무시 (WebSocket은 계속 작동)
+            console.warn('파형 애니메이션 설정 실패:', audioError);
+          }
+        }
       } catch (error) {
-        await alert(
-          "마이크 권한이 필요합니다. 브라우저 설정에서 마이크 권한을 허용해주세요."
-        );
+        await alert(errorMessage || '마이크 권한이 필요합니다. 브라우저 설정에서 마이크 권한을 허용해주세요.');
+        setHasStarted(false);
+        setIsPaused(true);
+        setIsRecording(false);
         return;
       }
     } else {
       // 이미 시작된 경우 일시정지/재생
       if (isPaused) {
-        // 재개
-        if (
-          mediaRecorderRef.current &&
-          mediaRecorderRef.current.state === "paused"
-        ) {
-          mediaRecorderRef.current.resume();
-        }
-        if (
-          audioContextRef.current &&
-          audioContextRef.current.state === "suspended"
-        ) {
-          audioContextRef.current.resume();
+        // 재개 - WebSocket은 재개할 수 없으므로 다시 시작
+        setIsPaused(false);
+        try {
+          await startWs();
+          setIsRecording(true);
+        } catch (error) {
+          await alert(errorMessage || '녹음을 재개할 수 없습니다.');
         }
       } else {
-        // 일시정지
-        if (
-          mediaRecorderRef.current &&
-          mediaRecorderRef.current.state === "recording"
-        ) {
-          mediaRecorderRef.current.pause();
-        }
-        if (
-          audioContextRef.current &&
-          audioContextRef.current.state === "running"
-        ) {
-          audioContextRef.current.suspend();
-        }
+        // 일시정지 - WebSocket 중지
+        setIsPaused(true);
+        stopWs();
+        setIsRecording(false);
       }
-      setIsPaused(!isPaused);
     }
   };
 
-  // 파형 애니메이션 useEffect
+  // 파형 애니메이션 useEffect (WebSocket stream에서 audioContext 가져오기)
   useEffect(() => {
-    if (!analyserRef.current || isPaused || !hasStarted) {
-      // 일시정지 상태면 애니메이션 중지
+    // WebSocket이 streaming 상태일 때만 파형 애니메이션 시작
+    if (wsStatus !== 'streaming' || !analyserRef.current || isPaused) {
       if (animationFrameRef.current) {
         cancelAnimationFrame(animationFrameRef.current);
         animationFrameRef.current = null;
@@ -470,11 +284,13 @@ export default function RecordingPage() {
     }
 
     const analyser = analyserRef.current;
+    if (!analyser) return;
+
     const bufferLength = analyser.frequencyBinCount;
     const dataArray = new Uint8Array(bufferLength);
 
     const updateWaveform = () => {
-      if (!analyserRef.current || isPaused) {
+      if (!analyserRef.current || isPaused || wsStatus !== 'streaming') {
         return;
       }
 
@@ -486,7 +302,7 @@ export default function RecordingPage() {
 
       for (let i = 0; i < 50; i++) {
         const index = i * step;
-        const value = dataArray[index] / 255; // 0-1 사이 값으로 정규화
+        const value = (dataArray[index] ?? 0) / 255; // 0-1 사이 값으로 정규화
         newLevels.push(value);
       }
 
@@ -502,72 +318,29 @@ export default function RecordingPage() {
         animationFrameRef.current = null;
       }
     };
-  }, [isPaused, hasStarted]);
+  }, [isPaused, wsStatus]);
 
   // 컴포넌트 언마운트 시 소스 정리
   useEffect(() => {
     return () => {
-      if (
-        mediaRecorderRef.current &&
-        mediaRecorderRef.current.state !== "inactive"
-      ) {
-        mediaRecorderRef.current.stop();
-      }
+      // WebSocket 정리
+      stopWs();
+      
+      // 리소스 정리
       if (audioContextRef.current) {
         audioContextRef.current.close();
+        audioContextRef.current = null;
       }
       if (animationFrameRef.current) {
         cancelAnimationFrame(animationFrameRef.current);
+        animationFrameRef.current = null;
       }
       if (streamRef.current) {
-        streamRef.current.getTracks().forEach((track) => track.stop());
+        streamRef.current.getTracks().forEach(track => track.stop());
+        streamRef.current = null;
       }
     };
-  }, []);
-
-  const drawWaveform = () => {
-    if (!analyserRef.current || !canvasRef.current) return;
-
-    const canvas = canvasRef.current;
-    const canvasCtx = canvas.getContext("2d");
-    if (!canvasCtx) return;
-
-    const analyser = analyserRef.current;
-    const bufferLength = analyser.frequencyBinCount;
-    const dataArray = new Uint8Array(bufferLength);
-
-    const draw = () => {
-      animationFrameRef.current = requestAnimationFrame(draw);
-
-      analyser.getByteFrequencyData(dataArray);
-
-      canvasCtx.clearRect(0, 0, canvas.width, canvas.height);
-
-      const barCount = 60; // 막대 개수
-      const barWidth = canvas.width / barCount;
-      const maxBarHeight = canvas.height;
-
-      for (let i = 0; i < barCount; i++) {
-        // 주파수 데이터에서 샘플링
-        const dataIndex = Math.floor((i / barCount) * bufferLength);
-        const value = dataArray[dataIndex];
-
-        // 값을 0-1 범위로 정규화하고, 최소 높이 20% 유지
-        const normalizedValue = value / 255;
-        const minHeight = 0.2;
-        const barHeight =
-          maxBarHeight * (minHeight + normalizedValue * (1 - minHeight));
-
-        const x = i * barWidth;
-        const y = (maxBarHeight - barHeight) / 2; // 중앙 정렬
-
-        canvasCtx.fillStyle = "#0088FF";
-        canvasCtx.fillRect(x, y, barWidth - 2, barHeight);
-      }
-    };
-
-    draw();
-  };
+  }, [stopWs]);
 
   return (
     <div className="bg-[#f1f3f5] min-h-screen w-full relative overflow-x-hidden">
@@ -646,15 +419,26 @@ export default function RecordingPage() {
             /* Speaker Status View */
             <div className="flex flex-col items-center justify-center min-h-full">
               <div className="flex flex-col items-center justify-center text-center mb-[120px]">
-                {currentSpeaker ? (
+                {(currentSpeaker || partialText) ? (
                   <>
-                    <p className="font-['Pretendard:SemiBold',sans-serif] leading-[1.2] text-[#111] text-[22px] text-center text-nowrap mb-12">
-                      {currentSpeaker} 님이 말하고 있습니다.
-                    </p>
-                    <div className="max-w-[370px]">
-                      <p className="font-['Pretendard:Medium',sans-serif] leading-[1.2] not-italic text-[#111] text-[16px] text-center">
-                        {currentText}
+                    {currentSpeaker && (
+                      <p className="font-['Pretendard:SemiBold',sans-serif] leading-[1.2] text-[#111] text-[22px] text-center text-nowrap mb-12">
+                        {currentSpeaker} 님이 말하고 있습니다.
                       </p>
+                    )}
+                    <div className="max-w-[370px]">
+                      {/* Final text (black, permanent) */}
+                      {currentText && (
+                        <p className="font-['Pretendard:Medium',sans-serif] leading-[1.2] not-italic text-[#111] text-[16px] text-center mb-2">
+                          {currentText}
+                        </p>
+                      )}
+                      {/* Partial text (gray, italic, ephemeral) */}
+                      {partialText && (
+                        <p className="font-['Pretendard:Medium',sans-serif] leading-[1.2] italic text-[#868E96] text-[16px] text-center">
+                          {partialText}
+                        </p>
+                      )}
                     </div>
                   </>
                 ) : null}
@@ -663,6 +447,7 @@ export default function RecordingPage() {
           ) : (
             /* Transcript List View */
             <div className="flex flex-col gap-[12px] py-4 pb-20">
+              {/* Final Transcript (permanent, black) */}
               {visibleTranscript.map((item, index) => (
                 <div key={index} className="flex gap-[8px]">
                   <div
@@ -681,12 +466,37 @@ export default function RecordingPage() {
                     >
                       {item.speaker} {item.time}
                     </p>
-                    <p className="font-['Pretendard:Regular',sans-serif] text-[14px] text-[#111] leading-[1.4] whitespace-pre-line">
+                    <p 
+                      className="font-['Pretendard:Regular',sans-serif] text-[14px] text-[#111] leading-[1.4] whitespace-pre-line"
+                      style={{
+                        backgroundColor: item.isFlush ? '#ffffcc' : 'transparent',
+                        padding: item.isFlush ? '4px 8px' : '0',
+                        borderRadius: item.isFlush ? '4px' : '0',
+                      }}
+                    >
                       {item.text}
                     </p>
                   </div>
                 </div>
               ))}
+              
+              {/* Partial Transcript (ephemeral, gray, italic) */}
+              {partialText && (
+                <div className="flex gap-[8px] mt-2">
+                  <div
+                    className="w-[4px] rounded-full flex-shrink-0 self-stretch"
+                    style={{ backgroundColor: '#868E96' }}
+                  />
+                  <div className="flex-1">
+                    <p className="font-['SF_Pro:Regular',sans-serif] font-normal text-[9px] leading-[1.2] tracking-[-0.08px] mb-[4px] text-[#868E96]" style={{ fontVariationSettings: "'wdth' 100" }}>
+                      Unknown (임시)
+                    </p>
+                    <p className="font-['Pretendard:Regular',sans-serif] text-[14px] text-[#868E96] leading-[1.4] italic">
+                      {partialText}
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
