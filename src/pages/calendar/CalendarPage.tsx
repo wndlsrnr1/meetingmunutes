@@ -505,7 +505,7 @@ export default function CalendarPage() {
 
         {/* Events List - Scrollable Area */}
         <div className="flex-1 overflow-y-auto px-4 pb-4 mt-[20px]">
-          {isLoading ? (
+          {isLoading && calendars.length === 0 ? (
             <div className="text-center py-10 text-gray-500">로딩 중...</div>
           ) : filteredEvents.length === 0 ? (
             <div className="text-center py-10 text-gray-500">

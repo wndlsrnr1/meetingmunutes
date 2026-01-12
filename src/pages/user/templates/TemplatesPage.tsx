@@ -259,7 +259,7 @@ function templateFormReducer(
     case "UPDATE_SECTION": {
       const newSections = [...state.formData.sections];
       newSections[action.index] = {
-        ...newSections[action.index],
+        ...newSections[action.index] ,
         name: action.value,
       };
       return {
