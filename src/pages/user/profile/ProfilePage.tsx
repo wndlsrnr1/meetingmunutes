@@ -125,12 +125,20 @@ export default function ProfilePage() {
   }, [formEmail]);
 
   const onSubmit = (data: ProfileFormData) => {
+    console.log("ProfilePage - onSubmit 호출됨");
+    console.log("ProfilePage - 제출 데이터:", data);
+    console.log("ProfilePage - name:", data.name);
+    console.log("ProfilePage - phone:", data.phone);
+    console.log("ProfilePage - email:", data.email);
+
     updateProfile(data, {
       onSuccess: async (updatedUser) => {
+        console.log("ProfilePage - 프로필 업데이트 성공:", updatedUser);
         dispatch(updateUser(updatedUser));
         await alert("프로필이 저장되었습니다.");
       },
-      onError: async () => {
+      onError: async (error) => {
+        console.error("ProfilePage - 프로필 업데이트 실패:", error);
         await alert("프로필 저장에 실패했습니다.");
       },
     });
@@ -161,7 +169,7 @@ export default function ProfilePage() {
       onSuccess: () => {
         setShowPasswordModal(false);
         resetPassword();
-        alert("비밀번호가 변경되었습니다.");
+        alert("비밀���호가 변경되었습니다.");
       },
       onError: async () => {
         await alert("비밀번호 변경에 실패했습니다.");
@@ -329,8 +337,7 @@ export default function ProfilePage() {
           </label>
           <input
             type="text"
-            value={formName || ""}
-            onChange={(e) => setValue("name", e.target.value)}
+            {...register("name")}
             placeholder="홍길동"
             className="w-full h-[44px] px-[10px] py-[12px] rounded-[8px] border border-[#868e96] text-[14px] text-[#111] placeholder:text-[#868e96] focus:border-[#0088FF] focus:outline-none transition-colors bg-white tracking-[0.25px]"
           />
@@ -344,8 +351,7 @@ export default function ProfilePage() {
           <div className="relative">
             <input
               type="email"
-              value={formEmail || ""}
-              onChange={(e) => setValue("email", e.target.value)}
+              {...register("email")}
               placeholder="example@example.com"
               disabled
               className="w-full h-[44px] px-[10px] py-[12px] pr-10 rounded-[8px] border border-[#868e96] text-[14px] text-[#111] placeholder:text-[#868e96] bg-[#f8f9fa] cursor-not-allowed tracking-[0.25px]"
@@ -364,8 +370,7 @@ export default function ProfilePage() {
           </label>
           <input
             type="tel"
-            value={formPhone || ""}
-            onChange={(e) => setValue("phone", e.target.value)}
+            {...register("phone")}
             placeholder="010-0000-0000"
             className="w-full h-[44px] px-[10px] py-[12px] rounded-[8px] border border-[#868e96] text-[14px] text-[#111] placeholder:text-[#868e96] focus:border-[#0088FF] focus:outline-none transition-colors bg-white tracking-[0.25px]"
           />

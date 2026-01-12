@@ -99,11 +99,36 @@ const user = {
     unknown
   > => ({
     mutationFn: async (data) => {
-      const { data: result } = await axiosInstance.patch<User>(
-        "/users/me",
-        data
-      );
-      return result;
+      // 프론트엔드 User 타입을 백엔드 형식으로 변환
+      const backendData: any = {};
+
+      // name → username 매핑 (값이 있을 때만)
+      if (data.name && data.name.trim()) {
+        backendData.username = data.name.trim();
+      }
+
+      // phone 필드 (값이 있을 때만)
+      if (data.phone && data.phone.trim()) {
+        backendData.phone = data.phone.trim();
+      }
+
+      // profileImage 필드 (값이 있을 때만)
+      if (data.profileImage) {
+        backendData.profileImage = data.profileImage;
+      }
+
+      console.log("프로필 수정 요청 - 원본 데이터:", data);
+      console.log("프로필 수정 요청 - 백엔드 전송 데이터:", backendData);
+
+      // 최소한 username이나 phone 중 하나는 있어야 함
+      if (!backendData.username && !backendData.phone) {
+        throw new Error("이름 또는 전화번호 중 하나는 필수입니다.");
+      }
+
+      const { data: result } = await axiosInstance.patch<
+        ApiResponse<BackendUser>
+      >("/users/me", backendData);
+      return mapBackendUserToUser(result.body);
     },
   }),
 

@@ -1,15 +1,14 @@
-import { useNavigate } from 'react-router-dom';
-import { Clock, MessageSquare, LogOut } from 'lucide-react';
-import { useAppSelector } from '../../../store/hooks';
-import { useLogout } from '../../../hooks/auth/useLogout';
-import svgPaths from '../../../imports/svg-7p9jyejf2l';
-import svgPathsProfile from '../../../imports/svg-tmpp8oqopu';
-import logoImg from '@/assets/219813deda7d218c030e490612865690a2081f47.png';
+import { useNavigate } from "react-router-dom";
+import { Clock, MessageSquare, LogOut } from "lucide-react";
+import { useAppSelector } from "../../../store/hooks";
+import { useLogout } from "../../../hooks/auth/useLogout";
+import svgPaths from "../../../imports/svg-7p9jyejf2l";
+import svgPathsProfile from "../../../imports/svg-tmpp8oqopu";
 
 export default function CreditPage() {
   const navigate = useNavigate();
   const { mutate: logout } = useLogout();
-  const user = useAppSelector(state => state.user.currentUser);
+  const user = useAppSelector((state) => state.user.currentUser);
 
   // 현재 남은 이용시간 계산 (totalMinutes 기준)
   const totalMinutes = user?.totalMinutes || 0;
@@ -19,7 +18,7 @@ export default function CreditPage() {
   // 스토리지 구독 상태 계산
   const storageSubscription = user?.storageSubscription;
   const isStorageActive = storageSubscription?.isActive || false;
-  
+
   // 잔여일 수 계산
   const calculateRemainingDays = () => {
     if (!storageSubscription?.expiryDate) return 0;
@@ -39,26 +38,43 @@ export default function CreditPage() {
         <div className="flex items-center justify-between px-4 pt-4 pb-3">
           <button
             type="button"
-            onClick={() => navigate('/main')}
+            onClick={() => navigate("/main")}
             className="flex items-center"
           >
-            <img 
-              src={logoImg} 
-              alt="Core Meet Logo" 
+            <img
+              src="/coremeetlogo.png"
+              alt="Core Meet Logo"
               className="h-[50px] w-auto object-contain"
             />
           </button>
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => navigate('/profile')}
+              onClick={() => navigate("/profile")}
               className="w-6 h-6 flex items-center justify-center"
               aria-label="프로필"
             >
               <div className="w-6 h-6">
-                <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 24 24">
-                  <path d={svgPathsProfile.p82039c0} stroke="#111111" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-                  <path d={svgPathsProfile.p2c19cb00} stroke="#111111" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+                <svg
+                  className="block size-full"
+                  fill="none"
+                  preserveAspectRatio="none"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    d={svgPathsProfile.p82039c0}
+                    stroke="#111111"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                  />
+                  <path
+                    d={svgPathsProfile.p2c19cb00}
+                    stroke="#111111"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                  />
                 </svg>
               </div>
             </button>
@@ -80,7 +96,13 @@ export default function CreditPage() {
           </p>
 
           {/* 남은 이용시간 Card */}
-          <div className="rounded-[11px] p-5 mb-6" style={{ backgroundImage: "linear-gradient(92.764deg, rgb(0, 136, 255) 19.144%, rgb(79, 57, 246) 99.215%)" }}>
+          <div
+            className="rounded-[11px] p-5 mb-6"
+            style={{
+              backgroundImage:
+                "linear-gradient(92.764deg, rgb(0, 136, 255) 19.144%, rgb(79, 57, 246) 99.215%)",
+            }}
+          >
             <div className="flex items-center justify-between">
               <div>
                 <p className="font-['SF_Pro:Medium',sans-serif] text-[17px] text-white mb-3">
@@ -92,7 +114,7 @@ export default function CreditPage() {
               </div>
               <button
                 type="button"
-                onClick={() => navigate('/credit/purchase')}
+                onClick={() => navigate("/credit/purchase")}
                 className="bg-[rgba(17,17,17,0.1)] border-2 border-white rounded-full px-[17px] py-[6px] text-white font-['SF_Pro:Semibold',sans-serif] text-[14px]"
               >
                 충전
@@ -191,20 +213,59 @@ export default function CreditPage() {
 
           {/* Graph */}
           <div className="h-[160px] w-full">
-            <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 345.032 161">
+            <svg
+              className="block size-full"
+              fill="none"
+              preserveAspectRatio="none"
+              viewBox="0 0 345.032 161"
+            >
               <g>
-                <path d="M0.0318515 0.5H345.032" stroke="#0088FF" strokeDasharray="3 3" strokeOpacity="0.1" />
-                <path d="M0.0318515 40.5H345.032" stroke="#0088FF" strokeDasharray="3 3" strokeOpacity="0.1" />
-                <path d="M0.0318515 80.5H345.032" stroke="#0088FF" strokeDasharray="3 3" strokeOpacity="0.1" />
-                <path d="M0.0318515 120.5H345.032" stroke="#0088FF" strokeDasharray="3 3" strokeOpacity="0.1" />
-                <path d="M0.0318515 160.5H345.032" stroke="#0088FF" strokeOpacity="0.1" />
+                <path
+                  d="M0.0318515 0.5H345.032"
+                  stroke="#0088FF"
+                  strokeDasharray="3 3"
+                  strokeOpacity="0.1"
+                />
+                <path
+                  d="M0.0318515 40.5H345.032"
+                  stroke="#0088FF"
+                  strokeDasharray="3 3"
+                  strokeOpacity="0.1"
+                />
+                <path
+                  d="M0.0318515 80.5H345.032"
+                  stroke="#0088FF"
+                  strokeDasharray="3 3"
+                  strokeOpacity="0.1"
+                />
+                <path
+                  d="M0.0318515 120.5H345.032"
+                  stroke="#0088FF"
+                  strokeDasharray="3 3"
+                  strokeOpacity="0.1"
+                />
+                <path
+                  d="M0.0318515 160.5H345.032"
+                  stroke="#0088FF"
+                  strokeOpacity="0.1"
+                />
                 <g>
-                  <path d={svgPaths.p127ef360} fill="url(#paint0_linear_2195_2918)" />
+                  <path
+                    d={svgPaths.p127ef360}
+                    fill="url(#paint0_linear_2195_2918)"
+                  />
                   <path d={svgPaths.p234cac00} stroke="#0088FF" />
                 </g>
               </g>
               <defs>
-                <linearGradient gradientUnits="userSpaceOnUse" id="paint0_linear_2195_2918" x1="175.558" x2="175.558" y1="160.501" y2="19.5009">
+                <linearGradient
+                  gradientUnits="userSpaceOnUse"
+                  id="paint0_linear_2195_2918"
+                  x1="175.558"
+                  x2="175.558"
+                  y1="160.501"
+                  y2="19.5009"
+                >
                   <stop stopColor="#0088FF" stopOpacity="0" />
                   <stop offset="1" stopColor="#0088FF" stopOpacity="0.2" />
                 </linearGradient>

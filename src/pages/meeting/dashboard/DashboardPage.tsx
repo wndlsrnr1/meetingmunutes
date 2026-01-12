@@ -490,17 +490,19 @@ export default function DashboardPage() {
 
   // 녹음 시작 핸들러
   const handleStartRecording = () => {
-    if (!checkRemainingTime()) {
-      return;
-    }
+    // TODO: 테스트용으로 크레딧 체크 비활성화
+    // if (!checkRemainingTime()) {
+    //   return;
+    // }
     navigate("/recording");
   };
 
-  // 새 의 생 핸들러
+  // 새 회의 생성 핸들러
   const handleNewMeeting = () => {
-    if (!checkRemainingTime()) {
-      return;
-    }
+    // TODO: 테스트용으로 크레딧 체크 비활성화
+    // if (!checkRemainingTime()) {
+    //   return;
+    // }
     navigate("/recording");
   };
 
@@ -1823,13 +1825,14 @@ export default function DashboardPage() {
               <button
                 type="button"
                 onClick={() => {
-                  if (!isStorageActive) {
-                    setShowStorageAlert(true);
-                    setIsMenuFabOpen(false);
-                  } else {
-                    navigate("/storage");
-                    setIsMenuFabOpen(false);
-                  }
+                  // TODO: 테스트용으로 스토리지 활성화 체크 비활성화
+                  // if (!isStorageActive) {
+                  //   setShowStorageAlert(true);
+                  //   setIsMenuFabOpen(false);
+                  // } else {
+                  navigate("/storage");
+                  setIsMenuFabOpen(false);
+                  // }
                 }}
                 className="flex items-center gap-[15px] hover:opacity-70 transition-opacity"
               >

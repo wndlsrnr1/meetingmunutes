@@ -1,10 +1,10 @@
-import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, Pause, Play, Square } from 'lucide-react';
-import { alert } from '../../../utils/alertService';
-import { useAppSelector, useAppDispatch } from '../../../store/hooks';
-import { deductMinutes } from '../../../store/slices/userSlice';
-import svgPaths from '../../../imports/svg-240ti3z8qp';
+import { useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
+import { ChevronLeft, Pause, Play, Square } from "lucide-react";
+import { alert } from "../../../utils/alertService";
+import { useAppSelector, useAppDispatch } from "../../../store/hooks";
+import { deductMinutes } from "../../../store/slices/userSlice";
+import svgPaths from "../../../imports/svg-240ti3z8qp";
 
 interface TranscriptItem {
   speaker: string;
@@ -15,15 +15,17 @@ interface TranscriptItem {
 
 export default function RecordingPage() {
   const navigate = useNavigate();
-  const user = useAppSelector(state => state.user.currentUser);
+  const user = useAppSelector((state) => state.user.currentUser);
   const dispatch = useAppDispatch();
   const [isPaused, setIsPaused] = useState(true); // 초기에는 일시정지 상태
   const [recordingTime, setRecordingTime] = useState(0); // 00:00부터 시작
-  const [currentView, setCurrentView] = useState<'speaker' | 'transcript'>('speaker');
+  const [currentView, setCurrentView] = useState<"speaker" | "transcript">(
+    "speaker"
+  );
   const [hasStarted, setHasStarted] = useState(false); // 녹음 시작 여부
   const [isRecording, setIsRecording] = useState(false); // 실제 녹음 중 여부
   const [audioLevels, setAudioLevels] = useState<number[]>(Array(50).fill(0)); // 파형 레벨
-  
+
   const touchStartX = useRef(0);
   const touchEndX = useRef(0);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -33,6 +35,7 @@ export default function RecordingPage() {
   const audioChunksRef = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const hasAttemptedStartRef = useRef(false);
 
   // 남은 이용시간 계산
   const totalMinutes = user?.totalMinutes || 0;
@@ -40,31 +43,72 @@ export default function RecordingPage() {
   // 페이지 진입 시 이용시간 체크
   useEffect(() => {
     const checkTime = async () => {
-      if (totalMinutes === 0) {
-        await alert('크레딧을 충전해주세요.');
-        navigate('/dashboard');
-        return;
-      }
+      // TODO: 테스트용으로 크레딧 체크 비활성화
+      // if (totalMinutes === 0) {
+      //   await alert('크레딧을 충전해주세요.');
+      //   navigate('/dashboard');
+      //   return;
+      // }
     };
-    
+
     checkTime();
   }, [totalMinutes, navigate]);
 
   // Mock transcript data - 실시간 기록
   const transcript: TranscriptItem[] = [
-    { speaker: '참가자 1', speakerNumber: 1, time: '00:00:03', text: '네 준비되었습니다.' },
-    { speaker: '참가자 2', speakerNumber: 2, time: '00:00:06', text: '먼저 프로젝트 진행상황에 대해 논의하겠습니다.\n현재 개발 진행률은 어떻게 되나요?' },
-    { speaker: '참가자 3', speakerNumber: 3, time: '00:00:10', text: '현재 70% 정도 완료되었습니다. 다음 주 월요일까지 베타 버전을 완성할 예정입니다.' },
-    { speaker: '참가자 2', speakerNumber: 2, time: '00:00:13', text: '좋습니다. 그럼 다음 주 화요일 오후 2��� 베타 테스트 회의를 진행하도록 하겠습니다.' },
-    { speaker: '참가자 1', speakerNumber: 1, time: '00:00:17', text: 'UI 디자인도 이번 주 금요일까지 완료 예정입니다.' },
-    { speaker: '참가자 2', speakerNumber: 2, time: '00:00:20', text: '감사합니다. 모두 수고하셨습니다.' },
-    { speaker: '참가자 1', speakerNumber: 1, time: '00:00:23', text: '모두 수고하셨습니다.' },
-    { speaker: '참가자 3', speakerNumber: 3, time: '00:00:25', text: '수고하셨습니다.' },
+    {
+      speaker: "참가자 1",
+      speakerNumber: 1,
+      time: "00:00:03",
+      text: "네 준비되었습니다.",
+    },
+    {
+      speaker: "참가자 2",
+      speakerNumber: 2,
+      time: "00:00:06",
+      text: "먼저 프로젝트 진행상황에 대해 논의하겠습니다.\n현재 개발 진행률은 어떻게 되나요?",
+    },
+    {
+      speaker: "참가자 3",
+      speakerNumber: 3,
+      time: "00:00:10",
+      text: "현재 70% 정도 완료되었습니다. 다음 주 월요일까지 베타 버전을 완성할 예정입니다.",
+    },
+    {
+      speaker: "참가자 2",
+      speakerNumber: 2,
+      time: "00:00:13",
+      text: "좋습니다. 그럼 다음 주 화요일 오후 2 베타 테스트 회의를 진행하도록 하겠습니다.",
+    },
+    {
+      speaker: "참가자 1",
+      speakerNumber: 1,
+      time: "00:00:17",
+      text: "UI 디자인도 이번 주 금요일까지 완료 예정입니다.",
+    },
+    {
+      speaker: "참가자 2",
+      speakerNumber: 2,
+      time: "00:00:20",
+      text: "감사합니다. 모두 수고하셨습니다.",
+    },
+    {
+      speaker: "참가자 1",
+      speakerNumber: 1,
+      time: "00:00:23",
+      text: "모두 수고하셨습니다.",
+    },
+    {
+      speaker: "참가자 3",
+      speakerNumber: 3,
+      time: "00:00:25",
+      text: "수고하셨습니다.",
+    },
   ];
 
   // 시간 문자열을 초로 변환 (00:00:10 -> 10)
   const timeToSeconds = (timeStr: string): number => {
-    const parts = timeStr.split(':');
+    const parts = timeStr.split(":");
     if (parts.length === 3) {
       // 시:분:초 형식
       const hours = parseInt(parts[0], 10);
@@ -80,15 +124,17 @@ export default function RecordingPage() {
   };
 
   // 현재 시간까지 표시할 transcript 항목들 필터링
-  const visibleTranscript = hasStarted ? transcript.filter(item => {
-    const itemTime = timeToSeconds(item.time);
-    return itemTime <= recordingTime;
-  }) : [];
+  const visibleTranscript = hasStarted
+    ? transcript.filter((item) => {
+        const itemTime = timeToSeconds(item.time);
+        return itemTime <= recordingTime;
+      })
+    : [];
 
-  // 현재 발언자와 텍스트 (가장 ��까운 항목)
+  // 현재 발언자와 텍스트 (가장 까운 항목)
   const currentTranscript = visibleTranscript[visibleTranscript.length - 1];
-  const currentSpeaker = currentTranscript?.speaker || '';
-  const currentText = currentTranscript?.text || '';
+  const currentSpeaker = currentTranscript?.speaker || "";
+  const currentText = currentTranscript?.text || "";
 
   // 타이머
   useEffect(() => {
@@ -103,15 +149,19 @@ export default function RecordingPage() {
   const formatTime = (seconds: number) => {
     const mins = Math.floor(seconds / 60);
     const secs = seconds % 60;
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+    return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
   };
 
   const getSpeakerColor = (speakerNumber: number) => {
     switch (speakerNumber) {
-      case 1: return '#0088FF';
-      case 2: return '#FF6B6B';
-      case 3: return '#FFD43B';
-      default: return '#868E96';
+      case 1:
+        return "#0088FF";
+      case 2:
+        return "#FF6B6B";
+      case 3:
+        return "#FFD43B";
+      default:
+        return "#868E96";
     }
   };
 
@@ -123,7 +173,10 @@ export default function RecordingPage() {
     }
 
     // 녹음 종료 및 리소스 정리
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+    if (
+      mediaRecorderRef.current &&
+      mediaRecorderRef.current.state !== "inactive"
+    ) {
       mediaRecorderRef.current.stop();
     }
     if (audioContextRef.current) {
@@ -133,16 +186,16 @@ export default function RecordingPage() {
       cancelAnimationFrame(animationFrameRef.current);
     }
     if (streamRef.current) {
-      streamRef.current.getTracks().forEach(track => track.stop());
+      streamRef.current.getTracks().forEach((track) => track.stop());
     }
 
     // 녹음된 텍스트를 템플릿 선택 페이지로 전달
     const transcriptText = visibleTranscript
-      .map(item => `${item.speaker}: ${item.text}`)
-      .join('\\n\\n');
+      .map((item) => `${item.speaker}: ${item.text}`)
+      .join("\\n\\n");
 
     // Navigate to template selection page with transcript data
-    navigate('/meeting/template-selection', {
+    navigate("/meeting/template-selection", {
       state: {
         transcript: visibleTranscript,
         transcriptText,
@@ -161,12 +214,12 @@ export default function RecordingPage() {
   const handleTouchEnd = () => {
     if (touchStartX.current - touchEndX.current > 50) {
       // 왼쪽로 스와이프 -> transcript view
-      setCurrentView('transcript');
+      setCurrentView("transcript");
     }
-    
+
     if (touchEndX.current - touchStartX.current > 50) {
       // 오른쪽으로 스와이프 -> speaker view
-      setCurrentView('speaker');
+      setCurrentView("speaker");
     }
   };
 
@@ -176,9 +229,11 @@ export default function RecordingPage() {
       setHasStarted(true);
       // 첫 시작 시 녹음 권한 요청 및 시작
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: true,
+        });
         streamRef.current = stream;
-        
+
         // AudioContext 설정
         const audioContext = new AudioContext();
         audioContextRef.current = audioContext;
@@ -191,36 +246,50 @@ export default function RecordingPage() {
         // MediaRecorder 설정
         const mediaRecorder = new MediaRecorder(stream);
         mediaRecorderRef.current = mediaRecorder;
-        
+
         mediaRecorder.ondataavailable = (event) => {
           if (event.data.size > 0) {
             audioChunksRef.current.push(event.data);
           }
         };
-        
+
         mediaRecorder.start();
         setIsRecording(true);
         setIsPaused(false);
       } catch (error) {
-        await alert('마이크 권한이 필요합니다. 브라우저 설정에서 마이크 권한을 허용해주세요.');
+        await alert(
+          "마이크 권한이 필요합니다. 브라우저 설정에서 마이크 권한을 허용해주세요."
+        );
         return;
       }
     } else {
       // 이미 시작된 경우 일시정지/재생
       if (isPaused) {
         // 재개
-        if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'paused') {
+        if (
+          mediaRecorderRef.current &&
+          mediaRecorderRef.current.state === "paused"
+        ) {
           mediaRecorderRef.current.resume();
         }
-        if (audioContextRef.current && audioContextRef.current.state === 'suspended') {
+        if (
+          audioContextRef.current &&
+          audioContextRef.current.state === "suspended"
+        ) {
           audioContextRef.current.resume();
         }
       } else {
         // 일시정지
-        if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+        if (
+          mediaRecorderRef.current &&
+          mediaRecorderRef.current.state === "recording"
+        ) {
           mediaRecorderRef.current.pause();
         }
-        if (audioContextRef.current && audioContextRef.current.state === 'running') {
+        if (
+          audioContextRef.current &&
+          audioContextRef.current.state === "running"
+        ) {
           audioContextRef.current.suspend();
         }
       }
@@ -247,23 +316,23 @@ export default function RecordingPage() {
       if (!analyserRef.current || isPaused) {
         return;
       }
-      
+
       analyserRef.current.getByteFrequencyData(dataArray);
-      
+
       // 50개의 막대로 샘플링
       const newLevels: number[] = [];
       const step = Math.floor(bufferLength / 50);
-      
+
       for (let i = 0; i < 50; i++) {
         const index = i * step;
         const value = dataArray[index] / 255; // 0-1 사이 값으로 정규화
         newLevels.push(value);
       }
-      
+
       setAudioLevels(newLevels);
       animationFrameRef.current = requestAnimationFrame(updateWaveform);
     };
-    
+
     updateWaveform();
 
     return () => {
@@ -277,7 +346,10 @@ export default function RecordingPage() {
   // 컴포넌트 언마운트 시 소스 정리
   useEffect(() => {
     return () => {
-      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      if (
+        mediaRecorderRef.current &&
+        mediaRecorderRef.current.state !== "inactive"
+      ) {
         mediaRecorderRef.current.stop();
       }
       if (audioContextRef.current) {
@@ -287,7 +359,7 @@ export default function RecordingPage() {
         cancelAnimationFrame(animationFrameRef.current);
       }
       if (streamRef.current) {
-        streamRef.current.getTracks().forEach(track => track.stop());
+        streamRef.current.getTracks().forEach((track) => track.stop());
       }
     };
   }, []);
@@ -296,7 +368,7 @@ export default function RecordingPage() {
     if (!analyserRef.current || !canvasRef.current) return;
 
     const canvas = canvasRef.current;
-    const canvasCtx = canvas.getContext('2d');
+    const canvasCtx = canvas.getContext("2d");
     if (!canvasCtx) return;
 
     const analyser = analyserRef.current;
@@ -318,16 +390,17 @@ export default function RecordingPage() {
         // 주파수 데이터에서 샘플링
         const dataIndex = Math.floor((i / barCount) * bufferLength);
         const value = dataArray[dataIndex];
-        
+
         // 값을 0-1 범위로 정규화하고, 최소 높이 20% 유지
         const normalizedValue = value / 255;
         const minHeight = 0.2;
-        const barHeight = maxBarHeight * (minHeight + normalizedValue * (1 - minHeight));
+        const barHeight =
+          maxBarHeight * (minHeight + normalizedValue * (1 - minHeight));
 
         const x = i * barWidth;
         const y = (maxBarHeight - barHeight) / 2; // 중앙 정렬
 
-        canvasCtx.fillStyle = '#0088FF';
+        canvasCtx.fillStyle = "#0088FF";
         canvasCtx.fillRect(x, y, barWidth - 2, barHeight);
       }
     };
@@ -345,11 +418,14 @@ export default function RecordingPage() {
             <div className="bg-white content-stretch flex gap-[12px] h-[44px] items-center justify-center min-w-[44px] mix-blend-multiply px-[2px] py-0 relative rounded-[296px] shrink-0">
               <button
                 type="button"
-                onClick={() => navigate('/dashboard')}
+                onClick={() => navigate("/dashboard")}
                 className="content-stretch flex h-[36px] items-center justify-center min-w-[36px] px-[8px] py-0 relative rounded-[100px] shrink-0"
                 aria-label="뒤로가기"
               >
-                <div className="flex flex-col font-['SF_Pro:Medium',sans-serif] font-[510] justify-center leading-[0] relative shrink-0 text-[#404040] text-[17px] text-center text-nowrap" style={{ fontVariationSettings: "'wdth' 100" }}>
+                <div
+                  className="flex flex-col font-['SF_Pro:Medium',sans-serif] font-[510] justify-center leading-[0] relative shrink-0 text-[#404040] text-[17px] text-center text-nowrap"
+                  style={{ fontVariationSettings: "'wdth' 100" }}
+                >
                   <p className="leading-[normal]">􀯶</p>
                 </div>
               </button>
@@ -358,7 +434,10 @@ export default function RecordingPage() {
 
           {/* Title */}
           <div className="absolute content-stretch flex items-center justify-center left-1/2 top-[13px] translate-x-[-50%]">
-            <p className="font-['SF_Pro:Semibold',sans-serif] font-[590] leading-[22px] relative shrink-0 text-[#333] text-[17px] text-center text-nowrap tracking-[-0.43px]" style={{ fontVariationSettings: "'wdth' 100" }}>
+            <p
+              className="font-['SF_Pro:Semibold',sans-serif] font-[590] leading-[22px] relative shrink-0 text-[#333] text-[17px] text-center text-nowrap tracking-[-0.43px]"
+              style={{ fontVariationSettings: "'wdth' 100" }}
+            >
               음성 기록
             </p>
           </div>
@@ -369,17 +448,19 @@ export default function RecordingPage() {
           <div className="absolute content-stretch flex gap-[8px] items-center justify-center left-1/2 px-[12px] py-[8px] rounded-[50px] top-1/2 translate-x-[-50%] translate-y-[-50%]">
             <button
               type="button"
-              onClick={() => setCurrentView('speaker')}
+              onClick={() => setCurrentView("speaker")}
               className={`rounded-[50px] shrink-0 size-[8px] transition-opacity ${
-                currentView === 'speaker' ? 'bg-black' : 'bg-black opacity-30'
+                currentView === "speaker" ? "bg-black" : "bg-black opacity-30"
               }`}
               aria-label="현재 발언자 보기"
             />
             <button
               type="button"
-              onClick={() => setCurrentView('transcript')}
+              onClick={() => setCurrentView("transcript")}
               className={`rounded-[50px] shrink-0 size-[8px] transition-opacity ${
-                currentView === 'transcript' ? 'bg-black' : 'bg-black opacity-30'
+                currentView === "transcript"
+                  ? "bg-black"
+                  : "bg-black opacity-30"
               }`}
               aria-label="전체 기록 보기"
             />
@@ -387,7 +468,12 @@ export default function RecordingPage() {
         </div>
 
         {/* Content Area */}
-        <div className="absolute left-0 right-0 top-[170px] bottom-[198px] overflow-y-auto px-4" onTouchStart={handleTouchStart} onTouchMove={handleTouchMove} onTouchEnd={handleTouchEnd}>
+        <div
+          className="absolute left-0 right-0 top-[170px] bottom-[198px] overflow-y-auto px-4"
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+        >
           {!hasStarted ? (
             /* 녹음 시작 전 안내 문구 */
             <div className="flex items-center justify-center min-h-full">
@@ -395,7 +481,7 @@ export default function RecordingPage() {
                 실행버튼을 눌러 녹음을 시작해주세요
               </p>
             </div>
-          ) : currentView === 'speaker' ? (
+          ) : currentView === "speaker" ? (
             /* Speaker Status View */
             <div className="flex flex-col items-center justify-center min-h-full">
               <div className="flex flex-col items-center justify-center text-center mb-[120px]">
@@ -420,10 +506,18 @@ export default function RecordingPage() {
                 <div key={index} className="flex gap-[8px]">
                   <div
                     className="w-[4px] rounded-full flex-shrink-0 self-stretch"
-                    style={{ backgroundColor: getSpeakerColor(item.speakerNumber) }}
+                    style={{
+                      backgroundColor: getSpeakerColor(item.speakerNumber),
+                    }}
                   />
                   <div className="flex-1">
-                    <p className="font-['SF_Pro:Regular',sans-serif] font-normal text-[9px] leading-[1.2] tracking-[-0.08px] mb-[4px]" style={{ fontVariationSettings: "'wdth' 100", color: getSpeakerColor(item.speakerNumber) }}>
+                    <p
+                      className="font-['SF_Pro:Regular',sans-serif] font-normal text-[9px] leading-[1.2] tracking-[-0.08px] mb-[4px]"
+                      style={{
+                        fontVariationSettings: "'wdth' 100",
+                        color: getSpeakerColor(item.speakerNumber),
+                      }}
+                    >
                       {item.speaker} {item.time}
                     </p>
                     <p className="font-['Pretendard:Regular',sans-serif] text-[14px] text-[#111] leading-[1.4] whitespace-pre-line">
@@ -443,16 +537,16 @@ export default function RecordingPage() {
             {audioLevels.map((level, index) => {
               const minHeight = 4; // 최소 높이
               const maxHeight = 58; // 최대 높이
-              const height = minHeight + (level * (maxHeight - minHeight));
-              
+              const height = minHeight + level * (maxHeight - minHeight);
+
               return (
                 <div
                   key={index}
                   className="bg-[#0088FF] rounded-full flex-1 transition-all duration-75"
-                  style={{ 
+                  style={{
                     height: `${height}px`,
-                    minWidth: '2px',
-                    maxWidth: '8px'
+                    minWidth: "2px",
+                    maxWidth: "8px",
                   }}
                 />
               );
@@ -460,7 +554,10 @@ export default function RecordingPage() {
           </div>
 
           {/* Timer */}
-          <p className="absolute font-['SF_Pro:Semibold',sans-serif] font-[590] leading-[22px] left-1/2 text-[#111] text-[28px] text-center text-nowrap top-[67px] tracking-[-0.43px] translate-x-[-50%]" style={{ fontVariationSettings: "'wdth' 100" }}>
+          <p
+            className="absolute font-['SF_Pro:Semibold',sans-serif] font-[590] leading-[22px] left-1/2 text-[#111] text-[28px] text-center text-nowrap top-[67px] tracking-[-0.43px] translate-x-[-50%]"
+            style={{ fontVariationSettings: "'wdth' 100" }}
+          >
             {formatTime(recordingTime)}
           </p>
 
@@ -481,15 +578,34 @@ export default function RecordingPage() {
               type="button"
               onClick={handlePlayPause}
               className="absolute left-1/2 -translate-x-[calc(50%+10px)] flex items-center justify-center w-[130px] h-[52px] bg-white rounded-[1000px] shadow-[0px_0px_0px_1px_rgba(0,0,0,0.04),0px_2px_4px_0px_rgba(0,0,0,0.08)]"
-              aria-label={isPaused ? '재생' : '일시정지'}
+              aria-label={isPaused ? "재생" : "일시정지"}
             >
               {isPaused ? (
                 <Play className="w-6 h-6 text-[#0088FF] fill-[#0088FF]" />
               ) : (
                 <div className="relative shrink-0 size-[24px]">
-                  <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 24 24">
-                    <path d="M10 4H6V20H10V4Z" fill="#0088FF" stroke="#0088FF" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-                    <path d="M18 4H14V20H18V4Z" fill="#0088FF" stroke="#0088FF" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+                  <svg
+                    className="block size-full"
+                    fill="none"
+                    preserveAspectRatio="none"
+                    viewBox="0 0 24 24"
+                  >
+                    <path
+                      d="M10 4H6V20H10V4Z"
+                      fill="#0088FF"
+                      stroke="#0088FF"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="2"
+                    />
+                    <path
+                      d="M18 4H14V20H18V4Z"
+                      fill="#0088FF"
+                      stroke="#0088FF"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="2"
+                    />
                   </svg>
                 </div>
               )}

@@ -4,6 +4,7 @@ import templates from "./modules/templates";
 import user from "./modules/user";
 import meetings from "./modules/meetings";
 import minutes from "./modules/minutes";
+import payment from "./modules/payments";
 
 const $axios = {
   accounts,
@@ -12,6 +13,7 @@ const $axios = {
   user,
   meetings,
   minutes,
+  payment,
 };
 
 export default $axios;

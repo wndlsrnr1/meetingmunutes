@@ -1,25 +1,11 @@
-import { useState } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
-import { ChevronLeft, FileText, Loader2, LogOut } from "lucide-react";
-import { useTemplates } from "../../../hooks/templates/useTemplates";
+import { useAppSelector, useAppDispatch } from "../../../store/hooks";
 import { useLogout } from "../../../hooks/auth/useLogout";
-import {
-  createMinutes,
-  CreateMinutesRequest,
-} from "../../../api/modules/minutes";
 import { alert } from "../../../utils/alertService";
-import svgPaths from "../../../imports/svg-7p9jyejf2l";
+import svgPaths from "../../../imports/svg-h6lknrexnx";
 import svgPathsProfile from "../../../imports/svg-tmpp8oqopu";
-import logoImg from "figma:asset/219813deda7d218c030e490612865690a2081f47.png";
-
-interface TranscriptItem {
-  speaker: string;
-  speakerNumber: number;
-  time: string;
-  text: string;
-}
 
 export default function TemplateSelectionPage() {
+  const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const location = useLocation();
   const { mutate: logout } = useLogout();
@@ -127,7 +113,7 @@ export default function TemplateSelectionPage() {
 
       await alert("회의록이 성공적으로 생성되었습니다.");
 
-      // 생성된 회의록 상세 페이지로 이동
+      // 생성된 회의�� 상세 페이지로 이동
       navigate(`/meeting/${minutesResponse.body.id}`, {
         replace: true,
       });

@@ -1,15 +1,14 @@
-import { useNavigate } from 'react-router-dom';
-import { User, ChevronRight, LogOut } from 'lucide-react';
-import { useAppSelector } from '../../../store/hooks';
-import { useLogout } from '../../../hooks/auth/useLogout';
-import svgPaths from '../../../imports/svg-t748s6rvps';
-import svgPathsProfile from '../../../imports/svg-tmpp8oqopu';
-import logoImg from '@/assets/219813deda7d218c030e490612865690a2081f47.png';
+import { useNavigate } from "react-router-dom";
+import { LogOut, ChevronRight } from "lucide-react";
+import { useLogout } from "../../../hooks/auth/useLogout";
+import { useAppSelector } from "../../../store/hooks";
+import svgPaths from "../../../imports/svg-f0btcfh5jl";
+import svgPathsProfile from "../../../imports/svg-tmpp8oqopu";
 
 export default function UsagePage() {
   const navigate = useNavigate();
   const { mutate: logout } = useLogout();
-  const user = useAppSelector(state => state.user.currentUser);
+  const user = useAppSelector((state) => state.user.currentUser);
 
   // Mock data
   const isStorageActive = user?.storageSubscription?.isActive || false; // Redux store에서 가져오기
@@ -17,27 +16,27 @@ export default function UsagePage() {
   const usedStorage = 0; // 초기 상태: 0GB (백엔드 연결 전)
   const voiceStorage = 0; // GB
   const documentStorage = 0; // GB
-  
+
   // 구매한 날짜 (Redux store에서 가져오거나 현재 날짜)
-  const purchaseDate = user?.storageSubscription?.purchaseDate 
-    ? new Date(user.storageSubscription.purchaseDate) 
+  const purchaseDate = user?.storageSubscription?.purchaseDate
+    ? new Date(user.storageSubscription.purchaseDate)
     : new Date();
-  
+
   // 1년 뒤 날짜 계산
   const expiryDate = new Date(purchaseDate);
   expiryDate.setFullYear(expiryDate.getFullYear() + 1);
-  
+
   // 날짜 포맷: YYYY.MM.DD
   const formatDate = (date: Date) => {
     const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
     return `${year}.${month}.${day}`;
   };
-  
+
   const planStartDate = formatDate(purchaseDate);
   const planEndDate = formatDate(expiryDate);
-  
+
   // 플랜 종료까지 남은 일수 계산
   const daysUntilExpiry = (() => {
     if (!isStorageActive) return 0;
@@ -57,26 +56,43 @@ export default function UsagePage() {
         <div className="flex items-center justify-between px-4 pt-4 pb-3">
           <button
             type="button"
-            onClick={() => navigate('/main')}
+            onClick={() => navigate("/main")}
             className="flex items-center"
           >
-            <img 
-              src={logoImg} 
-              alt="Core Meet Logo" 
+            <img
+              src="/coremeetlogo.png"
+              alt="Core Meet Logo"
               className="h-[50px] w-auto object-contain"
             />
           </button>
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => navigate('/profile')}
+              onClick={() => navigate("/profile")}
               className="w-6 h-6 flex items-center justify-center"
               aria-label="프로필"
             >
               <div className="w-6 h-6">
-                <svg className="block size-full" fill="none" preserveAspectRatio="none" viewBox="0 0 24 24">
-                  <path d={svgPathsProfile.p82039c0} stroke="#111111" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-                  <path d={svgPathsProfile.p2c19cb00} stroke="#111111" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
+                <svg
+                  className="block size-full"
+                  fill="none"
+                  preserveAspectRatio="none"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    d={svgPathsProfile.p82039c0}
+                    stroke="#111111"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                  />
+                  <path
+                    d={svgPathsProfile.p2c19cb00}
+                    stroke="#111111"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                  />
                 </svg>
               </div>
             </button>
@@ -140,14 +156,28 @@ export default function UsagePage() {
               <div className="flex justify-center mb-4">
                 <div className="relative w-[100px] h-[100px]">
                   {/* Background Circle */}
-                  <svg className="block size-full -rotate-90" fill="none" preserveAspectRatio="none" viewBox="0 0 90 90">
-                    <path d={svgPaths.p11df5f80} fill="#0088FF" fillOpacity="0.1" />
+                  <svg
+                    className="block size-full -rotate-90"
+                    fill="none"
+                    preserveAspectRatio="none"
+                    viewBox="0 0 90 90"
+                  >
+                    <path
+                      d={svgPaths.p11df5f80}
+                      fill="#0088FF"
+                      fillOpacity="0.1"
+                    />
                   </svg>
-                  
+
                   {/* Progress Circle - 0% 사용 시 표시 안 함 */}
                   {usagePercent > 0 && (
                     <div className="absolute inset-0">
-                      <svg className="block size-full -rotate-90" fill="none" preserveAspectRatio="none" viewBox="0 0 90 90">
+                      <svg
+                        className="block size-full -rotate-90"
+                        fill="none"
+                        preserveAspectRatio="none"
+                        viewBox="0 0 90 90"
+                      >
                         <path d={svgPaths.pf9d8700} fill="#0088FF" />
                       </svg>
                     </div>
