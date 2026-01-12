@@ -12,22 +12,19 @@ import {
   LogOut,
   X,
 } from "lucide-react";
-import { MeetingControlSection } from "./components/MeetingControlSection";
-import { MeetingMinutesSection } from "./components/MeetingMinutesSection";
+
 import STTProcessMonitor from "../../../components/meeting/STTProcessMonitor";
 import type { STTProcessState } from "../../../components/meeting/STTProcessMonitor";
 import { useTemplates } from "../../../hooks/templates/useTemplates";
-import { useMeetingRecording } from "../../../hooks/meetings/useMeetingRecording";
 import { useDeleteMeeting } from "../../../hooks/meetings/useMeetings";
 import { useLogout } from "../../../hooks/auth/useLogout";
 import { useUploadAudioFile } from "../../../hooks/audio/useAudioUpload";
 import { useSTTConvert } from "../../../hooks/stt/useSTTConvert";
 import { getSTTStatus } from "../../../api/modules/stt";
-import { createMinutes } from "../../../api/modules/minutes";
 import { useAppSelector } from "../../../store/hooks";
 import { Template } from "../../../api/modules/templates";
 import { alert, confirm } from "../../../utils/alertService";
-import { getKoreanDateString, getKoreanDate } from "../../../utils/dateUtils";
+import { getKoreanDateString } from "../../../utils/dateUtils";
 import { getFullImageUrl } from "../../../utils/imageUrl";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
@@ -38,13 +35,12 @@ export default function DashboardPage() {
   const user = useAppSelector((state) => state.user.currentUser);
   const { data: templates = [], isLoading, isError, error } = useTemplates();
   // useMeetings()는 DashboardPage에서 사용하지 않으므로 제거
-  const { isRecording, transcript, startRecording, stopRecording } =
-    useMeetingRecording();
+
   const { mutate: logout } = useLogout();
   const { mutate: deleteMeeting } = useDeleteMeeting();
-  const { mutate: uploadAudioFile, isPending: isUploading } =
+  const { mutate: uploadAudioFile} =
     useUploadAudioFile();
-  const { mutate: sttConvert, isPending: isSTTConverting } = useSTTConvert();
+  const { mutate: sttConvert } = useSTTConvert();
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(
     null
   );
@@ -82,8 +78,7 @@ export default function DashboardPage() {
 
   const usedPercentage = 45;
   const isStorageActive = user?.storageSubscription?.isActive || false; // Redux store에서 가져오기
-  const totalStorage = 1024; // GB
-  const usedStorage = 0; // 초기 상태: 0TB (엔드 연 전)
+
 
   // 플랜 종료까지 남은 일수 계산
   const daysUntilExpiry = (() => {
@@ -518,7 +513,7 @@ export default function DashboardPage() {
     setSelectedTemplate(template);
   };
 
-  if (isLoading) {
+  if (isLoading && !templates.length) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-[#f1f3f5] w-full">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#0088FF]"></div>
@@ -688,7 +683,7 @@ export default function DashboardPage() {
                     if (target.files && target.files.length > 0) {
                       const file = target.files[0];
 
-                      console.log("📁 파일 선택됨:", file.name);
+                      console.log("📁 파일 선택됨:", file?.name);
 
                       setIsProcessingAudio(true);
                       setSttPollingAttempts(0);
@@ -701,8 +696,8 @@ export default function DashboardPage() {
                         currentStep: "upload",
                         upload: {
                           status: "processing",
-                          fileName: file.name,
-                          fileSize: file.size,
+                          fileName: file?.name,
+                          fileSize: file?.size,
                         },
                         convert: { status: "waiting" },
                         polling: { status: "waiting" },
@@ -712,7 +707,7 @@ export default function DashboardPage() {
 
                       // 1단계: 오디오 파일 업로드
                       uploadAudioFile(
-                        { file, sessionId: undefined },
+                        { file: file as File, sessionId: undefined },
                         {
                           onSuccess: (uploadResponse) => {
                             console.log("");
@@ -828,14 +823,7 @@ export default function DashboardPage() {
                                   "📦 변환 응답:",
                                   JSON.stringify(convertResponse, null, 2)
                                 );
-                                console.log(
-                                  "📦 errorCode:",
-                                  convertResponse?.errorCode
-                                );
-                                console.log(
-                                  "📦 errorMessage:",
-                                  convertResponse?.errorMessage
-                                );
+                                
 
                                 // 2단계 성공 상태 업데이트
                                 setProcessState((prev) => ({
@@ -1406,14 +1394,7 @@ export default function DashboardPage() {
 
                                         console.log("");
                                         console.log("📦 STT 상태 응답:");
-                                        console.log(
-                                          "  - errorCode:",
-                                          statusResponse.errorCode
-                                        );
-                                        console.log(
-                                          "  - errorMessage:",
-                                          statusResponse.errorMessage
-                                        );
+                                      
                                         console.log(
                                           "  - body 존재:",
                                           !!statusResponse.body

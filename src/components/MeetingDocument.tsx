@@ -27,10 +27,7 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
   });
 
   // 섹션이 템플릿에 포함되어 있는지 확인하는 헬퍼 함수
-  const hasSection = (sectionName: string): boolean => {
-    if (templateSections.length === 0) return true; // 섹션 정보가 없으면 모두 표시
-    return templateSections.includes(sectionName);
-  };
+  
 
   // 로고 위치 매핑 (한글 -> 영어, API 형식 -> 영어)
   const mapLogoPosition = (position?: string): string => {
@@ -91,7 +88,7 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
       "bottom-right": { bottom: "20px", right: "20px" },
     };
 
-    return positions[position] || positions["top-left"];
+    return positions[position] || positions["top-left"] || {};
   };
 
   // 로고 위치에 따른 제목 margin 계산
@@ -187,7 +184,7 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
               whiteSpace: "pre-wrap",
             }}
           >
-            {meeting.summary || template?.summary || "회의 개요가 표시됩니다."}
+            {template?.agenda || "회의 개요가 표시됩니다."}
           </p>
         </div>
       );
@@ -220,9 +217,7 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
               whiteSpace: "pre-wrap",
             }}
           >
-            {meeting.summary ||
-              template?.summary ||
-              "주요 요약 내용이 표시됩니다."}
+            {meeting.summary || "주요 요약 내용이 표시됩니다."}
           </p>
         </div>
       );
@@ -230,6 +225,7 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
 
     // 결정 사항 섹션
     if (sectionName === "결정 사항") {
+      const decisions = meeting.decisions || [];
       return (
         <div key={index} className="mb-[20px]">
           <p
@@ -245,19 +241,37 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
             결정 사항
           </p>
           <div className="w-full h-[1px] bg-[#dee2e6] mb-[10px]"></div>
-          <p
-            style={{
-              fontFamily: "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif",
-              fontSize: "12px",
-              fontWeight: "400",
-              lineHeight: "1.6",
-              color: "#495057",
-              whiteSpace: "pre-wrap",
-              wordWrap: "break-word",
-            }}
-          >
-            {meeting.summary || "회의에서 결정된 사항이 표시됩니다."}
-          </p>
+          {decisions.length > 0 ? (
+            <ul
+              style={{
+                fontFamily: "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif",
+                fontSize: "12px",
+                fontWeight: "400",
+                lineHeight: "1.6",
+                color: "#495057",
+                paddingLeft: "20px",
+                listStyleType: "disc",
+              }}
+            >
+              {decisions.map((decision, idx) => (
+                <li key={idx} style={{ marginBottom: "8px" }}>
+                  {decision}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p
+              style={{
+                fontFamily: "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif",
+                fontSize: "12px",
+                fontWeight: "400",
+                lineHeight: "1.6",
+                color: "#adb5bd",
+              }}
+            >
+              회의에서 결정된 사항이 없습니다.
+            </p>
+          )}
         </div>
       );
     }

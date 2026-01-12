@@ -1,13 +1,12 @@
 import { useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { getMinutesDetail } from "../../../api/modules/minutes";
-import svgPaths from "../../../imports/svg-uubzi7dm85";
 import MeetingDocument from "../../../components/MeetingDocument";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 import { useRef, useState } from "react";
 import { getFullImageUrl } from "../../../utils/imageUrl";
-import { ZoomIn, ZoomOut, FileDown } from "lucide-react";
+import { ZoomIn, ZoomOut } from "lucide-react";
 
 export default function MeetingDetailPage() {
   const navigate = useNavigate();
@@ -26,6 +25,21 @@ export default function MeetingDetailPage() {
   // API 응답에서 body 추출
   const minutesData = minutesResponse?.body;
 
+  // Parse fullContent into transcript segments
+  const parseFullContentToTranscript = (fullContent: string) => {
+    if (!fullContent) return [];
+    
+    // Split by lines and create simple transcript items
+    const lines = fullContent.split('\n').filter(line => line.trim());
+    
+    return lines.map((text, index) => ({
+      id: String(index),
+      speaker: `화자 ${(index % 3) + 1}`, // Fallback speaker names
+      timestamp: '', // No timestamp available
+      text: text.trim()
+    }));
+  };
+
   // Minutes 데이터를 Meeting 형식으로 변환
   const meeting = minutesData
     ? {
@@ -36,8 +50,10 @@ export default function MeetingDetailPage() {
         status: "completed" as const,
         participants: minutesData.participants || [],
         agenda: minutesData.meetingOverview || "",
-        transcript: [], // fullContent를 transcript로 파싱 (아래에서 처리)
+        transcript: parseFullContentToTranscript(minutesData.fullContent || ""),
         summary: minutesData.summary || "",
+        decisions: minutesData.decisions || [],
+        customFields: minutesData.customFields || {},
         schedules:
           minutesData.schedules?.map((s) => ({
             id: String(s.id),
@@ -296,7 +312,7 @@ export default function MeetingDetailPage() {
               </p>
               <div style="width: 100%; height: 1px; background: #868E96; margin-bottom: 8px;"></div>
               <p style="font-family: 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', sans-serif; font-weight: 400; line-height: 1.4; color: #111; font-size: 8px; word-wrap: break-word; word-break: break-word; overflow-wrap: break-word; white-space: pre-wrap; max-width: 100%;">
-                ${escapeHtml(meeting.summary || template?.summary || "주요 요약 내용이 표시됩니다.")}
+                ${escapeHtml(meeting.summary || "주요 요약 내용이 표시됩니다.")}
               </p>
             </div>
           `
@@ -591,7 +607,7 @@ export default function MeetingDetailPage() {
       ? `
     <div class="section">
       <h2>주요 요약</h2>
-      <p>${meeting.summary || template?.summary || "주요 요약 내용이 표시됩니다."}</p>
+      <p>${meeting.summary || "주요 요약 내용이 표시됩니다."}</p>
     </div>
   `
       : ""
@@ -648,7 +664,7 @@ export default function MeetingDetailPage() {
     }
   };
 
-  if (isLoading) {
+  if (isLoading && !minutesResponse) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-[#f1f3f5] w-full">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#0088FF]"></div>

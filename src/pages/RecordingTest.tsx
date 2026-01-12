@@ -3,7 +3,7 @@ import { useSttStream } from "../hooks/useSttStream";
 
 export default function RecordingTest(): JSX.Element {
   const endpoint: string = useMemo(
-    () =>  "wss://dev.weble.or.kr/ws",
+    () =>  "  ",
     []
   );
   const { status, transcript, partialText, errorMessage, start, stop } =
