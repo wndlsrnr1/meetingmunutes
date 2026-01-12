@@ -4,7 +4,7 @@ import { ChevronLeft, FileText, Loader2 } from "lucide-react";
 
 
 import { useTemplates } from "../../../hooks/templates/useTemplates";
-import { createMinutes } from "../../../api/modules/minutes";
+import { createMinutes, getMinutesList } from "../../../api/modules/minutes";
 import { alert } from "../../../utils/alertService";
 
 
@@ -60,8 +60,13 @@ export default function TemplateSelectionPage() {
       return;
     }
 
+    // Real-time STT: sessionId might be null if WebSocket didn't return it
+    // In that case, we can't create minutes via the current API
     if (!sessionId) {
-      await alert("세션 ID가 없습니다. 다시 시도해주세요.");
+      await alert(
+        "세션 ID가 없습니다. WebSocket 연결에서 세션을 받지 못했습니다.\n\n" +
+        "다시 녹음을 시작해주세요."
+      );
       return;
     }
 
@@ -115,6 +120,8 @@ export default function TemplateSelectionPage() {
       console.log("✅".repeat(30));
       console.log("✅ 회의록 생성 성공");
       console.log("✅".repeat(30));
+      console.log("  - 전체 응답:", minutesResponse);
+      console.log("  - body 존재:", !!minutesResponse.body);
       console.log("  - minutesId:", minutesResponse.body?.id);
       console.log("  - title:", minutesResponse.body?.title);
       console.log("  - summary:", minutesResponse.body?.summary);
@@ -122,6 +129,33 @@ export default function TemplateSelectionPage() {
         "  - fullContent 길이:",
         minutesResponse.body?.fullContent?.length || 0
       );
+
+      // 201 Created 응답에서 body가 null일 수 있음 - 세션 ID로 조회 필요
+      let minutesId = minutesResponse.body?.id;
+      
+      if (!minutesId) {
+        console.warn("⚠️ 회의록 ID가 응답에 없습니다. 세션 ID로 최신 회의록 조회 시도...");
+        console.warn("  - 응답 구조:", minutesResponse);
+        console.warn("  - sessionId:", sessionId);
+        
+        // 세션 ID로 최신 회의록 조회 시도 (폴백)
+        try {
+          const minutesList = await getMinutesList();
+          const latestMinutes = minutesList.results.find(
+            (m) => m.sessionId === sessionId
+          );
+          
+          if (latestMinutes) {
+            console.log("✅ 세션 ID로 최신 회의록 찾음:", latestMinutes.id);
+            minutesId = latestMinutes.id;
+          } else {
+            throw new Error("최신 회의록을 찾을 수 없습니다.");
+          }
+        } catch (fallbackError) {
+          console.error("❌ 폴백 조회 실패:", fallbackError);
+          throw new Error("회의록이 생성되었지만 ID를 받지 못했습니다. 잠시 후 대시보드에서 확인해주세요.");
+        }
+      }
 
       // 💾 템플릿 로고를 localStorage에 백업 (404 대비)
       if (selectedTemplate.logoFileUrl || selectedTemplate.logoUrl) {
@@ -146,24 +180,62 @@ export default function TemplateSelectionPage() {
         }
       }
 
-      await alert("회의록이 성공적으로 생성되었습니다.");
+      try {
+        await alert("회의록이 성공적으로 생성되었습니다.");
 
-      // 생성된 회의록 상세 페이지로 이동
-      navigate(`/meeting/${minutesResponse.body.id}`, {
-        replace: true,
-      });
+        // 생성된 회의록 상세 페이지로 이동 (올바른 경로 사용)
+        navigate(`/meeting/detail/${minutesId}`, {
+          replace: true,
+        });
+      } catch (navError) {
+        console.error("❌ 네비게이션 오류:", navError);
+        // 네비게이션 실패해도 에러로 처리하지 않음 (이미 성공했으므로)
+        navigate(`/meeting/detail/${minutesId}`, {
+          replace: true,
+        });
+      }
     } catch (error: any) {
       console.error("");
       console.error("❌".repeat(30));
       console.error("❌ 회의록 생성 실패");
       console.error("❌".repeat(30));
-      console.error("  - error:", error);
+      console.error("  - error 객체:", error);
+      console.error("  - error 타입:", typeof error);
+      console.error("  - error 메시지:", error?.message);
+      console.error("  - error 응답:", error?.response);
+      console.error("  - error 응답 데이터:", error?.response?.data);
       console.error("  - errorMessage:", error?.response?.data?.errorMessage);
       console.error("  - errorCode:", error?.response?.data?.errorCode);
-      console.error("  - status:", error?.response?.status);
+      console.error("  - HTTP status:", error?.response?.status);
+      console.error("  - HTTP statusText:", error?.response?.statusText);
+      console.error("  - 요청 URL:", error?.config?.url);
+      console.error("  - 요청 데이터:", error?.config?.data);
+
+      // 201 응답이지만 body가 null인 경우 특별 처리
+      if (error?.response?.status === 201) {
+        console.warn("⚠️ 201 Created 응답이지만 에러로 처리됨");
+        console.warn("  - 응답 데이터:", error?.response?.data);
+        
+        // Location 헤더에서 ID 추출 시도
+        const locationHeader = error?.response?.headers?.["location"] || 
+                              error?.response?.headers?.["Location"];
+        if (locationHeader) {
+          const idMatch = locationHeader.match(/\/(\d+)$/);
+          if (idMatch) {
+            const extractedId = idMatch[1];
+            console.log("✅ Location 헤더에서 ID 추출 성공:", extractedId);
+            await alert("회의록이 생성되었습니다. AI 요약 생성 중입니다...");
+            navigate(`/meeting/detail/${extractedId}`, {
+              replace: true,
+            });
+            return;
+          }
+        }
+      }
 
       const errorMessage =
         error?.response?.data?.errorMessage ||
+        error?.message ||
         "회의록 생성에 실패했습니다. 다시 시도해주세요.";
       await alert(errorMessage);
     } finally {

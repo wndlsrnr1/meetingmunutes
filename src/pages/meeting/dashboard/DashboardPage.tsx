@@ -1048,7 +1048,7 @@ export default function DashboardPage() {
                                     );
                                     console.log(
                                       "text length:",
-                                      statusResponse.body?.text?.length || 0
+                                      statusResponse.body?.fullText?.length || 0
                                     );
                                     console.log("SUCCESS".repeat(15));
 
@@ -1414,8 +1414,6 @@ export default function DashboardPage() {
                                         consecutive404Count = 0;
 
                                         const isProcessing =
-                                          statusResponse.errorCode ===
-                                            "PROCESSING" ||
                                           !statusResponse.body ||
                                           ((!statusResponse.body.fullText ||
                                             statusResponse.body.fullText
@@ -1424,12 +1422,7 @@ export default function DashboardPage() {
                                               statusResponse.body.segments
                                                 .length === 0));
 
-                                        console.log(
-                                          "🔍 상태:",
-                                          isProcessing
-                                            ? "⏳ 처리 중"
-                                            : "✅ 완료"
-                                        );
+                                     
 
                                         if (isProcessing) {
                                           console.log(

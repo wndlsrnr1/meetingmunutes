@@ -17,6 +17,7 @@ interface UseSttStreamResult {
   transcript: string;
   partialText: string;
   errorMessage: string;
+  sessionId: string | null;
   start: () => Promise<void>;
   stop: () => void;
   sendControl: (action: string) => void;
@@ -27,6 +28,7 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
   const [transcript, setTranscript] = useState<string>("");
   const [partialText, setPartialText] = useState<string>("");
   const [errorMessage, setErrorMessage] = useState<string>("");
+  const [sessionId, setSessionId] = useState<string | null>(null);
 
   const socketRef = useRef<WebSocket | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -35,6 +37,7 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
   const cleanup = useCallback((): void => {
     setStatus("idle");
     setPartialText("");
+    setSessionId(null);
 
     if (socketRef.current) {
       socketRef.current.onopen = null;
@@ -75,6 +78,9 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
       switch (data.type) {
         case "connected":
           console.log("[stt] Session ID:", data.session_id);
+          if (data.session_id) {
+            setSessionId(String(data.session_id));
+          }
           break;
           
         case "transcription":
@@ -191,6 +197,7 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
     transcript,
     partialText,
     errorMessage,
+    sessionId,
     start,
     stop,
     sendControl,
