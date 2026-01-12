@@ -44,19 +44,23 @@ export default function DownloadFormatModal({
               onClose();
             }}
             className="w-full bg-white border-2 border-[#0088FF] rounded-[12px] p-4 flex items-center gap-4 hover:bg-[#f0f9ff] transition-colors"
+            style={{ borderColor: "#0088FF" }}
           >
-            <div className="w-12 h-12 bg-[#2b579a] rounded-[8px] flex items-center justify-center">
+            <div
+              className="w-12 h-12 rounded-[8px] flex items-center justify-center flex-shrink-0"
+              style={{ backgroundColor: "#2b579a" }}
+            >
               <FileText className="w-6 h-6 text-white" />
             </div>
-            <div className="flex-1 text-left">
-              <p className="font-['SF_Pro:Semibold',sans-serif] font-[590] text-[16px] text-[#111] mb-1">
+            <div className="flex-1 text-left min-w-0">
+              <p className="font-['SF_Pro:Semibold',sans-serif] font-[590] text-[16px] text-[#111] mb-0.5">
                 워드 형식
               </p>
-              <p className="font-['Pretendard:Regular',sans-serif] text-[12px] text-[#868e96]">
+              <p className="font-['Pretendard:Regular',sans-serif] text-[13px] text-[#868e96]">
                 .docx 파일로 다운로드
               </p>
             </div>
-            <Download className="w-5 h-5 text-[#0088FF]" />
+            <Download className="w-5 h-5 text-[#0088FF] flex-shrink-0" />
           </button>
 
           {/* PDF Format */}
@@ -66,19 +70,23 @@ export default function DownloadFormatModal({
               onClose();
             }}
             className="w-full bg-white border-2 border-[#ff6b6b] rounded-[12px] p-4 flex items-center gap-4 hover:bg-[#fff5f5] transition-colors"
+            style={{ borderColor: "#ff6b6b" }}
           >
-            <div className="w-12 h-12 bg-[#ff6b6b] rounded-[8px] flex items-center justify-center">
+            <div
+              className="w-12 h-12 rounded-[8px] flex items-center justify-center flex-shrink-0"
+              style={{ backgroundColor: "#ff6b6b" }}
+            >
               <FileText className="w-6 h-6 text-white" />
             </div>
-            <div className="flex-1 text-left">
-              <p className="font-['SF_Pro:Semibold',sans-serif] font-[590] text-[16px] text-[#111] mb-1">
+            <div className="flex-1 text-left min-w-0">
+              <p className="font-['SF_Pro:Semibold',sans-serif] font-[590] text-[16px] text-[#111] mb-0.5">
                 PDF 형식
               </p>
-              <p className="font-['Pretendard:Regular',sans-serif] text-[12px] text-[#868e96]">
+              <p className="font-['Pretendard:Regular',sans-serif] text-[13px] text-[#868e96]">
                 .pdf 파일로 다운로드
               </p>
             </div>
-            <Download className="w-5 h-5 text-[#ff6b6b]" />
+            <Download className="w-5 h-5 text-[#ff6b6b] flex-shrink-0" />
           </button>
         </div>
 

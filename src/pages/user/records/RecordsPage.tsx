@@ -11,6 +11,7 @@ import {
   LogOut,
   Edit,
   Download,
+  ChevronRight,
 } from "lucide-react";
 import {
   getMinutesList,
@@ -46,6 +47,8 @@ export default function RecordsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 5;
   const { mutate: logout } = useLogout();
 
   // 모달 상태 관리
@@ -335,7 +338,7 @@ export default function RecordsPage() {
         const imgWidth = contentWidth;
         const imgHeight = (canvas.height * contentWidth) / canvas.width;
 
-        // 현재 페이지에 공간이 충��한지 확인
+        // 현재 페이지에 공간이 충분한지 확인
         if (yPosition + imgHeight > pageHeight - margin) {
           // 새 페이지 추가
           pdf.addPage();
@@ -514,8 +517,8 @@ export default function RecordsPage() {
     }
   };
 
-  // 색 필터링
-  const filteredMinutes =
+  // 검색 필터링 및 최신순 정렬
+  const filteredMinutes = (
     minutesData?.results?.filter(
       (item: MinutesListItem) =>
         item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -523,7 +526,10 @@ export default function RecordsPage() {
           ?.toLowerCase()
           .includes(searchQuery.toLowerCase()) ||
         item.author?.toLowerCase().includes(searchQuery.toLowerCase())
-    ) || [];
+    ) || []
+  ).sort(
+    (a, b) => new Date(b.meetingAt).getTime() - new Date(a.meetingAt).getTime()
+  );
 
   // 날짜 포맷팅
   const formatDate = (dateStr: string) => {
@@ -533,6 +539,13 @@ export default function RecordsPage() {
     const day = String(date.getDate()).padStart(2, "0");
     return `${year}.${month}.${day}`;
   };
+
+  // 페이징 처리
+  const totalPages = Math.ceil(filteredMinutes.length / itemsPerPage);
+  const currentMinutes = filteredMinutes.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
 
   return (
     <div className="bg-[#f1f3f5] min-h-screen w-full relative overflow-x-hidden">
@@ -622,7 +635,7 @@ export default function RecordsPage() {
         </div>
 
         {/* Content */}
-        <div className="px-4 pb-8">
+        <div className="px-4 pb-24">
           {isLoading ? (
             <div className="flex flex-col items-center justify-center py-20">
               <div className="w-12 h-12 border-4 border-[#0088FF] border-t-transparent rounded-full animate-spin mb-4"></div>
@@ -668,7 +681,7 @@ export default function RecordsPage() {
             </div>
           ) : (
             <div className="space-y-3">
-              {filteredMinutes.map((item: MinutesListItem) => (
+              {currentMinutes.map((item: MinutesListItem) => (
                 <div
                   key={item.id}
                   className="bg-white rounded-[12px] p-4 shadow-sm hover:shadow-md transition-shadow"
@@ -742,6 +755,56 @@ export default function RecordsPage() {
             </div>
           )}
         </div>
+
+        {/* Pagination */}
+        {filteredMinutes.length > 0 && totalPages > 1 && (
+          <div className="flex items-center justify-center gap-2 px-4 pb-8 mt-6">
+            {/* Previous Button */}
+            <button
+              onClick={() => setCurrentPage(currentPage - 1)}
+              disabled={currentPage === 1}
+              className={`flex items-center justify-center w-9 h-9 rounded-lg transition-colors ${
+                currentPage === 1
+                  ? "bg-gray-100 text-gray-400 cursor-not-allowed"
+                  : "bg-white border border-gray-300 text-gray-700 hover:bg-gray-50"
+              }`}
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+
+            {/* Page Numbers */}
+            <div className="flex items-center gap-1">
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map(
+                (page) => (
+                  <button
+                    key={page}
+                    onClick={() => setCurrentPage(page)}
+                    className={`w-9 h-9 rounded-lg font-['SF_Pro:Medium',sans-serif] text-[14px] transition-colors ${
+                      currentPage === page
+                        ? "bg-[#0088FF] text-white"
+                        : "bg-white border border-gray-300 text-gray-700 hover:bg-gray-50"
+                    }`}
+                  >
+                    {page}
+                  </button>
+                )
+              )}
+            </div>
+
+            {/* Next Button */}
+            <button
+              onClick={() => setCurrentPage(currentPage + 1)}
+              disabled={currentPage === totalPages}
+              className={`flex items-center justify-center w-9 h-9 rounded-lg transition-colors ${
+                currentPage === totalPages
+                  ? "bg-gray-100 text-gray-400 cursor-not-allowed"
+                  : "bg-white border border-gray-300 text-gray-700 hover:bg-gray-50"
+              }`}
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Edit Modal */}

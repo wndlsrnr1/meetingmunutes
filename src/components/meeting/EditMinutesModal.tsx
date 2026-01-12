@@ -79,7 +79,10 @@ export default function EditMinutesModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 p-4">
-      <div className="bg-white rounded-[12px] w-full max-w-[480px] max-h-[80vh] flex flex-col relative">
+      <div
+        className="bg-white rounded-[12px] w-full shadow-xl max-h-[80vh] flex flex-col relative"
+        style={{ maxWidth: "700px", height: "800px" }}
+      >
         {/* Header - Fixed */}
         <div className="flex-shrink-0 px-5 pt-4 pb-3 border-b border-[#e9ecef]">
           <button
@@ -154,7 +157,7 @@ export default function EditMinutesModal({
                 value={meetingOverview}
                 onChange={(e) => setMeetingOverview(e.target.value)}
                 placeholder="회의 개요를 입력하세요"
-                rows={2}
+                rows={5}
                 className="w-full px-3 py-2 bg-white rounded-[6px] border border-[#e9ecef] font-['Pretendard:Regular',sans-serif] text-[13px] text-[#111] placeholder:text-[#adb5bd] focus:outline-none focus:border-[#0088FF] resize-none"
                 disabled={isSaving}
               />
@@ -169,7 +172,7 @@ export default function EditMinutesModal({
                 value={summary}
                 onChange={(e) => setSummary(e.target.value)}
                 placeholder="주요 요약을 입력하세요"
-                rows={2}
+                rows={5}
                 className="w-full px-3 py-2 bg-white rounded-[6px] border border-[#e9ecef] font-['Pretendard:Regular',sans-serif] text-[13px] text-[#111] placeholder:text-[#adb5bd] focus:outline-none focus:border-[#0088FF] resize-none"
                 disabled={isSaving}
               />

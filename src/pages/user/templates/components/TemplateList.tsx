@@ -26,8 +26,15 @@ export default function TemplateList({
 }: TemplateListProps) {
   const [currentPage, setCurrentPage] = useState(1);
 
-  // 안전한 템플릿 배열 처리
-  const safeTemplates = Array.isArray(templates) ? templates : [];
+  // 안전한 템플릿 배열 처리 및 최신순 정렬 (생성일자 기준)
+  const safeTemplates = (Array.isArray(templates) ? templates : []).sort(
+    (a, b) => {
+      // createdAt 필드가 있으면 그것을 기준으로 최신순 정렬
+      const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+      const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+      return dateB - dateA; // 최신순 (내림차순)
+    }
+  );
 
   // use* 필드들을 기반으로 섹션 목록 생성
   const getSectionsFromTemplate = (template: Template): string[] => {
