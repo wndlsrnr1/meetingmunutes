@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { ChevronLeft, FileText, Loader2 } from "lucide-react";
-import { useAppSelector, useAppDispatch } from "../../../store/hooks";
-import { useLogout } from "../../../hooks/auth/useLogout";
+
+
 import { useTemplates } from "../../../hooks/templates/useTemplates";
 import { createMinutes } from "../../../api/modules/minutes";
 import { alert } from "../../../utils/alertService";
-import svgPaths from "../../../imports/svg-h6lknrexnx";
-import svgPathsProfile from "../../../imports/svg-tmpp8oqopu";
+
 
 interface TranscriptItem {
   id: string;
@@ -25,10 +24,10 @@ interface CreateMinutesRequest {
 }
 
 export default function TemplateSelectionPage() {
-  const dispatch = useAppDispatch();
+
   const navigate = useNavigate();
   const location = useLocation();
-  const { mutate: logout } = useLogout();
+
   const { data: templates = [], isLoading } = useTemplates();
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(
     null
@@ -134,7 +133,7 @@ export default function TemplateSelectionPage() {
         const templateStorageKey = `template-logo-${templateId}`;
         try {
           // 이미 base64 데이터면 그대로 저장, 니 URL만 저장 (나중에 fetch 시도 가능)
-          if (logoUrl.startsWith("data:")) {
+          if (logoUrl?.startsWith("data:")) {
             localStorage.setItem(templateStorageKey, logoUrl);
             console.log(
               `💾 템플릿 로고 localStorage에 저장: ${templateStorageKey}`
@@ -172,7 +171,7 @@ export default function TemplateSelectionPage() {
     }
   };
 
-  if (isLoading) {
+  if (isLoading && !templates.length) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-[#f1f3f5]">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#0088FF]"></div>
@@ -309,7 +308,7 @@ export default function TemplateSelectionPage() {
 
                           <p className="text-xs text-gray-500 mb-1">
                             {template.departmentName ||
-                              template.department ||
+                             
                               "부서 미지정"}
                           </p>
 

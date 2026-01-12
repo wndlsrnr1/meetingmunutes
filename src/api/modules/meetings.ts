@@ -32,6 +32,8 @@ export interface Meeting {
   agenda?: string;
   transcript: TranscriptSegment[];
   summary?: string;
+  decisions?: string[];
+  customFields?: Record<string, any>;
   schedules?: Schedule[];
   extractedSchedules?: ExtractedSchedule[]; // AI가 추출한 일정들
   templateData?: {
