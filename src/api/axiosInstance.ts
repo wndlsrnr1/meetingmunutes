@@ -6,7 +6,7 @@ import axios, {
   import { urlSettings } from "../settings/url-settings";
   const axiosInstance = axios.create({
     baseURL: urlSettings.apiBaseUrl,
-    timeout: 10000, // 10초 (일반 API 요청)
+    timeout: 7200000, // 10초 (일반 API 요청)
     withCredentials: false, // 백엔드 CORS 설정 확인 필요 시 false 유지
   });
   // 토큰 갱신 상태 관리
@@ -222,13 +222,23 @@ import axios, {
         url,
         data: error.response?.data,
       });
-      // 403 에러 시 로깅 (권한 없음)
-      if (status === 403 && !isProfileEndpoint) {
-        console.error(" 403 Forbidden - 접근 권한 없음");
-        console.error(" URL:", url);
-        console.error(" 응답:", error.response?.data);
-      }
-      return Promise.reject(error);
+    // 403 에러 시 로깅 (권한 없음)
+    if (status === 403 && !isProfileEndpoint) {
+      console.error(" 403 Forbidden - 접근 권한 없음");
+      console.error(" URL:", url);
+      console.error(" 응답:", error.response?.data);
+    }
+
+    // 응답이 없는 경우 (네트워크 오류, CORS, 서버 다운 등)
+    if (!error.response) {
+      console.error("⛔ 응답 없음 (Network Error / CORS / Server Down)");
+      console.error(" 요청 URL:", url);
+      console.error(" 에러 메시지:", error.message);
+      // 배포 환경 디버깅용: 필요 시 주석 해제하여 alert로 확인
+      // alert(`API Error: ${error.message}\nURL: ${url}`);
+    }
+
+    return Promise.reject(error);
     }
   );
   export default axiosInstance;
