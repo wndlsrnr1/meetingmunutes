@@ -11,6 +11,7 @@ interface TranscriptItem {
   speakerNumber: number;
   time: string;
   text: string;
+  isFlush?: boolean;
 }
 
 export default function RecordingPage() {
@@ -54,7 +55,7 @@ export default function RecordingPage() {
   );
 
   // WebSocket STT 스트림 훅 사용
-  const { status: wsStatus, transcript: wsTranscript, partialText, errorMessage, start: startWs, stop: stopWs } = useSttStream(wsEndpoint);
+  const { status: wsStatus, transcript: wsTranscript, partialText, errorMessage, start: startWs, stop: stopWs, sendControl } = useSttStream(wsEndpoint);
 
   // formatTime 함수 정의 (transcript 변환 전에 필요)
   const formatTime = (seconds: number): string => {
@@ -79,12 +80,15 @@ export default function RecordingPage() {
       const newSentences = sentences.slice(lastTranscriptLengthRef.current);
       const newItems: TranscriptItem[] = newSentences.map((text: string) => {
         const timeSeconds = recordingTime; // 현재 녹음 시간 사용
+        const isFlush = text.startsWith('[FLUSH]');
+        const cleanText = isFlush ? text.replace('[FLUSH]', '') : text;
         
         return {
-          speaker: 'Unknown', // Diarization 없음 - 나중에 추가 예정
+          speaker: 'Speaker', // Diarization 없음 - 나중에 추가 예정
           speakerNumber: 1, // 기본값
           time: formatTime(timeSeconds),
-          text: text.trim(),
+          text: cleanText.trim(),
+          isFlush: isFlush,
         };
       });
       
@@ -98,10 +102,10 @@ export default function RecordingPage() {
   // 현재 시간까지 표시할 transcript 항목들 (WebSocket transcript 사용)
   const visibleTranscript = hasStarted ? transcript : [];
 
-  // 현재 발언자와 텍스트 (WebSocket partialText 포함)
+  // 현재 발언자와 텍스트 (WebSocket partialText는 별도로 표시)
   const currentTranscript = visibleTranscript[visibleTranscript.length - 1];
   const currentSpeaker = currentTranscript?.speaker || '';
-  const currentText = currentTranscript?.text || (partialText || '');
+  const currentText = currentTranscript?.text || '';
 
   // 타이머
   useEffect(() => {
@@ -137,39 +141,51 @@ export default function RecordingPage() {
   };
 
   const handleStopRecording = () => {
-    // WebSocket STT 중지
-    stopWs();
-    setIsRecording(false);
-    setIsPaused(true);
-    setHasStarted(false);
+    // Send control message to flush remaining audio
+    if (wsStatus === 'streaming') {
+      sendControl('stop');
+      
+      // Wait 500ms for final flush, then close
+      setTimeout(() => {
+        stopWs();
+        setIsRecording(false);
+        setIsPaused(true);
+        setHasStarted(false);
 
-    // 녹음 시간 계산 및 차감 (초 단위 올림)
-    const elapsedMinutes = Math.ceil(recordingTime / 60);
-    if (elapsedMinutes > 0 && user) {
-      dispatch(deductMinutes(elapsedMinutes));
+        // 녹음 시간 계산 및 차감 (초 단위 올림)
+        const elapsedMinutes = Math.ceil(recordingTime / 60);
+        if (elapsedMinutes > 0 && user) {
+          dispatch(deductMinutes(elapsedMinutes));
+        }
+
+        // 리소스 정리
+        if (analyserRef.current) {
+          analyserRef.current = null;
+        }
+        if (animationFrameRef.current) {
+          cancelAnimationFrame(animationFrameRef.current);
+          animationFrameRef.current = null;
+        }
+
+        // 녹음된 텍스트를 템플릿 선택 페이지로 전달
+        const transcriptText = visibleTranscript
+          .map(item => `${item.speaker}: ${item.text}`)
+          .join('\\n\\n');
+
+        navigate('/meeting/template-selection', {
+          state: {
+            transcript: visibleTranscript,
+            transcriptText,
+          },
+        });
+      }, 500);
+    } else {
+      // If not streaming, just cleanup
+      stopWs();
+      setIsRecording(false);
+      setIsPaused(true);
+      setHasStarted(false);
     }
-
-    // 리소스 정리 (AudioContext 등)
-    if (analyserRef.current) {
-      analyserRef.current = null;
-    }
-    if (animationFrameRef.current) {
-      cancelAnimationFrame(animationFrameRef.current);
-      animationFrameRef.current = null;
-    }
-
-    // 녹음된 텍스트를 템플릿 선택 페이지로 전달 (WebSocket transcript 사용)
-    const transcriptText = visibleTranscript
-      .map(item => `${item.speaker}: ${item.text}`)
-      .join('\\n\\n');
-
-    // Navigate to template selection page with transcript data
-    navigate('/meeting/template-selection', {
-      state: {
-        transcript: visibleTranscript,
-        transcriptText,
-      },
-    });
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -384,15 +400,26 @@ export default function RecordingPage() {
             /* Speaker Status View */
             <div className="flex flex-col items-center justify-center min-h-full">
               <div className="flex flex-col items-center justify-center text-center mb-[120px]">
-                {currentSpeaker ? (
+                {(currentSpeaker || partialText) ? (
                   <>
-                    <p className="font-['Pretendard:SemiBold',sans-serif] leading-[1.2] text-[#111] text-[22px] text-center text-nowrap mb-12">
-                      {currentSpeaker} 님이 말하고 있습니다.
-                    </p>
-                    <div className="max-w-[370px]">
-                      <p className="font-['Pretendard:Medium',sans-serif] leading-[1.2] not-italic text-[#111] text-[16px] text-center">
-                        {currentText}
+                    {currentSpeaker && (
+                      <p className="font-['Pretendard:SemiBold',sans-serif] leading-[1.2] text-[#111] text-[22px] text-center text-nowrap mb-12">
+                        {currentSpeaker} 님이 말하고 있습니다.
                       </p>
+                    )}
+                    <div className="max-w-[370px]">
+                      {/* Final text (black, permanent) */}
+                      {currentText && (
+                        <p className="font-['Pretendard:Medium',sans-serif] leading-[1.2] not-italic text-[#111] text-[16px] text-center mb-2">
+                          {currentText}
+                        </p>
+                      )}
+                      {/* Partial text (gray, italic, ephemeral) */}
+                      {partialText && (
+                        <p className="font-['Pretendard:Medium',sans-serif] leading-[1.2] italic text-[#868E96] text-[16px] text-center">
+                          {partialText}
+                        </p>
+                      )}
                     </div>
                   </>
                 ) : null}
@@ -401,6 +428,7 @@ export default function RecordingPage() {
           ) : (
             /* Transcript List View */
             <div className="flex flex-col gap-[12px] py-4 pb-20">
+              {/* Final Transcript (permanent, black) */}
               {visibleTranscript.map((item, index) => (
                 <div key={index} className="flex gap-[8px]">
                   <div
@@ -411,12 +439,37 @@ export default function RecordingPage() {
                     <p className="font-['SF_Pro:Regular',sans-serif] font-normal text-[9px] leading-[1.2] tracking-[-0.08px] mb-[4px]" style={{ fontVariationSettings: "'wdth' 100", color: getSpeakerColor(item.speakerNumber) }}>
                       {item.speaker} {item.time}
                     </p>
-                    <p className="font-['Pretendard:Regular',sans-serif] text-[14px] text-[#111] leading-[1.4] whitespace-pre-line">
+                    <p 
+                      className="font-['Pretendard:Regular',sans-serif] text-[14px] text-[#111] leading-[1.4] whitespace-pre-line"
+                      style={{
+                        backgroundColor: item.isFlush ? '#ffffcc' : 'transparent',
+                        padding: item.isFlush ? '4px 8px' : '0',
+                        borderRadius: item.isFlush ? '4px' : '0',
+                      }}
+                    >
                       {item.text}
                     </p>
                   </div>
                 </div>
               ))}
+              
+              {/* Partial Transcript (ephemeral, gray, italic) */}
+              {partialText && (
+                <div className="flex gap-[8px] mt-2">
+                  <div
+                    className="w-[4px] rounded-full flex-shrink-0 self-stretch"
+                    style={{ backgroundColor: '#868E96' }}
+                  />
+                  <div className="flex-1">
+                    <p className="font-['SF_Pro:Regular',sans-serif] font-normal text-[9px] leading-[1.2] tracking-[-0.08px] mb-[4px] text-[#868E96]" style={{ fontVariationSettings: "'wdth' 100" }}>
+                      Unknown (임시)
+                    </p>
+                    <p className="font-['Pretendard:Regular',sans-serif] text-[14px] text-[#868E96] leading-[1.4] italic">
+                      {partialText}
+                    </p>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
