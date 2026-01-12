@@ -32,6 +32,8 @@ export default function RecordingPage() {
   const analyserRef = useRef<AnalyserNode | null>(null);
   const animationFrameRef = useRef<number | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recordedChunksRef = useRef<Blob[]>([]);
 
   // 남은 이용시간 계산
   // const totalMinutes = user?.totalMinutes || 0;
@@ -144,7 +146,7 @@ export default function RecordingPage() {
     }
   };
 
-  const handleStopRecording = () => {
+  const handleStopRecording = async () => {
     // 녹음 시간 계산 및 차감 (초 단위 올림)
     const elapsedMinutes = Math.ceil(recordingTime / 60);
     if (elapsedMinutes > 0 && user) {
@@ -170,6 +172,21 @@ export default function RecordingPage() {
     setIsPaused(true);
     setHasStarted(false);
 
+    // MediaRecorder 중지 및 오디오 파일 생성
+    let audioBlob: Blob | null = null;
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      await new Promise<void>((resolve) => {
+        mediaRecorderRef.current!.onstop = () => {
+          if (recordedChunksRef.current.length > 0) {
+            audioBlob = new Blob(recordedChunksRef.current, { type: 'audio/webm' });
+          }
+          resolve();
+        };
+        
+        mediaRecorderRef.current?.stop();
+      });
+    }
+
     // 녹음된 텍스트를 템플릿 선택 페이지로 전달
     const transcriptText = visibleTranscript
       .map(item => `${item.speaker}: ${item.text}`)
@@ -182,6 +199,7 @@ export default function RecordingPage() {
           transcript: visibleTranscript,
           transcriptText,
           sessionId: wsSessionId || undefined, // Keep as string (UUID from backend)
+          audioBlob: audioBlob || undefined, // Audio file for backend upload
         },
       });
     }, 300);
@@ -224,6 +242,26 @@ export default function RecordingPage() {
           try {
             const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
             streamRef.current = stream;
+            
+            // MediaRecorder 설정 (오디오 파일 캡처용)
+            try {
+              const mediaRecorder = new MediaRecorder(stream, {
+                mimeType: 'audio/webm;codecs=opus'
+              });
+              recordedChunksRef.current = [];
+              
+              mediaRecorder.ondataavailable = (event) => {
+                if (event.data.size > 0) {
+                  recordedChunksRef.current.push(event.data);
+                }
+              };
+              
+              mediaRecorderRef.current = mediaRecorder;
+              mediaRecorder.start();
+            } catch (recorderError) {
+              console.warn('MediaRecorder 설정 실패:', recorderError);
+            }
+            
             const audioContext = new AudioContext();
             audioContextRef.current = audioContext;
             const source = audioContext.createMediaStreamSource(stream);
@@ -248,12 +286,20 @@ export default function RecordingPage() {
         setIsPaused(false);
         try {
           await startWs();
+          // MediaRecorder 재개
+          if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'paused') {
+            mediaRecorderRef.current.resume();
+          }
         } catch (error) {
           await alert(errorMessage || '녹음을 재개할 수 없습니다.');
         }
       } else {
         setIsPaused(true);
         stopWs();
+        // MediaRecorder 일시정지
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+          mediaRecorderRef.current.pause();
+        }
       }
     }
   };

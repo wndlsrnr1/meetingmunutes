@@ -441,15 +441,7 @@ export default function DashboardPage() {
                                 }));
 
                                 // 3단계: 폴링으로 STT 상태 확인 (GET /stt/sessions/{sessionId})
-                                console.log("");
-                                console.log("🔄".repeat(25));
                                 console.log("🔄 3단계 시작: STT 상태 폴링");
-                                console.log("🔄".repeat(25));
-                                console.log("📌 sessionId:", sessionId);
-                                console.log("📌 최대 시도 횟수: 120회 (10분)");
-                                console.log("📌 폴링 간격: 5초");
-                                console.log("📌 첫 폴링 대기 시간: 10초");
-
                                 const maxAttempts = 120; // 최대 10분 (120회 × 5초 = 600초)
                                 let attempts = 0;
                                 let consecutive404Count = 0; // 연속 404 카운터
@@ -942,16 +934,9 @@ export default function DashboardPage() {
                                     }));
 
                                     // 폴링 시작 (기존 onSuccess의 폴링 로직과 동일)
-                                    console.log("");
-                                    console.log("🔄".repeat(25));
+                                 
                                     console.log("🔄 3단계 시작: STT 상태 폴링");
-                                    console.log("🔄".repeat(25));
-                                    console.log("📌 sessionId:", sessionId);
-                                    console.log(
-                                      "📌 최대 시도 횟수: 120회 (10분)"
-                                    );
-                                    console.log("📌 폴링 간격: 5초");
-                                    console.log("📌 첫 폴링 대기 시간: 10초");
+                                   
 
                                     const maxAttempts = 120; // 최대 10분 (120회 × 5초 = 600초)
                                     let attempts = 0;

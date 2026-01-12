@@ -635,8 +635,8 @@ export default function RecordsPage() {
         </div>
 
         {/* Content */}
-        <div className="px-4 pb-24">
-          {isLoading ? (
+        <div className="px-4 pb-8">
+          {isLoading && !minutesData ? (
             <div className="flex flex-col items-center justify-center py-20">
               <div className="w-12 h-12 border-4 border-[#0088FF] border-t-transparent rounded-full animate-spin mb-4"></div>
               <p className="font-['Pretendard:Regular',sans-serif] text-[14px] text-[#868e96]">

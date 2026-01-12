@@ -10,24 +10,8 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
   const template = meeting.templateData;
   const templateSections = template?.sections || [];
 
-  // 디버깅: 템플릿 데이터 확인
-  console.log("MeetingDocument - meeting:", meeting);
-  console.log("MeetingDocument - template:", template);
-  console.log("MeetingDocument - authorEmail:", template?.authorEmail);
-
   // 로고 URL 변환 (백엔드 도메인 추가)
   const logoUrl = getFullImageUrl(template?.logoPreview);
-
-  console.log("🖼️ MeetingDocument - 로고 정보:", {
-    hasLogoPreview: !!template?.logoPreview,
-    logoPreview: template?.logoPreview,
-    logoUrl,
-    logoPosition: template?.logoPosition,
-    logoPositions: template?.logoPositions,
-  });
-
-  // 섹션이 템플릿에 포함되어 있는지 확인하는 헬퍼 함수
-  
 
   // 로고 위치 매핑 (한글 -> 영어, API 형식 -> 영어)
   const mapLogoPosition = (position?: string): string => {
@@ -117,7 +101,6 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
 
     // Invalid Date 체크
     if (isNaN(date.getTime())) {
-      console.error("❌ 잘못된 날짜 형식:", dateStr);
       const now = new Date();
       return `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`;
     }
@@ -129,7 +112,7 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
   const standardSections = [
     "참석자",
     "회의 개요",
-    "요 요약",
+    "주요 요약",
     "결정 사항",
     "향후 일정",
   ];
@@ -462,46 +445,30 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
               alt={`Company Logo ${index + 1}`}
               className="w-full h-full object-contain"
               onError={(e) => {
-                console.error(`❌ MeetingDocument 로고 로드 실패: ${logoUrl}`);
-                console.error("  ⚠️ localStorage에서 복원 시도");
-
                 // localStorage에서 복원 시도
-                // meeting.templateData가 있고 템플릿 ID를 유추할 수 있으면 시도
-                // 실제로는 템플릿 ID가 없을 수 있으므로, logoPreview를 키로 사용하거나
-                // meeting ID를 사용할 수도 있음
                 const meetingId = meeting?.id;
                 if (meetingId) {
-                  // 회의록 ID로 저장된 로고를 찾아봄 (회의록 생성 시 저장했을 수 있음)
                   const storageKey = `meeting-logo-${meetingId}`;
                   let cachedLogo = localStorage.getItem(storageKey);
 
                   if (!cachedLogo) {
-                    // 템플릿 로고도 시도 (템플릿에서 복사되었을 수 있음)
-                    // logoPreview에서 template ID 추출 시도
+                    // 템플릿 로고도 시도
                     const templateIdMatch =
                       template?.logoPreview?.match(/templates\/(\d+)\//);
                     if (templateIdMatch) {
                       const templateId = templateIdMatch[1];
                       const templateStorageKey = `template-logo-${templateId}`;
                       cachedLogo = localStorage.getItem(templateStorageKey);
-                      console.log(
-                        `  🔍 템플릿 로고 검색: ${templateStorageKey}`,
-                        cachedLogo ? "발견" : "없음"
-                      );
                     }
                   }
 
                   if (cachedLogo) {
-                    console.log(`💾 localStorage에서 로고 복원 성공`);
                     e.currentTarget.src = cachedLogo;
                     return;
-                  } else {
-                    console.warn(`⚠️ localStorage에 로고 없음`);
                   }
                 }
 
                 // 플레이스홀더로 대체
-                console.error("  ⚠️ 플레이스홀더로 대체");
                 e.currentTarget.style.backgroundColor = "#f3f4f6";
                 e.currentTarget.style.border = "2px dashed #d1d5db";
                 e.currentTarget.style.display = "flex";
@@ -540,7 +507,7 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
           color: "#495057",
         }}
       >
-        {template?.templateName || meeting.title}
+        {meeting.title || "회의록"}
       </p>
 
       {/* 구분선 1 */}

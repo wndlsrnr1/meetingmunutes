@@ -147,29 +147,8 @@ export const uploadAudioFile = async (
 
     return response.data;
   } catch (error: any) {
-    console.log("");
-    console.error("❌".repeat(30));
     console.error("=== 오디오 파일 업로드 실패 ===");
-    console.error("❌".repeat(30));
-    console.error("📛 파일명:", file.name);
-    console.error("📛 파일 크기:", file.size);
-    console.error("📛 sessionId:", sessionId);
     console.error("📛 에러 객체:", error);
-    console.error("📛 에러 메시지:", error?.message);
-    console.error("📛 에러 코드:", error?.code);
-    console.error("📛 HTTP 상태:", error?.response?.status);
-    console.error("📛 응답 헤더:", error?.response?.headers);
-    console.error(
-      "📛 응답 데이터:",
-      JSON.stringify(error?.response?.data, null, 2)
-    );
-    console.error("📛 요청 URL:", error?.config?.url);
-    console.error("📛 요청 메서드:", error?.config?.method);
-    console.error(
-      "📛 요청 헤더:",
-      JSON.stringify(error?.config?.headers, null, 2)
-    );
-    console.error("❌".repeat(30));
     throw error;
   }
 };

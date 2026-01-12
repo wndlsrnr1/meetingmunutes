@@ -15,6 +15,7 @@ export interface CreateMinutesRequest {
   sessionId: string; // UUID from WebSocket STT session
   templateId: number;
   meetingStartTime: string; // ISO 8601 형식
+  transcriptText?: string; // Plain text transcript from AI Model
 }
 
 // 회의록 수정 요청 타입
@@ -101,6 +102,8 @@ export const createMinutes = async (
   console.log("📝 회의록 생성:", {
     sessionId: request.sessionId,
     templateId: request.templateId,
+    hasTranscript: !!request.transcriptText,
+    transcriptLength: request.transcriptText?.length || 0,
   });
 
   try {

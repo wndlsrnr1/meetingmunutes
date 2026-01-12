@@ -97,6 +97,12 @@ export default function MeetingDetailPage() {
     return `${year}-${month}-${day}`;
   };
 
+  // 날짜 포맷팅 헬퍼 함수
+  const formatDate = (dateStr: string) => {
+    const date = new Date(dateStr);
+    return `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일`;
+  };
+
   // Blob 다운로드 헬퍼 함수
   const downloadBlob = (blob: Blob, filename: string) => {
     const url = window.URL.createObjectURL(blob);
@@ -135,11 +141,6 @@ export default function MeetingDetailPage() {
         fullContent: true,
         schedule: true,
         meetingDate: true,
-      };
-
-      const formatDate = (dateStr: string) => {
-        const date = new Date(dateStr);
-        return `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일`;
       };
 
       // 회의 날짜와 같은 달의 일정만 필터링
@@ -188,13 +189,6 @@ export default function MeetingDetailPage() {
 
       // 로고 URL 변환 (백엔드 도메인 추가)
       const logoUrl = getFullImageUrl(template?.logoPreview);
-
-      console.log("📸 PDF 생성 (상세) - 로고 정보:", {
-        hasTemplate: !!template,
-        logoPreview: template?.logoPreview,
-        logoUrl,
-        logoPosition: template?.logoPosition,
-      });
 
       // 텍스트 이스케이프 함수
       const escapeHtml = (text: string) => {
@@ -470,7 +464,6 @@ export default function MeetingDetailPage() {
 
       setShowDownloadMenu(false);
     } catch (error) {
-      console.error("PDF 생성 실패:", error);
       alert("PDF 생성에 실패했습니다. 다시 시도해주세요.");
     }
   };
@@ -488,11 +481,6 @@ export default function MeetingDetailPage() {
         fullContent: true,
         schedule: true,
         meetingDate: true,
-      };
-
-      const formatDate = (dateStr: string) => {
-        const date = new Date(dateStr);
-        return `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일`;
       };
 
       // 회의 날짜와 같은 달의 일정만 필터링
@@ -659,7 +647,6 @@ export default function MeetingDetailPage() {
 
       setShowDownloadMenu(false);
     } catch (error) {
-      console.error("Word 생성 실패:", error);
       alert("Word 생성에 실패했습니다. 다시 시도해주세요.");
     }
   };

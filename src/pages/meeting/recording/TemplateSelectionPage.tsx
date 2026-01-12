@@ -1,11 +1,14 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { ChevronLeft, FileText, Loader2 } from "lucide-react";
 
 
 import { useTemplates } from "../../../hooks/templates/useTemplates";
-import { createMinutes, getMinutesList } from "../../../api/modules/minutes";
+import { createMinutes, getMinutesList, CreateMinutesRequest } from "../../../api/modules/minutes";
 import { alert } from "../../../utils/alertService";
+import { useUploadAudioFile } from "../../../hooks/audio/useAudioUpload";
+import { useSTTConvert } from "../../../hooks/stt/useSTTConvert";
+import { getSTTStatus } from "../../../api/modules/stt";
 
 
 interface TranscriptItem {
@@ -15,12 +18,6 @@ interface TranscriptItem {
   text: string;
   startTime: number;
   endTime: number;
-}
-
-interface CreateMinutesRequest {
-  sessionId: string; // UUID from WebSocket backend
-  templateId: number;
-  meetingStartTime: string;
 }
 
 export default function TemplateSelectionPage() {
@@ -35,18 +32,264 @@ export default function TemplateSelectionPage() {
   const [isGenerating, setIsGenerating] = useState(false);
 
   // 녹음 페이지에서 전달받은 데이터
-  const { transcript, transcriptText, sessionId, sttError } =
+  const { transcriptText, sessionId, audioBlob } =
     (location.state as {
       transcript: TranscriptItem[];
       transcriptText: string;
       sessionId?: string; // UUID from WebSocket
       sttError?: string;
+      audioBlob?: Blob; // Recorded audio file
     }) || {
       transcript: [],
       transcriptText: "",
       sessionId: undefined,
       sttError: undefined,
+      audioBlob: undefined,
     };
+
+  const { mutate: uploadAudioFile } = useUploadAudioFile();
+  const { mutate: sttConvert } = useSTTConvert();
+
+  // 🧪 TEST: Direct AI summarize call (bypassing backend)
+  const handleGenerateMeetingTest = async () => {
+    if (!selectedTemplateId) {
+      await alert("템플릿을 선택해주세요.");
+      return;
+    }
+
+    if (!transcriptText || transcriptText.trim().length === 0) {
+      await alert("녹음된 텍스트가 없습니다. 다시 녹음해주세요.");
+      return;
+    }
+
+    const selectedTemplate = templates.find((t) => t.id === selectedTemplateId);
+    if (!selectedTemplate) {
+      await alert("선택한 템플릿을 찾을 수 없습니다.");
+      return;
+    }
+
+    try {
+      setIsGenerating(true);
+
+      console.log("🧪 TEST: Calling AI summarize directly");
+      console.log("  - Transcript length:", transcriptText.length);
+
+      // Call AI summarize endpoint directly
+      const aiRequest = {
+        language: "ko",
+        summary_model: "qwen2.5:7b",
+        system_prompt: 
+          "You are a meeting analysis assistant. Return ONLY valid JSON matching this schema: " +
+          "{\"title\": string, \"summary\": string, \"decisions\": array, \"action_items\": array}",
+        transcript: transcriptText,
+        user_prompt: 
+          "Extract the following from this Korean meeting transcript:\n" +
+          "1. Meeting title (short, descriptive)\n" +
+          "2. Summary of key discussion points\n" +
+          "3. Decisions made\n" +
+          "4. Action items with assignees and deadlines"
+      };
+
+      console.log("📤 Calling AI:", {
+        endpoint: "https://dev.weble.or.kr/ai/api/v1/summarize",
+        transcriptLength: transcriptText.length,
+        model: aiRequest.summary_model,
+      });
+
+      const response = await fetch("https://dev.weble.or.kr/ai/api/v1/summarize", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(aiRequest),
+      });
+
+      if (!response.ok) {
+        throw new Error(`AI API error: ${response.status}`);
+      }
+
+      const aiResult = await response.json();
+      console.log("✅ AI Response:", aiResult);
+      console.log("📋 Summary:", aiResult.summaries);
+
+      // Now save to backend
+      if (!sessionId) {
+        await alert(
+          "🧪 AI 테스트 성공!\n\n" +
+          "하지만 세션 ID가 없어 백엔드에 저장할 수 없습니다.\n" +
+          `제목: ${aiResult.summaries?.title || 'N/A'}\n` +
+          `처리 시간: ${aiResult.metadata?.processing_time?.toFixed(2)}초`
+        );
+        return;
+      }
+
+      console.log("💾 Saving to backend...");
+
+      const meetingStartTime = new Date().toISOString();
+      const templateIdNumber = parseInt(selectedTemplate.id, 10);
+
+      const request: CreateMinutesRequest = {
+        sessionId: sessionId,
+        templateId: templateIdNumber,
+        meetingStartTime: meetingStartTime,
+        transcriptText: transcriptText || '',
+      };
+
+      const minutesResponse = await createMinutes(request);
+      let minutesId = minutesResponse.body?.id;
+
+      if (!minutesId) {
+        const minutesList = await getMinutesList();
+        const latestMinutes = minutesList.results.find(
+          (m) => m.sessionId === sessionId
+        );
+        if (latestMinutes) {
+          minutesId = latestMinutes.id;
+        }
+      }
+
+      if (!minutesId) {
+        throw new Error("생성된 회의록을 찾을 수 없습니다.");
+      }
+
+      await alert(
+        "✅ 테스트 완료!\n\n" +
+        "AI 요약 생성 및 백엔드 저장 성공!\n" +
+        `제목: ${aiResult.summaries?.title || 'N/A'}\n` +
+        `처리 시간: ${aiResult.metadata?.processing_time?.toFixed(2)}초`
+      );
+
+      navigate(`/meeting/detail/${minutesId}`, { replace: true });
+
+    } catch (error: any) {
+      console.error("❌ AI Test failed:", error);
+      await alert(`AI 요약 생성 실패:\n${error.message}`);
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  // 📤 Upload audio to backend (same flow as file upload)
+  const handleUploadAudio = async () => {
+    if (!selectedTemplateId) {
+      await alert("템플릿을 선택해주세요.");
+      return;
+    }
+
+    if (!audioBlob) {
+      await alert("녹음된 오디오 파일이 없습니다. 다시 녹음해주세요.");
+      return;
+    }
+
+    const selectedTemplate = templates.find((t) => t.id === selectedTemplateId);
+    if (!selectedTemplate) {
+      await alert("선택한 템플릿을 찾을 수 없습니다.");
+      return;
+    }
+
+    try {
+      setIsGenerating(true);
+
+      const templateIdNumber = parseInt(selectedTemplate.id, 10);
+      if (isNaN(templateIdNumber)) {
+        throw new Error(`템플릿 ID가 올바르지 않습니다: ${selectedTemplate.id}`);
+      }
+
+      // Convert Blob to File
+      const audioFile = new File([audioBlob], `recording-${Date.now()}.webm`, {
+        type: 'audio/webm'
+      });
+
+      // 1단계: Upload audio file
+      uploadAudioFile(
+        { file: audioFile, sessionId: undefined },
+        {
+          onSuccess: async (uploadResponse) => {
+            const backendSessionId = uploadResponse.body?.session?.id;
+            
+            if (!backendSessionId) {
+              throw new Error("세션 ID를 받지 못했습니다.");
+            }
+
+            // 2단계: Start STT conversion
+            sttConvert(backendSessionId, {
+              onSuccess: async () => {
+                // 3단계: Poll STT status
+                const maxAttempts = 120;
+                let attempts = 0;
+
+                const pollStatus = async (): Promise<void> => {
+                  try {
+                    attempts++;
+                    
+                    if (attempts > maxAttempts) {
+                      throw new Error("STT 변환 시간이 초과되었습니다.");
+                    }
+
+                    const statusResponse = await getSTTStatus(backendSessionId);
+
+                    if (statusResponse.body?.fullText) {
+                      // STT 완료 - Create minutes
+                      const meetingStartTime = new Date().toISOString();
+                      const request: CreateMinutesRequest = {
+                        sessionId: String(backendSessionId), // Backend returns number, convert to string
+                        templateId: templateIdNumber,
+                        meetingStartTime: meetingStartTime,
+                      };
+
+                      const minutesResponse = await createMinutes(request);
+                      let minutesId = minutesResponse.body?.id;
+
+                      if (!minutesId) {
+                        const minutesList = await getMinutesList();
+                        const latestMinutes = minutesList.results.find(
+                          (m) => m.sessionId === String(backendSessionId)
+                        );
+                        if (latestMinutes) {
+                          minutesId = latestMinutes.id;
+                        }
+                      }
+
+                      if (!minutesId) {
+                        throw new Error("생성된 회의록을 찾을 수 없습니다.");
+                      }
+
+                      await alert("회의록이 성공적으로 생성되었습니다.");
+                      navigate(`/meeting/detail/${minutesId}`, { replace: true });
+                    } else {
+                      // Still processing - poll again
+                      setTimeout(pollStatus, 5000);
+                    }
+                  } catch (error: any) {
+                    console.error("❌ STT 폴링 실패:", error);
+                    await alert(`STT 변환 실패:\n${error.message}`);
+                    setIsGenerating(false);
+                  }
+                };
+
+                // Start polling after 10 seconds
+                setTimeout(pollStatus, 10000);
+              },
+              onError: async (error: any) => {
+                console.error("❌ STT 변환 시작 실패:", error);
+                await alert(`STT 변환 시작 실패:\n${error.message || '알 수 없는 오류'}`);
+                setIsGenerating(false);
+              },
+            });
+          },
+          onError: async (error: any) => {
+            console.error("❌ 오디오 업로드 실패:", error);
+            await alert(`오디오 업로드 실패:\n${error.message || '알 수 없는 오류'}`);
+            setIsGenerating(false);
+          },
+        }
+      );
+    } catch (error: any) {
+      console.error("❌ 오디오 업로드 준비 실패:", error);
+      await alert(`오류:\n${error.message}`);
+      setIsGenerating(false);
+    }
+  };
 
   const handleGenerateMeeting = async () => {
     if (!selectedTemplateId) {
@@ -86,7 +329,15 @@ export default function TemplateSelectionPage() {
         sessionId: sessionId,
         templateId: templateIdNumber,
         meetingStartTime: meetingStartTime,
+        transcriptText: transcriptText || '', // Send transcript from AI Model WebSocket
       };
+
+      console.log("📤 Sending to backend:", {
+        sessionId,
+        templateId: templateIdNumber,
+        hasTranscript: !!transcriptText,
+        transcriptLength: transcriptText?.length || 0,
+      });
 
       const minutesResponse = await createMinutes(request);
 
@@ -148,21 +399,9 @@ export default function TemplateSelectionPage() {
         });
       }
     } catch (error: any) {
-      console.error("");
-      console.error("❌".repeat(30));
       console.error("❌ 회의록 생성 실패");
-      console.error("❌".repeat(30));
       console.error("  - error 객체:", error);
-      console.error("  - error 타입:", typeof error);
-      console.error("  - error 메시지:", error?.message);
-      console.error("  - error 응답:", error?.response);
-      console.error("  - error 응답 데이터:", error?.response?.data);
-      console.error("  - errorMessage:", error?.response?.data?.errorMessage);
-      console.error("  - errorCode:", error?.response?.data?.errorCode);
-      console.error("  - HTTP status:", error?.response?.status);
-      console.error("  - HTTP statusText:", error?.response?.statusText);
-      console.error("  - 요청 URL:", error?.config?.url);
-      console.error("  - 요청 데이터:", error?.config?.data);
+
 
       // 201 응답이지만 body가 null인 경우 특별 처리
       if (error?.response?.status === 201) {
@@ -437,8 +676,51 @@ export default function TemplateSelectionPage() {
                 })}
               </div>
 
-              {/* Bottom Action Button */}
-              <div className="mt-4 pt-4 border-t border-gray-200">
+              {/* Bottom Action Buttons */}
+              <div className="mt-4 pt-4 border-t border-gray-200 space-y-2">
+                {/* 📤 Upload Audio Button - Same flow as file upload */}
+                {audioBlob && (
+                  <button
+                    onClick={handleUploadAudio}
+                    disabled={!selectedTemplateId || isGenerating}
+                    className={`w-full py-4 rounded-lg font-semibold text-white flex items-center justify-center gap-2 transition-colors ${
+                      selectedTemplateId && !isGenerating
+                        ? "bg-green-500 hover:bg-green-600"
+                        : "bg-gray-300 cursor-not-allowed"
+                    }`}
+                  >
+                    {isGenerating ? (
+                      <>
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                        오디오 업로드 및 처리 중...
+                      </>
+                    ) : (
+                      <>📤 오디오 업로드 (백엔드 STT)</>
+                    )}
+                  </button>
+                )}
+
+                {/* 🧪 TEST BUTTON - Direct AI call */}
+                <button
+                  onClick={handleGenerateMeetingTest}
+                  disabled={!selectedTemplateId || isGenerating}
+                  className={`w-full py-3 rounded-lg font-semibold text-white flex items-center justify-center gap-2 transition-colors ${
+                    selectedTemplateId && !isGenerating
+                      ? "bg-purple-500 hover:bg-purple-600"
+                      : "bg-gray-300 cursor-not-allowed"
+                  }`}
+                >
+                  {isGenerating ? (
+                    <>
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                      AI 테스트 중...
+                    </>
+                  ) : (
+                    <>🧪 AI 직접 호출 테스트</>
+                  )}
+                </button>
+
+                {/* Original button - Uses WebSocket transcript */}
                 <button
                   onClick={handleGenerateMeeting}
                   disabled={!selectedTemplateId || isGenerating}
@@ -454,7 +736,7 @@ export default function TemplateSelectionPage() {
                       AI 회록 생성 중...
                     </>
                   ) : (
-                    <>AI 회의록 생성</>
+                    <>AI 회의록 생성 (WebSocket)</>
                   )}
                 </button>
               </div>
