@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { ChevronLeft, FileText, Loader2 } from "lucide-react";
 
 
 import { useTemplates } from "../../../hooks/templates/useTemplates";
-import { createMinutes } from "../../../api/modules/minutes";
+import { createMinutes, getMinutesList } from "../../../api/modules/minutes";
 import { alert } from "../../../utils/alertService";
 
 
@@ -18,9 +18,9 @@ interface TranscriptItem {
 }
 
 interface CreateMinutesRequest {
-  sessionId: number;
+  sessionId: string; // UUID from WebSocket backend
   templateId: number;
-  meetingStartTime: string; // Swagger 스키마명
+  meetingStartTime: string;
 }
 
 export default function TemplateSelectionPage() {
@@ -39,7 +39,7 @@ export default function TemplateSelectionPage() {
     (location.state as {
       transcript: TranscriptItem[];
       transcriptText: string;
-      sessionId?: number;
+      sessionId?: string; // UUID from WebSocket
       sttError?: string;
     }) || {
       transcript: [],
@@ -48,20 +48,21 @@ export default function TemplateSelectionPage() {
       sttError: undefined,
     };
 
-  console.log("📋 TemplateSelectionPage - 전달받은 데이터:");
-  console.log("  - transcript:", transcript);
-  console.log("  - transcriptText:", transcriptText);
-  console.log("  - sessionId:", sessionId);
-  console.log("  - sttError:", sttError);
-
   const handleGenerateMeeting = async () => {
     if (!selectedTemplateId) {
       await alert("템플릿을 선택해주세요.");
       return;
     }
 
+    // Validate sessionId - Required by backend
     if (!sessionId) {
-      await alert("세션 ID가 없습니다. 다시 시도해주세요.");
+      await alert(
+        "세션 ID가 없습니다.\n\n" +
+        "실시간 녹음 중 WebSocket 연결에서 세션 ID를 받지 못했습니다.\n" +
+        "녹음을 다시 시작해주세요.\n\n" +
+        "문제가 계속되면 관리자에게 문의해주세요."
+      );
+      navigate('/recording', { replace: true });
       return;
     }
 
@@ -74,35 +75,13 @@ export default function TemplateSelectionPage() {
     try {
       setIsGenerating(true);
 
-      console.log("");
-      console.log("📝".repeat(30));
-      console.log("📝 회의록 생성 시작");
-      console.log("📝".repeat(30));
-      console.log("  - sessionId:", sessionId);
-      console.log("  - templateId (string):", selectedTemplate.id);
-      console.log("  - templateName:", selectedTemplate.name);
-
-      // ��재 시간을 ISO 8601 형식으로 생성
       const meetingStartTime = new Date().toISOString();
-      console.log("  - meetingStartTime:", meetingStartTime);
-
-      // templateId를 숫자로 변환 (백엔드가 숫자 ID를 기대함)
       const templateIdNumber = parseInt(selectedTemplate.id, 10);
 
-      // 변환 실패 체크
       if (isNaN(templateIdNumber)) {
-        console.error("❌ templateId 변환 실패:", {
-          originalId: selectedTemplate.id,
-          convertedId: templateIdNumber,
-        });
-        throw new Error(
-          `템플릿 ID가 올바르지 않습니다: ${selectedTemplate.id}`
-        );
+        throw new Error(`템플릿 ID가 올바르지 않습니다: ${selectedTemplate.id}`);
       }
 
-      console.log("  - templateId (number):", templateIdNumber);
-
-      // POST /api/v1/minutes 호출 (Swagger 스펙에 맞게)
       const request: CreateMinutesRequest = {
         sessionId: sessionId,
         templateId: templateIdNumber,
@@ -111,19 +90,27 @@ export default function TemplateSelectionPage() {
 
       const minutesResponse = await createMinutes(request);
 
-      console.log("");
-      console.log("✅".repeat(30));
-      console.log("✅ 회의록 생성 성공");
-      console.log("✅".repeat(30));
-      console.log("  - minutesId:", minutesResponse.body?.id);
-      console.log("  - title:", minutesResponse.body?.title);
-      console.log("  - summary:", minutesResponse.body?.summary);
-      console.log(
-        "  - fullContent 길이:",
-        minutesResponse.body?.fullContent?.length || 0
-      );
+      let minutesId = minutesResponse.body?.id;
+      
+      if (!minutesId) {
+        // Fallback: Query minutes list to find the created minutes
+        try {
+          const minutesList = await getMinutesList();
+          const latestMinutes = minutesList.results.find(
+            (m) => m.sessionId === sessionId
+          );
+          
+          if (latestMinutes) {
+            minutesId = latestMinutes.id;
+          } else {
+            throw new Error("생성된 회의록을 찾을 수 없습니다.");
+          }
+        } catch (fallbackError) {
+          throw new Error("회의록이 생성되었지만 ID를 받지 못했습니다. 잠시 후 대시보드에서 확인해주세요.");
+        }
+      }
 
-      // 💾 템플릿 로고를 localStorage에 백업 (404 대비)
+      // Store template logo in localStorage
       if (selectedTemplate.logoFileUrl || selectedTemplate.logoUrl) {
         const templateId = selectedTemplate.id;
         const logoUrl =
@@ -146,24 +133,62 @@ export default function TemplateSelectionPage() {
         }
       }
 
-      await alert("회의록이 성공적으로 생성되었습니다.");
+      try {
+        await alert("회의록이 성공적으로 생성되었습니다.");
 
-      // 생성된 회의록 상세 페이지로 이동
-      navigate(`/meeting/${minutesResponse.body.id}`, {
-        replace: true,
-      });
+        // 생성된 회의록 상세 페이지로 이동 (올바른 경로 사용)
+        navigate(`/meeting/detail/${minutesId}`, {
+          replace: true,
+        });
+      } catch (navError) {
+        console.error("❌ 네비게이션 오류:", navError);
+        // 네비게이션 실패해도 에러로 처리하지 않음 (이미 성공했으므로)
+        navigate(`/meeting/detail/${minutesId}`, {
+          replace: true,
+        });
+      }
     } catch (error: any) {
       console.error("");
       console.error("❌".repeat(30));
       console.error("❌ 회의록 생성 실패");
       console.error("❌".repeat(30));
-      console.error("  - error:", error);
+      console.error("  - error 객체:", error);
+      console.error("  - error 타입:", typeof error);
+      console.error("  - error 메시지:", error?.message);
+      console.error("  - error 응답:", error?.response);
+      console.error("  - error 응답 데이터:", error?.response?.data);
       console.error("  - errorMessage:", error?.response?.data?.errorMessage);
       console.error("  - errorCode:", error?.response?.data?.errorCode);
-      console.error("  - status:", error?.response?.status);
+      console.error("  - HTTP status:", error?.response?.status);
+      console.error("  - HTTP statusText:", error?.response?.statusText);
+      console.error("  - 요청 URL:", error?.config?.url);
+      console.error("  - 요청 데이터:", error?.config?.data);
+
+      // 201 응답이지만 body가 null인 경우 특별 처리
+      if (error?.response?.status === 201) {
+        console.warn("⚠️ 201 Created 응답이지만 에러로 처리됨");
+        console.warn("  - 응답 데이터:", error?.response?.data);
+        
+        // Location 헤더에서 ID 추출 시도
+        const locationHeader = error?.response?.headers?.["location"] || 
+                              error?.response?.headers?.["Location"];
+        if (locationHeader) {
+          const idMatch = locationHeader.match(/\/(\d+)$/);
+          if (idMatch) {
+            const extractedId = idMatch[1];
+            console.log("✅ Location 헤더에서 ID 추출 성공:", extractedId);
+            await alert("회의록이 생성되었습니다. AI 요약 생성 중입니다...");
+            navigate(`/meeting/detail/${extractedId}`, {
+              replace: true,
+            });
+            return;
+          }
+        }
+      }
 
       const errorMessage =
         error?.response?.data?.errorMessage ||
+        error?.message ||
         "회의록 생성에 실패했습니다. 다시 시도해주세요.";
       await alert(errorMessage);
     } finally {

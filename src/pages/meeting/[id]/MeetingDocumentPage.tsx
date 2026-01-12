@@ -19,7 +19,7 @@ export default function MeetingDocumentPage() {
     enabled: !!id,
   });
 
-  if (isLoading) {
+  if (isLoading && !minutesResponse) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-[#f1f3f5]">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#0088FF]"></div>

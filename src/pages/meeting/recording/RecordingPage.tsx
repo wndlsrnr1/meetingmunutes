@@ -24,7 +24,6 @@ export default function RecordingPage() {
     "speaker"
   );
   const [hasStarted, setHasStarted] = useState(false); // 녹음 시작 여부
-  const [isRecording, setIsRecording] = useState(false); // 실제 녹음 중 여부
   const [audioLevels, setAudioLevels] = useState<number[]>(Array(50).fill(0)); // 파형 레벨
 
   const touchStartX = useRef(0);
@@ -57,7 +56,8 @@ export default function RecordingPage() {
   );
 
   // WebSocket STT 스트림 훅 사용
-  const { status: wsStatus, transcript: wsTranscript, partialText, errorMessage, start: startWs, stop: stopWs, sendControl } = useSttStream(wsEndpoint);
+  const { status: wsStatus, transcript: wsTranscript, partialText, errorMessage, sessionId: wsSessionId, start: startWs, stop: stopWs, sendControl } = useSttStream(wsEndpoint);
+
 
   // formatTime 함수 정의 (transcript 변환 전에 필요)
   const formatTime = (seconds: number): string => {
@@ -119,9 +119,8 @@ export default function RecordingPage() {
     }
   }, [isPaused, hasStarted]);
 
-  // WebSocket 상태를 isRecording과 동기화
+  // WebSocket 상태 동기화
   useEffect(() => {
-    setIsRecording(wsStatus === 'streaming');
     if (wsStatus === 'streaming' && !hasStarted) {
       setHasStarted(true);
       setIsPaused(false);
@@ -129,7 +128,6 @@ export default function RecordingPage() {
     if (wsStatus === 'error' && errorMessage) {
       alert(errorMessage);
       setIsPaused(true);
-      setIsRecording(false);
     }
   }, [wsStatus, errorMessage, hasStarted]);
 
@@ -147,51 +145,46 @@ export default function RecordingPage() {
   };
 
   const handleStopRecording = () => {
-    // Send control message to flush remaining audio
+    // 녹음 시간 계산 및 차감 (초 단위 올림)
+    const elapsedMinutes = Math.ceil(recordingTime / 60);
+    if (elapsedMinutes > 0 && user) {
+      dispatch(deductMinutes(elapsedMinutes));
+    }
+
+    // 리소스 정리
+    if (analyserRef.current) {
+      analyserRef.current = null;
+    }
+    if (animationFrameRef.current) {
+      cancelAnimationFrame(animationFrameRef.current);
+      animationFrameRef.current = null;
+    }
+
+    // Send control message to flush remaining audio if still streaming
     if (wsStatus === 'streaming') {
       sendControl('stop');
-      
-      // Wait 500ms for final flush, then close
-      setTimeout(() => {
-        stopWs();
-        setIsRecording(false);
-        setIsPaused(true);
-        setHasStarted(false);
-
-        // 녹음 시간 계산 및 차감 (초 단위 올림)
-        const elapsedMinutes = Math.ceil(recordingTime / 60);
-        if (elapsedMinutes > 0 && user) {
-          dispatch(deductMinutes(elapsedMinutes));
-        }
-
-        // 리소스 정리
-        if (analyserRef.current) {
-          analyserRef.current = null;
-        }
-        if (animationFrameRef.current) {
-          cancelAnimationFrame(animationFrameRef.current);
-          animationFrameRef.current = null;
-        }
-
-        // 녹음된 텍스트를 템플릿 선택 페이지로 전달
-        const transcriptText = visibleTranscript
-          .map(item => `${item.speaker}: ${item.text}`)
-          .join('\\n\\n');
-
-        navigate('/meeting/template-selection', {
-          state: {
-            transcript: visibleTranscript,
-            transcriptText,
-          },
-        });
-      }, 500);
-    } else {
-      // If not streaming, just cleanup
-      stopWs();
-      setIsRecording(false);
-      setIsPaused(true);
-      setHasStarted(false);
     }
+    
+    // Stop WebSocket
+    stopWs();
+    setIsPaused(true);
+    setHasStarted(false);
+
+    // 녹음된 텍스트를 템플릿 선택 페이지로 전달
+    const transcriptText = visibleTranscript
+      .map(item => `${item.speaker}: ${item.text}`)
+      .join('\\n\\n');
+
+    // Navigate after a short delay to ensure cleanup completes
+    setTimeout(() => {
+      navigate('/meeting/template-selection', {
+        state: {
+          transcript: visibleTranscript,
+          transcriptText,
+          sessionId: wsSessionId || undefined, // Keep as string (UUID from backend)
+        },
+      });
+    }, 300);
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -223,10 +216,8 @@ export default function RecordingPage() {
     if (!hasStarted) {
       setHasStarted(true);
       setIsPaused(false);
-      // WebSocket STT 시작
       try {
         await startWs();
-        setIsRecording(true);
         
         // AudioContext 설정 (파형 애니메이션용) - 별도 stream 필요
         if (!audioContextRef.current) {
@@ -249,25 +240,20 @@ export default function RecordingPage() {
         await alert(errorMessage || '마이크 권한이 필요합니다. 브라우저 설정에서 마이크 권한을 허용해주세요.');
         setHasStarted(false);
         setIsPaused(true);
-        setIsRecording(false);
         return;
       }
     } else {
       // 이미 시작된 경우 일시정지/재생
       if (isPaused) {
-        // 재개 - WebSocket은 재개할 수 없으므로 다시 시작
         setIsPaused(false);
         try {
           await startWs();
-          setIsRecording(true);
         } catch (error) {
           await alert(errorMessage || '녹음을 재개할 수 없습니다.');
         }
       } else {
-        // 일시정지 - WebSocket 중지
         setIsPaused(true);
         stopWs();
-        setIsRecording(false);
       }
     }
   };

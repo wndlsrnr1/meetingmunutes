@@ -16,7 +16,6 @@ import TemplateForm from "./components/TemplateForm";
 import TemplateList from "./components/TemplateList";
 import TemplatePreview from "./components/TemplatePreview";
 import { alert, confirm } from "../../../utils/alertService";
-import svgPaths from "../../../imports/svg-7p9jyejf2l";
 import svgPathsProfile from "../../../imports/svg-tmpp8oqopu";
 
 // State types
@@ -276,7 +275,7 @@ function templateFormReducer(
       const newSections = [...state.formData.sections];
       newSections[action.index] = {
         ...newSections[action.index],
-        selected: !newSections[action.index].selected,
+        selected: !newSections[action.index]?.selected,
       };
       return {
         ...state,
@@ -836,7 +835,7 @@ export default function TemplatesPage() {
     });
   };
 
-  if (isLoading) {
+  if (isLoading && !templates.length) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-[#f1f3f5]">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-[#0088FF]"></div>

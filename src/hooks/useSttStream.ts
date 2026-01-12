@@ -17,6 +17,7 @@ interface UseSttStreamResult {
   transcript: string;
   partialText: string;
   errorMessage: string;
+  sessionId: string | null;
   start: () => Promise<void>;
   stop: () => void;
   sendControl: (action: string) => void;
@@ -27,6 +28,7 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
   const [transcript, setTranscript] = useState<string>("");
   const [partialText, setPartialText] = useState<string>("");
   const [errorMessage, setErrorMessage] = useState<string>("");
+  const [sessionId, setSessionId] = useState<string | null>(null);
 
   const socketRef = useRef<WebSocket | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -35,6 +37,8 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
   const cleanup = useCallback((): void => {
     setStatus("idle");
     setPartialText("");
+    // DON'T reset sessionId - we need it later to create minutes!
+    // setSessionId(null);
 
     if (socketRef.current) {
       socketRef.current.onopen = null;
@@ -70,11 +74,37 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
   const handleMessage = useCallback((event: MessageEvent): void => {
     try {
       const data: SttMessage = JSON.parse(event.data);
-      console.log("[stt] message", data);
       
       switch (data.type) {
         case "connected":
-          console.log("[stt] Session ID:", data.session_id);
+          // Clear timeout since we got "connected" message
+          if (socketRef.current && (socketRef.current as any)._connectTimeout) {
+            clearTimeout((socketRef.current as any)._connectTimeout);
+          }
+          
+          if (!data.session_id) {
+            console.error("❌ WebSocket connected but no session_id received!");
+            
+            // FALLBACK: Generate temporary session_id
+            const tempSessionId = `temp-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+            console.warn("⚠️ Using temporary session_id:", tempSessionId);
+            setSessionId(tempSessionId);
+            
+            if (socketRef.current && streamRef.current) {
+              setupAudio(streamRef.current, socketRef.current);
+              setStatus("streaming");
+            }
+          } else {
+            console.log("✅ WebSocket connected, session_id:", data.session_id);
+            setSessionId(String(data.session_id));
+            
+            if (socketRef.current && streamRef.current) {
+              setupAudio(streamRef.current, socketRef.current);
+              setStatus("streaming");
+            } else {
+              console.error("❌ No socket or stream available!");
+            }
+          }
           break;
           
         case "transcription":
@@ -112,7 +142,6 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
     const audioContext: AudioContext = new AudioContext({ sampleRate: 16000 });
     const source: MediaStreamAudioSourceNode =
       audioContext.createMediaStreamSource(stream);
-    // Use power-of-two buffer size to satisfy AudioContext constraints
     const processor: ScriptProcessorNode = audioContext.createScriptProcessor(
       2048,
       1,
@@ -136,7 +165,9 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
   }, []);
 
   const start = useCallback(async (): Promise<void> => {
-    if (status === "connecting" || status === "streaming") return;
+    if (status === "connecting" || status === "streaming") {
+      return;
+    }
 
     setStatus("connecting");
     setErrorMessage("");
@@ -145,12 +176,26 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
       const stream: MediaStream = await navigator.mediaDevices.getUserMedia({
         audio: true,
       });
+      
+      streamRef.current = stream;
+      
       const socket: WebSocket = new WebSocket(endpoint);
       socketRef.current = socket;
 
       socket.onopen = (): void => {
-        setupAudio(stream, socket);
-        setStatus("streaming");
+        // Safety timeout: If we don't get "connected" message in 3 seconds, start anyway
+        const timeoutId = setTimeout(() => {
+          console.warn("⏰ No 'connected' message in 3s, starting with temp session_id");
+          
+          if (!sessionId && socketRef.current && streamRef.current) {
+            const tempSessionId = `temp-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+            setSessionId(tempSessionId);
+            setupAudio(streamRef.current, socketRef.current);
+            setStatus("streaming");
+          }
+        }, 3000);
+        
+        (socket as any)._connectTimeout = timeoutId;
       };
 
       socket.onmessage = handleMessage;
@@ -191,6 +236,7 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
     transcript,
     partialText,
     errorMessage,
+    sessionId,
     start,
     stop,
     sendControl,
