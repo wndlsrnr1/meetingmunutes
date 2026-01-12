@@ -4,6 +4,8 @@ import { ChevronLeft, Pause, Play, Square } from "lucide-react";
 import { alert } from "../../../utils/alertService";
 import { useAppSelector, useAppDispatch } from "../../../store/hooks";
 import { deductMinutes } from "../../../store/slices/userSlice";
+import { uploadAudioFile } from "../../../api/modules/audio";
+import { convertSTT, getSTTStatus } from "../../../api/modules/stt";
 import svgPaths from "../../../imports/svg-240ti3z8qp";
 
 interface TranscriptItem {
@@ -123,7 +125,7 @@ export default function RecordingPage() {
     }
   };
 
-  // 현재 시간까지 표시할 transcript 항목들 필터링
+  // 현재 시간까지 ���시할 transcript 항목들 필터링
   const visibleTranscript = hasStarted
     ? transcript.filter((item) => {
         const itemTime = timeToSeconds(item.time);
@@ -165,42 +167,191 @@ export default function RecordingPage() {
     }
   };
 
-  const handleStopRecording = () => {
+  const handleStopRecording = async () => {
     // 녹음 시간 계산 및 차감 (초 단위 올림)
     const elapsedMinutes = Math.ceil(recordingTime / 60);
     if (elapsedMinutes > 0) {
       dispatch(deductMinutes(elapsedMinutes));
     }
 
-    // 녹음 종료 및 리소스 정리
-    if (
-      mediaRecorderRef.current &&
-      mediaRecorderRef.current.state !== "inactive"
-    ) {
-      mediaRecorderRef.current.stop();
-    }
-    if (audioContextRef.current) {
-      audioContextRef.current.close();
-    }
-    if (animationFrameRef.current) {
-      cancelAnimationFrame(animationFrameRef.current);
-    }
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((track) => track.stop());
-    }
+    // MediaRecorder 종료 대기 (onstop 이벤트 처리)
+    const stopRecordingAndGetBlob = (): Promise<Blob | null> => {
+      return new Promise((resolve) => {
+        if (
+          !mediaRecorderRef.current ||
+          mediaRecorderRef.current.state === "inactive"
+        ) {
+          resolve(null);
+          return;
+        }
 
-    // 녹음된 텍스트를 템플릿 선택 페이지로 전달
-    const transcriptText = visibleTranscript
-      .map((item) => `${item.speaker}: ${item.text}`)
-      .join("\\n\\n");
+        mediaRecorderRef.current.onstop = () => {
+          if (audioChunksRef.current.length > 0) {
+            const audioBlob = new Blob(audioChunksRef.current, {
+              type: "audio/webm",
+            });
+            resolve(audioBlob);
+          } else {
+            resolve(null);
+          }
+        };
 
-    // Navigate to template selection page with transcript data
-    navigate("/meeting/template-selection", {
-      state: {
-        transcript: visibleTranscript,
-        transcriptText,
-      },
-    });
+        mediaRecorderRef.current.stop();
+      });
+    };
+
+    try {
+      // 녹음 종료 및 Blob 생성
+      const audioBlob = await stopRecordingAndGetBlob();
+
+      // 리소스 정리
+      if (audioContextRef.current) {
+        audioContextRef.current.close();
+      }
+      if (animationFrameRef.current) {
+        cancelAnimationFrame(animationFrameRef.current);
+      }
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+      }
+
+      // 녹음된 텍스트 준비
+      const transcriptText = visibleTranscript
+        .map((item) => `${item.speaker}: ${item.text}`)
+        .join("\\n\\n");
+
+      console.log("");
+      console.log("🎙️".repeat(30));
+      console.log("🎙️ 녹음 종료 - 처리 시작");
+      console.log("🎙️".repeat(30));
+      console.log("  - transcript 항목 수:", visibleTranscript.length);
+      console.log("  - transcriptText 길이:", transcriptText.length);
+      console.log(
+        "  - audioBlob 크기:",
+        audioBlob ? (audioBlob.size / 1024 / 1024).toFixed(2) + " MB" : "null"
+      );
+
+      // 녹음된 오디오가 있으면 업로드하여 sessionId 받기
+      if (audioBlob && audioBlob.size > 0) {
+        console.log("");
+        console.log("📤 Step 1: 오디오 파일 업로드 시작...");
+
+        // Blob을 File로 변환
+        const audioFile = new File(
+          [audioBlob],
+          `recording-${Date.now()}.webm`,
+          { type: "audio/webm" }
+        );
+
+        // Step 1: 오디오 업로드 (sessionId 없이 호출 -> 새 세션 생성)
+        const uploadResponse = await uploadAudioFile(audioFile);
+
+        const sessionId = uploadResponse.body?.session?.id;
+
+        console.log("");
+        console.log("✅ Step 1 완료: 오디오 업로드 성공!");
+        console.log("  - sessionId:", sessionId);
+
+        if (!sessionId) {
+          throw new Error("세션 ID를 받지 못했습니다.");
+        }
+
+        // Step 2: STT 변환 요청
+        console.log("");
+        console.log("🎯 Step 2: STT 변환 요청 시작...");
+
+        try {
+          await convertSTT(sessionId);
+          console.log("✅ Step 2 완료: STT 변환 요청 성공 (비동기 처리 시작)");
+        } catch (sttError: any) {
+          console.error("⚠️ STT 변환 요청 실패:", sttError);
+          // STT 변환 실패해도 계속 진행 (폴링에서 확인)
+        }
+
+        // Step 3: STT 변환 상태 폴링
+        console.log("");
+        console.log("⏳ Step 3: STT 변환 완료 대기 중...");
+
+        let sttCompleted = false;
+        let sttError: string | undefined;
+        let transcriptItems: any[] = [];
+        let fullText = "";
+        const maxAttempts = 60; // 최대 60번 시도 (60초)
+        let attempts = 0;
+
+        while (!sttCompleted && attempts < maxAttempts) {
+          attempts++;
+
+          try {
+            const statusResponse = await getSTTStatus(sessionId);
+
+            if (statusResponse.body) {
+              // STT 완료됨
+              sttCompleted = true;
+              transcriptItems = statusResponse.body.transcript || [];
+              fullText =
+                statusResponse.body.fullText || statusResponse.body.text || "";
+
+              console.log("");
+              console.log("✅ Step 3 완료: STT 변환 성공!");
+              console.log("  - transcript 항목:", transcriptItems.length);
+              console.log("  - fullText 길이:", fullText.length);
+              break;
+            }
+          } catch (error: any) {
+            // 404 또는 다른 오류 = 아직 변환 중
+            if (attempts < maxAttempts) {
+              console.log(`  ⏳ 대기 중... (${attempts}/${maxAttempts})`);
+              await new Promise((resolve) => setTimeout(resolve, 1000)); // 1초 대기
+            } else {
+              sttError = "STT 변환 시간이 초과되었습니다.";
+              console.error("❌ STT 변환 타임아웃");
+            }
+          }
+        }
+
+        console.log("");
+        console.log("🎯 모든 단계 완료 - 템플릿 선택 페이지로 이동");
+        console.log("");
+
+        // 템플릿 선택 페이지로 이동
+        navigate("/meeting/template-selection", {
+          state: {
+            transcript: sttCompleted ? transcriptItems : visibleTranscript, // STT 성공 시 실제 데이터, 실패 시 mock 데이터
+            transcriptText: sttCompleted ? fullText : transcriptText,
+            sessionId: sessionId, // 백엔드에서 받은 실제 sessionId 전달
+            sttError: sttError, // STT 오류가 있으면 전달
+          },
+        });
+      } else {
+        // 녹음된 오디오가 없는 경우 (에러 처리)
+        console.warn("⚠️ 녹음된 오디오가 없습니다.");
+        await alert("녹음된 오디오가 없습니다. 다시 시도해주세요.");
+        navigate("/dashboard");
+      }
+    } catch (error: any) {
+      console.error("");
+      console.error("❌ 녹음 처리 중 오류 발생:", error);
+      console.error("");
+
+      // 리소스 정리
+      if (audioContextRef.current) {
+        audioContextRef.current.close();
+      }
+      if (animationFrameRef.current) {
+        cancelAnimationFrame(animationFrameRef.current);
+      }
+      if (streamRef.current) {
+        streamRef.current.getTracks().forEach((track) => track.stop());
+      }
+
+      const errorMessage =
+        error?.response?.data?.errorMessage ||
+        error?.message ||
+        "녹음 처리 중 오류가 발생했습니다.";
+      await alert(errorMessage + " 다시 시도해주세요.");
+      navigate("/dashboard");
+    }
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
