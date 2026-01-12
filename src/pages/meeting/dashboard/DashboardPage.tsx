@@ -480,29 +480,24 @@ export default function DashboardPage() {
   };
 
   // 녹음/의 시작 전 시간 체크 함수
-  const checkRemainingTime = (): boolean => {
-    if (totalMinutes === 0) {
-      alert("크레딧을 충전해주세요.");
-      return false;
-    }
-    return true;
-  };
+  // const checkRemainingTime = (): boolean => {
+  //   if (totalMinutes === 0) {
+  //     alert("크레딧을 충전해주세요.");
+  //     return false;
+  //   }
+  //   return true;
+  // };
 
-  // 녹음 시작 핸들러
-  const handleStartRecording = () => {
-    // TODO: 테스트용으로 크레딧 체크 비활성화
-    // if (!checkRemainingTime()) {
-    //   return;
-    // }
-    navigate("/recording");
-  };
+  // // 녹음 시작 핸들러
+  // const handleStartRecording = () => {
+  //   if (!checkRemainingTime()) {
+  //     return;
+  //   }
+  //   navigate("/recording");
+  // };
 
   // 새 회의 생성 핸들러
   const handleNewMeeting = () => {
-    // TODO: 테스트용으로 크레딧 체크 비활성화
-    // if (!checkRemainingTime()) {
-    //   return;
-    // }
     navigate("/recording");
   };
 
@@ -671,7 +666,7 @@ export default function DashboardPage() {
               {/* 녹음 */}
               <button
                 type="button"
-                onClick={() => handleStartRecording()}
+                onClick={() => handleNewMeeting()}
                 className="flex items-center gap-[15px] hover:opacity-70 transition-opacity"
               >
                 <Mic className="w-[22px] h-[22px] text-[#111]" />
