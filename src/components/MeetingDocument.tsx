@@ -118,7 +118,7 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
   const standardSections = [
     "참석자",
     "회의 개요",
-    "���요 요약",
+    "요 요약",
     "결정 사항",
     "향후 일정",
   ];
@@ -433,6 +433,55 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
               src={logoUrl}
               alt={`Company Logo ${index + 1}`}
               className="w-full h-full object-contain"
+              onError={(e) => {
+                console.error(`❌ MeetingDocument 로고 로드 실패: ${logoUrl}`);
+                console.error("  ⚠️ localStorage에서 복원 시도");
+
+                // localStorage에서 복원 시도
+                // meeting.templateData가 있고 템플릿 ID를 유추할 수 있으면 시도
+                // 실제로는 템플릿 ID가 없을 수 있으므로, logoPreview를 키로 사용하거나
+                // meeting ID를 사용할 수도 있음
+                const meetingId = meeting?.id;
+                if (meetingId) {
+                  // 회의록 ID로 저장된 로고를 찾아봄 (회의록 생성 시 저장했을 수 있음)
+                  const storageKey = `meeting-logo-${meetingId}`;
+                  let cachedLogo = localStorage.getItem(storageKey);
+
+                  if (!cachedLogo) {
+                    // 템플릿 로고도 시도 (템플릿에서 복사되었을 수 있음)
+                    // logoPreview에서 template ID 추출 시도
+                    const templateIdMatch =
+                      template?.logoPreview?.match(/templates\/(\d+)\//);
+                    if (templateIdMatch) {
+                      const templateId = templateIdMatch[1];
+                      const templateStorageKey = `template-logo-${templateId}`;
+                      cachedLogo = localStorage.getItem(templateStorageKey);
+                      console.log(
+                        `  🔍 템플릿 로고 검색: ${templateStorageKey}`,
+                        cachedLogo ? "발견" : "없음"
+                      );
+                    }
+                  }
+
+                  if (cachedLogo) {
+                    console.log(`💾 localStorage에서 로고 복원 성공`);
+                    e.currentTarget.src = cachedLogo;
+                    return;
+                  } else {
+                    console.warn(`⚠️ localStorage에 로고 없음`);
+                  }
+                }
+
+                // 플레이스홀더로 대체
+                console.error("  ⚠️ 플레이스홀더로 대체");
+                e.currentTarget.style.backgroundColor = "#f3f4f6";
+                e.currentTarget.style.border = "2px dashed #d1d5db";
+                e.currentTarget.style.display = "flex";
+                e.currentTarget.style.alignItems = "center";
+                e.currentTarget.style.justifyContent = "center";
+                e.currentTarget.alt = "로고";
+                e.currentTarget.title = "로고 이미지를 불러올 수 없습니다";
+              }}
             />
           </div>
         ))}

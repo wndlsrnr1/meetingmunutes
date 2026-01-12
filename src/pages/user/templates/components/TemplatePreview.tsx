@@ -1,6 +1,7 @@
 import { X, Edit2, FileText } from "lucide-react";
 import { Template } from "../../../../api/modules/templates";
 import svgPaths from "../../../../imports/svg-ftoh6kz18l";
+import { getFullImageUrl } from "../../../../utils/imageUrl";
 
 interface TemplatePreviewProps {
   template: Template;
@@ -155,7 +156,8 @@ export default function TemplatePreview({
 
   // 로고 위치에 따른 제목 margin 계산
   const getTitleMarginTop = () => {
-    if (!template?.logoUrl) return "0px";
+    const logoUrl = template?.logoFileUrl || template?.logoUrl;
+    if (!logoUrl) return "0px";
 
     const logoPositions = getLogoPositions();
 
@@ -277,7 +279,7 @@ export default function TemplatePreview({
             className="font-['SF_Pro:Medium',sans-serif] font-[510] leading-[1.2] text-[#111] text-[11px] mb-[6px]"
             style={{ fontVariationSettings: "'wdth' 100" }}
           >
-            향�� 일정
+            향후 일정
           </p>
           <div className="w-full h-[1px] bg-[#868E96] mb-[20px]"></div>
           <div className="bg-[#f0fdf4] h-[45px] rounded-[3px] px-[15px] flex items-center">
@@ -446,7 +448,7 @@ export default function TemplatePreview({
                   style={getLogoPositionStyle(position)}
                 >
                   <img
-                    src={logoUrl}
+                    src={getFullImageUrl(logoUrl)}
                     alt={`Company Logo ${index + 1}`}
                     className="w-full h-full object-contain"
                     onLoad={() =>
@@ -454,7 +456,42 @@ export default function TemplatePreview({
                     }
                     onError={(e) => {
                       console.error(`❌ 로고 이미지 로드 실패: ${logoUrl}`);
-                      e.currentTarget.style.display = "none";
+                      console.error(
+                        "  ⚠️ 404 Not Found - localStorage에서 복원 시도"
+                      );
+
+                      // localStorage에서 복원 시도
+                      if (template?.id) {
+                        const storageKey = `template-logo-${template.id}`;
+                        const cachedLogo = localStorage.getItem(storageKey);
+                        if (cachedLogo) {
+                          console.log(
+                            `💾 localStorage에서 로고 복원 성공: ${storageKey}`
+                          );
+                          e.currentTarget.src = cachedLogo;
+                          return;
+                        } else {
+                          console.warn(
+                            `⚠️ localStorage에 로고 없음: ${storageKey}`
+                          );
+                        }
+                      }
+
+                      // 플레이스홀더로 대체
+                      console.error("  ⚠️ 플레이스홀더로 대체");
+                      const placeholder = e.currentTarget;
+                      placeholder.style.backgroundColor = "#f3f4f6";
+                      placeholder.style.border = "2px dashed #d1d5db";
+                      placeholder.style.display = "flex";
+                      placeholder.style.alignItems = "center";
+                      placeholder.style.justifyContent = "center";
+                      placeholder.style.fontSize = "10px";
+                      placeholder.style.color = "#9ca3af";
+                      placeholder.style.padding = "4px";
+                      placeholder.style.textAlign = "center";
+                      placeholder.alt = "로고";
+                      placeholder.title =
+                        "로고 이미지를 불러올 수 없습니다 (404)";
                     }}
                   />
                 </div>

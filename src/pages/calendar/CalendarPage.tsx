@@ -51,8 +51,18 @@ export default function CalendarPage() {
   // React Query: 캘린더 생성
   const createMutation = useMutation({
     ...calendar.createCalendar(),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["calendars"] });
+    onSuccess: (newCalendar) => {
+      console.log("✅ 생성 성공 - 응답 데이터:", newCalendar);
+
+      // 캐시 직접 업데이트 (목록 API가 originText를 반환하지 않으므로 여기서만 업데이트)
+      queryClient.setQueryData<Calendar[]>(["calendars"], (oldData) => {
+        if (!oldData) return [newCalendar];
+        return [...oldData, newCalendar];
+      });
+
+      // ⚠️ invalidateQueries 제거 - 목록 API가 originText를 반환하지 않아 캐시가 덮어씌워지는 문제 방지
+      // queryClient.invalidateQueries({ queryKey: ['calendars'] });
+
       alert("일정이 생성되었습니다.");
       setShowEventModal(false);
     },
@@ -64,8 +74,21 @@ export default function CalendarPage() {
   // React Query: 캘린더 수정
   const updateMutation = useMutation({
     ...calendar.updateCalendar(),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["calendars"] });
+    onSuccess: (updatedCalendar) => {
+      console.log("✅ 수정 성공 - 응답 데이터:", updatedCalendar);
+
+      // 캐시 직접 업데이트 (목록 API가 originText를 반환하지 않으므로 여기서만 업데이트)
+      queryClient.setQueryData<Calendar[]>(["calendars"], (oldData) => {
+        if (!oldData) return [updatedCalendar];
+
+        return oldData.map((calendar) =>
+          calendar.id === updatedCalendar.id ? updatedCalendar : calendar
+        );
+      });
+
+      // ⚠️ invalidateQueries 제거 - 목록 API가 originText를 반환하지 않아 캐시가 덮어씌워지는 문제 방지
+      // queryClient.invalidateQueries({ queryKey: ['calendars'] });
+
       alert("일정이 수정되었습니다.");
       setShowEventModal(false);
     },
@@ -118,17 +141,43 @@ export default function CalendarPage() {
   };
 
   const handleEditEvent = (event: Calendar) => {
+    console.log("=== 일정 수정 모달 열기 ===");
+    console.log("일정 전체 데이터:", JSON.stringify(event, null, 2));
+
     setEditingEvent(event);
     setEventTitle(event.name);
 
-    // dueAt을 날짜와 시간으로 분리
+    // dueAt ISO 8601 문자열을 로컬 시간으로 파싱
     const dateObj = new Date(event.dueAt);
-    const formattedDate = `${dateObj.getFullYear()}-${String(dateObj.getMonth() + 1).padStart(2, "0")}-${String(dateObj.getDate()).padStart(2, "0")}`;
-    const formattedTime = `${String(dateObj.getHours()).padStart(2, "0")}:${String(dateObj.getMinutes()).padStart(2, "0")}`;
+
+    // 로컬 시간 기준으로 년월일시분 추출
+    const year = dateObj.getFullYear();
+    const month = dateObj.getMonth() + 1;
+    const day = dateObj.getDate();
+    const hours = dateObj.getHours();
+    const minutes = dateObj.getMinutes();
+
+    const formattedDate = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    const formattedTime = `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+
+    console.log("원본 dueAt:", event.dueAt);
+    console.log("파싱된 로컬 시간:", { year, month, day, hours, minutes });
+    console.log("표시할 날짜:", formattedDate);
+    console.log("표시할 시간:", formattedTime);
+    console.log("원본 originText:", event.originText);
 
     setEventDate(formattedDate);
     setEventTime(formattedTime);
     setEventContent(event.originText || "");
+
+    // 피커 초기값도 정확하게 설정
+    setPickerYear(year);
+    setPickerMonth(month);
+    setPickerDay(day);
+    setPickerHour(hours);
+    setPickerMinute(minutes);
+
+    console.log("설정된 내용:", event.originText || "(비어있음)");
     setShowEventModal(true);
   };
 
@@ -180,50 +229,49 @@ export default function CalendarPage() {
       return;
     }
 
-    // 날짜/시간을 Date 객체로 변환 후 ISO 8601 형식으로 변환
+    // 날짜/시간 파싱
     const [year, month, day] = eventDate.split("-").map(Number);
     const [hour = 0, minute = 0] = eventTime
       ? eventTime.split(":").map(Number)
       : [0, 0];
 
-    // 한국 시간대로 Date 객체 생성
+    // 로컬 시간으로 Date 객체 생성
     const dateObj = new Date(year, month - 1, day, hour, minute, 0);
 
-    // ISO 8601 형식으로 변환 (로컬 시대)
+    // ISO 8601 형식으로 변환 (UTC)
     const isoString = dateObj.toISOString();
 
     console.log("=== 일정 저장 시도 ===");
-    console.log("제목:", eventTitle);
-    console.log("입력 날짜:", eventDate);
-    console.log("입력 시간:", eventTime);
-    console.log("변환된 ISO:", isoString);
-    console.log("내용:", eventContent);
+    console.log("입력값:", {
+      eventTitle,
+      eventDate,
+      eventTime,
+      eventContent: eventContent || "(비어있음)",
+    });
+    console.log("파싱된 값:", { year, month, day, hour, minute });
+    console.log("Date 객체 (로컬):", dateObj.toString());
+    console.log("ISO String (UTC):", isoString);
 
     if (editingEvent) {
-      // 수정 - 필수 필드만 포함, optional 필드는 값이 있을 때만
-      const updateData: any = {
+      // 수정 - 모든 필드 명시적으로 포함
+      const updateData = {
         name: eventTitle,
         dueAt: isoString,
+        originText: eventContent || "", // 항상 포함
       };
 
-      if (eventContent && eventContent.trim()) {
-        updateData.originText = eventContent.trim();
-      }
-
-      console.log("수정 데이터:", updateData);
+      console.log("🔧 수정 요청 데이터:", JSON.stringify(updateData, null, 2));
+      console.log("🔧 수정 대상 ID:", editingEvent.id);
       updateMutation.mutate({ id: editingEvent.id, data: updateData });
     } else {
-      // 생성 - 필수 필드만 포함, optional 필드는 값이 있을 때만
-      const createData: any = {
+      // 생성 - 모든 필드 명시적으로 포함
+      const createData = {
         name: eventTitle,
         dueAt: isoString,
+        originText: eventContent || "", // 항상 포함
       };
 
-      if (eventContent && eventContent.trim()) {
-        createData.originText = eventContent.trim();
-      }
-
-      console.log("생성 데이터:", createData);
+      console.log("✨ 생성 요청 데이터:", JSON.stringify(createData, null, 2));
       createMutation.mutate(createData);
     }
   };
@@ -239,7 +287,7 @@ export default function CalendarPage() {
   // 필터링된 이벤트 목록
   const getFilteredEvents = () => {
     if (isExpanded) {
-      // 확장 모드: 현재 월의 모든 일정
+      // 확장 모드: 현재 월 모든 일정
       return calendars.filter((event) => {
         const eventDate = new Date(event.dueAt);
         return (

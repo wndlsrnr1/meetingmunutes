@@ -32,25 +32,13 @@ axiosInstance.interceptors.request.use(
       config.headers.Authorization = `Refresh ${refreshToken}`;
     }
 
-    // Content-Type 설정 (Swagger 스펙에 맞게 최적화)
+    // Content-Type 설정: FormData만 특별 처리, 나머지는 axios 기본 동작
     if (config.data instanceof FormData) {
-      // FormData: Content-Type을 완전히 제거하여 브라우저가 자동으로 multipart/form-data와 boundary 설정하도��� 함
+      // FormData: Content-Type 제거하여 브라우저가 boundary 자동 설정
       delete config.headers["Content-Type"];
       delete config.headers["content-type"];
-    } else if (
-      config.data === null ||
-      config.data === undefined ||
-      config.data === ""
-    ) {
-      // 본문이 없음: Content-Type 완전 제거
-      delete config.headers["Content-Type"];
-      delete config.headers["content-type"];
-      // 아예 data를 undefined로 설정
-      config.data = undefined;
-    } else if (typeof config.data === "object") {
-      // JSON 객체: application/json 설정
-      config.headers["Content-Type"] = "application/json";
     }
+    // JSON 객체 (빈 객체 포함)는 axios가 자동으로 application/json 설정
 
     console.log("📤 Request Config:", {
       method: config.method?.toUpperCase(),
@@ -58,9 +46,8 @@ axiosInstance.interceptors.request.use(
       baseURL: config.baseURL,
       fullURL: `${config.baseURL}${config.url}`,
       hasData: !!config.data,
-      dataType: config.data?.constructor?.name,
-      contentType:
-        config.headers["Content-Type"] || "auto (브라우저 자동 설정)",
+      dataType: config.data?.constructor?.name || "none",
+      contentType: config.headers["Content-Type"] || "auto",
       authorization: config.headers.Authorization ? "Bearer ***" : "none",
     });
 
@@ -162,7 +149,7 @@ axiosInstance.interceptors.response.use(
       }
     }
 
-    // convert 요청 실패 시 특별히 더 자세한 로깅
+    // convert 요청 실패 시 특별히 더 자세한 깅
     if (url?.includes("/stt/sessions/") && url?.includes("/convert")) {
       console.error("");
       console.error("❌".repeat(25));

@@ -102,6 +102,29 @@ export default function TemplateSelectionPage() {
         minutesResponse.body?.fullContent?.length || 0
       );
 
+      // 💾 템플릿 로고를 localStorage에 백업 (404 대비)
+      if (selectedTemplate.logoFileUrl || selectedTemplate.logoUrl) {
+        const templateId = selectedTemplate.id;
+        const logoUrl =
+          selectedTemplate.logoFileUrl || selectedTemplate.logoUrl;
+
+        // 템플릿 로고 저장
+        const templateStorageKey = `template-logo-${templateId}`;
+        try {
+          // 이미 base64 데이터면 그대로 저장, 아니면 URL만 저장 (나중에 fetch 시도 가능)
+          if (logoUrl.startsWith("data:")) {
+            localStorage.setItem(templateStorageKey, logoUrl);
+            console.log(
+              `💾 템플릿 로고 localStorage에 저장: ${templateStorageKey}`
+            );
+          } else {
+            console.log(`ℹ️ 로고 URL만 저장: ${logoUrl}`);
+          }
+        } catch (error) {
+          console.warn("⚠️ localStorage 저장 실패:", error);
+        }
+      }
+
       await alert("회의록이 성공적으로 생성되었습니다.");
 
       // 생성된 회의록 상세 페이지로 이동

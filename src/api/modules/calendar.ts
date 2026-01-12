@@ -76,7 +76,14 @@ const calendar = {
         console.log("캘린더 개수:", data.body?.results?.length || 0);
 
         if (data.body?.results && data.body.results.length > 0) {
-          console.log("첫 번째 캘린더:", data.body.results[0]);
+          console.log(
+            "첫 번째 캘린더 (전체):",
+            JSON.stringify(data.body.results[0], null, 2)
+          );
+          console.log(
+            "첫 번째 캘린더 originText:",
+            data.body.results[0].originText
+          );
         }
 
         return data.body?.results || [];

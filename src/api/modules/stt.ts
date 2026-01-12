@@ -58,7 +58,7 @@ export interface STTResponse {
  * 중요 사항:
  * ✅ 필수 조건:
  *    1. 세션(sessionId)이 존재해야 함
- *    2. 세��이 현재 인증된 사용자(토큰의 user_id)의 유여야 함
+ *    2. 세���은 인증된 사용자(토큰의 user_id)의 소유여야 함
  *    3. Authorization 헤더에 유효한 Bearer 토큰 필수
  *
  * ⚠️ 에러 케이스:
@@ -93,14 +93,10 @@ export const convertSTT = async (sessionId: number): Promise<STTResponse> => {
   const startTime = Date.now();
 
   try {
-    // POST 요청 - body 없음
-    // convert는 백엔드에서 응답이 매우 늦을 수 있으므로 timeout 무제한
+    // POST 요청 - 빈 객체 전송 (Swagger 스펙 및 성공 케이스 기준)
     const response = await api.post<STTResponse>(
       `/stt/sessions/${sessionId}/convert`,
-      undefined,
-      {
-        timeout: 0, // 무제한 - 1시간~2시간 오디오 파일도 처리 가능
-      }
+      {} // Payload: {} (No properties) - Swagger 확인됨
     );
 
     const elapsedTime = ((Date.now() - startTime) / 1000).toFixed(2);
@@ -133,11 +129,11 @@ export const convertSTT = async (sessionId: number): Promise<STTResponse> => {
       };
     }
 
-    // 200 OK - 응답 데이터가 있는 경��
+    // 200 OK - 응답 데이터가 있는 경
     if (response.status === 200) {
       console.log("");
       console.log("✅ 200 OK 응답 감지");
-      console.log("📦 응답 데이터 파싱:");
+      console.log("📦 응답 데이터 싱:");
       console.log("  - body:", response.data?.body ? "present" : "null");
 
       // 백엔드가 보낸 실제 응답 데이터 반환
@@ -296,7 +292,7 @@ export const getSTTStatus = async (sessionId: number): Promise<STTResponse> => {
       console.log("📌 대응: 폴링을 계속 진행하여 200 OK를 기다립니다");
       console.log("⏳".repeat(30));
 
-      // 404는 "아직 처리 중"을 의미하므로 특별한 응답 반환
+      // 404는 "아직 처리 중"을 의미하므로 특별한 ��답 반환
       return {
         body: {
           fullText: "",

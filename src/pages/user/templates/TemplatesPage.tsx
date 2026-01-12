@@ -34,7 +34,7 @@ interface TemplateFormState {
     isDefault: boolean;
     logoPreview?: string;
     logoFile?: File; // 실제 파일 객체 저장
-    logoPosition?: string; // ��� 위치 (Swagger 스펙대로 수정)
+    logoPosition?: string; //  ���치 (Swagger 스펙대로 수정)
     authorEmail?: string;
     emailRecipients?: string[]; // recipientEmails 대신 emailRecipients (Swagger 대로 수정)
   };
@@ -162,10 +162,21 @@ function templateFormReducer(
       const logoPreview =
         action.template.logoFileUrl || action.template.logoUrl || "";
 
+      // ⚠️ localStorage에 base64 로고가 있으면 우선 사용 (편집 시에도 로고 보존)
+      let finalLogoPreview = logoPreview;
+      if (action.template.id) {
+        const storageKey = `template-logo-${action.template.id}`;
+        const cachedLogo = localStorage.getItem(storageKey);
+        if (cachedLogo && cachedLogo.startsWith("data:")) {
+          console.log("💾 localStorage에서 base64 로고 복원:", storageKey);
+          finalLogoPreview = cachedLogo;
+        }
+      }
+
       // 이메일 수신자 복원 (emailRecipients 배열 우선, 없으면 emailRecipientsJson 파싱)
       let emailRecipients: string[] = [];
       if (Array.isArray(action.template.emailRecipients)) {
-        // ✅ 백엔드 ���답에 배열로 온 경우
+        // ✅ 백엔드 응답에 배열로 온 경우
         emailRecipients = action.template.emailRecipients;
       } else if (action.template.emailRecipientsJson) {
         // 문자열로 온 경우 파싱
@@ -182,6 +193,10 @@ function templateFormReducer(
       console.log("로고 URL (logoFileUrl):", action.template.logoFileUrl);
       console.log("로고 URL (logoUrl):", action.template.logoUrl);
       console.log("최종 로고 URL:", logoPreview);
+      console.log(
+        "localStorage 로고:",
+        finalLogoPreview !== logoPreview ? "base64 복원됨" : "URL 사용"
+      );
       console.log("로고 위치:", logoPosition);
       console.log(
         "이메일 수신자 (emailRecipients):",
@@ -204,7 +219,7 @@ function templateFormReducer(
           department: action.template.departmentName || "",
           sections,
           isDefault: action.template.isDefault || false,
-          logoPreview,
+          logoPreview: finalLogoPreview,
           logoPosition,
           authorEmail: action.template.authorEmail || "",
           emailRecipients,
@@ -789,7 +804,7 @@ export default function TemplatesPage() {
             }
           );
 
-          console.log("✅ React Query 캐시 업데이트 ��료");
+          console.log("✅ React Query 캐시 업데이트 완료");
 
           dispatch({ type: "RESET" });
           await alert("템플릿이 생성되었습니다.");

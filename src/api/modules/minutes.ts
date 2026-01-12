@@ -52,6 +52,7 @@ export interface MinutesResponse {
     createdAt: string;
     departmentName: string;
     logPosition: string;
+    logoFileUrl?: string; // 템플릿 로고 파일 URL (백엔드에서 제공)
     author: string;
     meetingOverview: string;
     decisions: string[];
@@ -144,7 +145,7 @@ export const getMinutesList = async (): Promise<
     // 204 No Content 처리
     if (response.status === 204) {
       console.warn(
-        "⚠️ 204 No Content - 회의록 목록이 비어있거나 API가 데이터를 반환���지 않음"
+        "⚠��� 204 No Content - 회의록 목록이 비어있거나 API가 데이터를 반환하지 않음"
       );
       return { count: 0, results: [], previous: "", next: "" };
     }
