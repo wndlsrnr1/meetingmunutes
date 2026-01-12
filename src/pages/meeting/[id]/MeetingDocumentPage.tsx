@@ -1,6 +1,5 @@
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import svgPaths from "../../../imports/svg-uubzi7dm85";
 import MeetingDocument from "../../../components/MeetingDocument";
 import { getMinutesDetail } from "../../../api/modules/minutes";
 

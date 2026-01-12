@@ -1,10 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { ChevronLeft, FileText, Loader2 } from "lucide-react";
 
 
 import { useTemplates } from "../../../hooks/templates/useTemplates";
-import { createMinutes, getMinutesList } from "../../../api/modules/minutes";
+import { createMinutes, getMinutesList, CreateMinutesRequest } from "../../../api/modules/minutes";
 import { alert } from "../../../utils/alertService";
 
 
@@ -15,12 +15,6 @@ interface TranscriptItem {
   text: string;
   startTime: number;
   endTime: number;
-}
-
-interface CreateMinutesRequest {
-  sessionId: string; // UUID from WebSocket backend
-  templateId: number;
-  meetingStartTime: string;
 }
 
 export default function TemplateSelectionPage() {
@@ -35,7 +29,7 @@ export default function TemplateSelectionPage() {
   const [isGenerating, setIsGenerating] = useState(false);
 
   // 녹음 페이지에서 전달받은 데이터
-  const { transcript, transcriptText, sessionId, sttError } =
+  const { transcriptText, sessionId } =
     (location.state as {
       transcript: TranscriptItem[];
       transcriptText: string;
@@ -86,7 +80,15 @@ export default function TemplateSelectionPage() {
         sessionId: sessionId,
         templateId: templateIdNumber,
         meetingStartTime: meetingStartTime,
+        transcriptText: transcriptText || '', // Send transcript from AI Model WebSocket
       };
+
+      console.log("📤 Sending to backend:", {
+        sessionId,
+        templateId: templateIdNumber,
+        hasTranscript: !!transcriptText,
+        transcriptLength: transcriptText?.length || 0,
+      });
 
       const minutesResponse = await createMinutes(request);
 
@@ -148,21 +150,9 @@ export default function TemplateSelectionPage() {
         });
       }
     } catch (error: any) {
-      console.error("");
-      console.error("❌".repeat(30));
       console.error("❌ 회의록 생성 실패");
-      console.error("❌".repeat(30));
       console.error("  - error 객체:", error);
-      console.error("  - error 타입:", typeof error);
-      console.error("  - error 메시지:", error?.message);
-      console.error("  - error 응답:", error?.response);
-      console.error("  - error 응답 데이터:", error?.response?.data);
-      console.error("  - errorMessage:", error?.response?.data?.errorMessage);
-      console.error("  - errorCode:", error?.response?.data?.errorCode);
-      console.error("  - HTTP status:", error?.response?.status);
-      console.error("  - HTTP statusText:", error?.response?.statusText);
-      console.error("  - 요청 URL:", error?.config?.url);
-      console.error("  - 요청 데이터:", error?.config?.data);
+
 
       // 201 응답이지만 body가 null인 경우 특별 처리
       if (error?.response?.status === 201) {
