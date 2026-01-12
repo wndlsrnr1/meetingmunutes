@@ -43,9 +43,44 @@ export default function MeetingDocumentPage() {
 
   const minutes = minutesResponse.body;
 
+  // ✅ Minutes API 응답을 Meeting 타입으로 변환
+  const meetingData = {
+    id: String(minutes.id),
+    title: minutes.title,
+    date: minutes.meetingAt || minutes.createdAt, // meetingAt이 있으면 사용, 없으면 createdAt 사용
+    duration: 0, // minutes API에는 duration이 없음
+    status: "completed" as const,
+    participants: minutes.participants || [],
+    summary: minutes.summary,
+    schedules: (minutes.schedules || []).map((s) => ({
+      id: String(s.id),
+      title: s.name,
+      date: s.dueAt,
+      assignee: s.assignee,
+    })),
+    transcript: [], // minutes API에는 transcript가 없음
+    templateData: {
+      templateName: minutes.templateName,
+      department: minutes.departmentName || "",
+      authorEmail: minutes.author || "",
+      additionalEmail: "",
+      logoPosition: minutes.logPosition || "TOP_LEFT",
+      logoPreview: minutes.logoFileUrl,
+      includeItems: {
+        author: true,
+        participants: true,
+        title: true,
+        summary: true,
+        fullContent: true,
+        schedule: true,
+        meetingDate: true,
+      },
+    },
+  };
+
   return (
     <div className="bg-[#f1f3f5] min-h-screen w-full relative overflow-x-hidden">
-      <div className="bg-[#f1f3f5] w-full max-w-[768px] mx-auto relative min-h-screen">
+      <div className="bg-[#f1f3f5] w-full max-w-[1024px] mx-auto relative min-h-screen">
         {/* Header - Toolbar */}
         <div className="absolute content-stretch flex gap-[16px] h-[48px] items-start left-0 pb-[10px] pt-0 px-[16px] top-[62px] w-full z-20">
           {/* Back Button */}
@@ -78,14 +113,14 @@ export default function MeetingDocumentPage() {
           </div>
         </div>
 
-        {/* Preview Content */}
+        {/* Preview Content - A4 사이즈에 맞게 조정 */}
         <div className="pt-[120px] px-4 pb-8">
           <div
             className="bg-white rounded-[8px] shadow-lg overflow-auto mx-auto custom-scrollbar"
-            style={{ maxWidth: "370px", maxHeight: "calc(100vh - 140px)" }}
+            style={{ maxWidth: "210mm", maxHeight: "calc(100vh - 140px)" }}
           >
             <div className="relative">
-              <MeetingDocument meeting={minutes} />
+              <MeetingDocument meeting={meetingData} />
             </div>
           </div>
         </div>

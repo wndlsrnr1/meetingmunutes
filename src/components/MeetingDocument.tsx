@@ -76,7 +76,7 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
     return [];
   };
 
-  // 로고 위치 스타일 계산
+  // 로고 위치 스타��� 계산
   const getLogoPositionStyle = (position: string): React.CSSProperties => {
     const positions: Record<string, React.CSSProperties> = {
       "top-left": { top: "20px", left: "20px" },
@@ -110,7 +110,21 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
 
   // 날짜 포맷팅
   const formatDate = (dateStr: string) => {
+    if (!dateStr) {
+      // 날짜가 없으면 현재 날짜 사용
+      const now = new Date();
+      return `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`;
+    }
+
     const date = new Date(dateStr);
+
+    // Invalid Date 체크
+    if (isNaN(date.getTime())) {
+      console.error("❌ 잘못된 날짜 형식:", dateStr);
+      const now = new Date();
+      return `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`;
+    }
+
     return `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일`;
   };
 

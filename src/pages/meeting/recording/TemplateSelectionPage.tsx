@@ -80,17 +80,33 @@ export default function TemplateSelectionPage() {
       console.log("📝 회의록 생성 시작");
       console.log("📝".repeat(30));
       console.log("  - sessionId:", sessionId);
-      console.log("  - templateId:", selectedTemplate.id);
+      console.log("  - templateId (string):", selectedTemplate.id);
       console.log("  - templateName:", selectedTemplate.name);
 
-      // 현재 시 ISO 8601 형식으로 생성
+      // ��재 시간을 ISO 8601 형식으로 생성
       const meetingStartTime = new Date().toISOString();
       console.log("  - meetingStartTime:", meetingStartTime);
+
+      // templateId를 숫자로 변환 (백엔드가 숫자 ID를 기대함)
+      const templateIdNumber = parseInt(selectedTemplate.id, 10);
+
+      // 변환 실패 체크
+      if (isNaN(templateIdNumber)) {
+        console.error("❌ templateId 변환 실패:", {
+          originalId: selectedTemplate.id,
+          convertedId: templateIdNumber,
+        });
+        throw new Error(
+          `템플릿 ID가 올바르지 않습니다: ${selectedTemplate.id}`
+        );
+      }
+
+      console.log("  - templateId (number):", templateIdNumber);
 
       // POST /api/v1/minutes 호출 (Swagger 스펙에 맞게)
       const request: CreateMinutesRequest = {
         sessionId: sessionId,
-        templateId: Number(selectedTemplate.id), // string → number 변환
+        templateId: templateIdNumber,
         meetingStartTime: meetingStartTime,
       };
 
