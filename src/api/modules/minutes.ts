@@ -10,11 +10,11 @@ export interface MinutesSchedule {
   originText: string;
 }
 
-// 회의록 생성 요청 타입 (Swagger 스키마 기준)
+// 회의록 생성 요청 타입
 export interface CreateMinutesRequest {
-  sessionId: number;
+  sessionId: string; // UUID from WebSocket STT session
   templateId: number;
-  meetingStartTime: string; // ISO 8601 형식: "2026-01-12T01:46:37.140Z" (Swagger 스키마명)
+  meetingStartTime: string; // ISO 8601 형식
 }
 
 // 회의록 수정 요청 타입
@@ -36,11 +36,11 @@ export interface UpdateMinutesRequest {
 
 // 회의록 응답 타입 (Swagger 스펙 기준)
 export interface MinutesResponse {
-  errorCode: string;
-  errorMessage: string;
+  errorCode: string | null;
+  errorMessage: string | null;
   body: {
     id: number;
-    sessionId: number;
+    sessionId: string; // UUID from WebSocket
     createdById: number;
     title: string;
     summary: string;
@@ -63,7 +63,7 @@ export interface MinutesResponse {
 // 회의록 목록 아이템 타입 (새 API 스펙)
 export interface MinutesListItem {
   id: number; // minutesId가 아니라 id
-  sessionId: number;
+  sessionId: string; // UUID from WebSocket
   createdById: number;
   title: string;
   summary: string;
@@ -77,8 +77,8 @@ export interface MinutesListItem {
 
 // 회의록 목록 응답 타입 (페이지네이션)
 export interface MinutesListResponse {
-  errorCode: string;
-  errorMessage: string;
+  errorCode: string | null;
+  errorMessage: string | null;
   body: {
     count: number; // 전체 개수
     results: MinutesListItem[]; // content가 아니라 results
@@ -98,29 +98,17 @@ export interface MinutesListResponse {
 export const createMinutes = async (
   request: CreateMinutesRequest
 ): Promise<MinutesResponse> => {
-  console.log("=== 회의록 생성 요청 ===");
-  console.log("sessionId:", request.sessionId);
-  console.log("templateId:", request.templateId);
-  console.log("meetingStartTime:", request.meetingStartTime);
-  console.log("API 경로:", "/minutes");
+  console.log("📝 회의록 생성:", {
+    sessionId: request.sessionId,
+    templateId: request.templateId,
+  });
 
   try {
     const response = await api.post<MinutesResponse>("/minutes", request);
-
-    console.log("=== 회의록 생성 완료 ===");
-    console.log("HTTP 상태:", response.status);
-    console.log("errorCode:", response.data.errorCode);
-    console.log("회의록 ID:", response.data.body?.id);
-    console.log("회의록 제목:", response.data.body?.title);
-    console.log("응답 데이터:", response.data);
-
+    console.log("✅ 회의록 생성 성공:", response.data.body?.id);
     return response.data;
   } catch (error: any) {
-    console.error("=== 회의록 생성 실패 ===");
-    console.error("sessionId:", request.sessionId);
-    console.error("에러:", error);
-    console.error("에러 응답:", error?.response?.data);
-    console.error("에러 상태:", error?.response?.status);
+    console.error("❌ 회의록 생성 실패:", error?.response?.data);
     throw error;
   }
 };
@@ -132,35 +120,18 @@ export const createMinutes = async (
 export const getMinutesList = async (): Promise<
   MinutesListResponse["body"]
 > => {
-  console.log("=== 회의록 목록 조회 ===");
-  console.log("API 경로:", "/minutes");
-
   try {
     const response = await api.get<MinutesListResponse>("/minutes");
 
-    console.log("=== 회의록 목록 조회 완료 ===");
-    console.log("HTTP 상태:", response.status);
-    console.log("응답 데이터:", response.data);
-
-    // 204 No Content 처리
     if (response.status === 204) {
-      console.warn(
-        "⚠ 204 No Content - 회의록 목록이 비어있거나 API가 데이터를 반환하지 않음"
-      );
       return { count: 0, results: [], previous: "", next: "" };
     }
-
-    console.log("회의록 개수:", response.data.body?.results.length || 0);
 
     return (
       response.data.body || { count: 0, results: [], previous: "", next: "" }
     );
   } catch (error: any) {
-    console.error("=== 회의록 목록 조회 실패 ===");
-    console.error("HTTP 상태:", error?.response?.status);
-    console.error("에러 응답:", error?.response?.data);
-    console.error("에러 메시지:", error?.message);
-    console.error("전체 에러:", error);
+    console.error("❌ 회의록 목록 조회 실패:", error?.response?.status);
     throw error;
   }
 };
@@ -172,19 +143,11 @@ export const getMinutesList = async (): Promise<
 export const getMinutesDetail = async (
   id: number
 ): Promise<MinutesResponse> => {
-  console.log("=== 회의록 상세 조회 ===");
-  console.log("회의록 ID:", id);
-
   try {
     const response = await api.get<MinutesResponse>(`/minutes/${id}`);
-
-    console.log("=== 회의록 상세 조회 완료 ===");
-    console.log("회의록 제목:", response.data.body?.title);
-
     return response.data;
   } catch (error: any) {
-    console.error("=== 회의록 상세 조회 실패 ===");
-    console.error("에러:", error);
+    console.error("❌ 회의록 조회 실패:", id, error?.response?.status);
     throw error;
   }
 };
@@ -197,30 +160,14 @@ export const updateMinutes = async (
   id: number,
   updateData: UpdateMinutesRequest
 ): Promise<MinutesResponse> => {
-  console.log("=== 회의록 수정 요청 ===");
-  console.log("회의록 ID:", id);
-  console.log("수정 데이터:", updateData);
-
   try {
     const response = await api.patch<MinutesResponse>(
       `/minutes/${id}`,
       updateData
     );
-
-    console.log("=== 회의록 수정 완료 ===");
-    console.log("HTTP 상태:", response.status);
-    console.log("errorCode:", response.data.errorCode);
-    console.log("회의록 ID:", response.data.body?.id);
-    console.log("회의록 제목:", response.data.body?.title);
-    console.log("응답 데이터:", response.data);
-
     return response.data;
   } catch (error: any) {
-    console.error("=== 회의록 수정 실패 ===");
-    console.error("회의록 ID:", id);
-    console.error("에러:", error);
-    console.error("에러 응답:", error?.response?.data);
-    console.error("에러 상태:", error?.response?.status);
+    console.error("❌ 회의록 수정 실패:", id, error?.response?.status);
     throw error;
   }
 };
@@ -230,20 +177,10 @@ export const updateMinutes = async (
  * DELETE /api/v1/minutes/{id}
  */
 export const deleteMinutes = async (id: number): Promise<void> => {
-  console.log("=== 회의록 삭제 요청 ===");
-  console.log("회의록 ID:", id);
-
   try {
     await api.delete(`/minutes/${id}`);
-
-    console.log("=== 회의��� 삭제 완료 ===");
-    console.log("회의록 ID:", id);
   } catch (error: any) {
-    console.error("=== 회의록 삭제 실패 ===");
-    console.error("회의록 ID:", id);
-    console.error("에러:", error);
-    console.error("에러 응답:", error?.response?.data);
-    console.error("에러 상태:", error?.response?.status);
+    console.error("❌ 회의록 삭제 실패:", id, error?.response?.status);
     throw error;
   }
 };

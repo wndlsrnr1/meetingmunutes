@@ -58,6 +58,7 @@ export default function RecordingPage() {
   // WebSocket STT 스트림 훅 사용
   const { status: wsStatus, transcript: wsTranscript, partialText, errorMessage, sessionId: wsSessionId, start: startWs, stop: stopWs, sendControl } = useSttStream(wsEndpoint);
 
+
   // formatTime 함수 정의 (transcript 변환 전에 필요)
   const formatTime = (seconds: number): string => {
     const mins = Math.floor(seconds / 60);
@@ -180,7 +181,7 @@ export default function RecordingPage() {
         state: {
           transcript: visibleTranscript,
           transcriptText,
-          sessionId: wsSessionId ? Number(wsSessionId) : undefined,
+          sessionId: wsSessionId || undefined, // Keep as string (UUID from backend)
         },
       });
     }, 300);
@@ -215,7 +216,6 @@ export default function RecordingPage() {
     if (!hasStarted) {
       setHasStarted(true);
       setIsPaused(false);
-      // WebSocket STT 시작
       try {
         await startWs();
         
@@ -245,7 +245,6 @@ export default function RecordingPage() {
     } else {
       // 이미 시작된 경우 일시정지/재생
       if (isPaused) {
-        // 재개 - WebSocket은 재개할 수 없으므로 다시 시작
         setIsPaused(false);
         try {
           await startWs();
@@ -253,7 +252,6 @@ export default function RecordingPage() {
           await alert(errorMessage || '녹음을 재개할 수 없습니다.');
         }
       } else {
-        // 일시정지 - WebSocket 중지
         setIsPaused(true);
         stopWs();
       }
