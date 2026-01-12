@@ -144,50 +144,46 @@ export default function RecordingPage() {
   };
 
   const handleStopRecording = () => {
-    // Send control message to flush remaining audio
+    // 녹음 시간 계산 및 차감 (초 단위 올림)
+    const elapsedMinutes = Math.ceil(recordingTime / 60);
+    if (elapsedMinutes > 0 && user) {
+      dispatch(deductMinutes(elapsedMinutes));
+    }
+
+    // 리소스 정리
+    if (analyserRef.current) {
+      analyserRef.current = null;
+    }
+    if (animationFrameRef.current) {
+      cancelAnimationFrame(animationFrameRef.current);
+      animationFrameRef.current = null;
+    }
+
+    // Send control message to flush remaining audio if still streaming
     if (wsStatus === 'streaming') {
       sendControl('stop');
-      
-      // Wait 500ms for final flush, then close
-      setTimeout(() => {
-        stopWs();
-        setIsPaused(true);
-        setHasStarted(false);
-
-        // 녹음 시간 계산 및 차감 (초 단위 올림)
-        const elapsedMinutes = Math.ceil(recordingTime / 60);
-        if (elapsedMinutes > 0 && user) {
-          dispatch(deductMinutes(elapsedMinutes));
-        }
-
-        // 리소스 정리
-        if (analyserRef.current) {
-          analyserRef.current = null;
-        }
-        if (animationFrameRef.current) {
-          cancelAnimationFrame(animationFrameRef.current);
-          animationFrameRef.current = null;
-        }
-
-        // 녹음된 텍스트를 템플릿 선택 페이지로 전달
-        const transcriptText = visibleTranscript
-          .map(item => `${item.speaker}: ${item.text}`)
-          .join('\\n\\n');
-
-        navigate('/meeting/template-selection', {
-          state: {
-            transcript: visibleTranscript,
-            transcriptText,
-            sessionId: wsSessionId ? Number(wsSessionId) : undefined,
-          },
-        });
-      }, 500);
-    } else {
-      // If not streaming, just cleanup
-      stopWs();
-      setIsPaused(true);
-      setHasStarted(false);
     }
+    
+    // Stop WebSocket
+    stopWs();
+    setIsPaused(true);
+    setHasStarted(false);
+
+    // 녹음된 텍스트를 템플릿 선택 페이지로 전달
+    const transcriptText = visibleTranscript
+      .map(item => `${item.speaker}: ${item.text}`)
+      .join('\\n\\n');
+
+    // Navigate after a short delay to ensure cleanup completes
+    setTimeout(() => {
+      navigate('/meeting/template-selection', {
+        state: {
+          transcript: visibleTranscript,
+          transcriptText,
+          sessionId: wsSessionId ? Number(wsSessionId) : undefined,
+        },
+      });
+    }, 300);
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
