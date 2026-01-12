@@ -27,6 +27,7 @@ import svgPaths from "../../../imports/svg-tmpp8oqopu";
 import EditMinutesModal from "../../../components/meeting/EditMinutesModal";
 import DownloadFormatModal from "../../../components/meeting/DownloadFormatModal";
 import jsPDF from "jspdf";
+import html2canvas from "html2canvas";
 import calendar from "../../../api/modules/calendar";
 
 // File download helper function
@@ -279,167 +280,241 @@ export default function RecordsPage() {
     // HTML을 Blob으로 변환하여 다운로드
     const blob = new Blob([htmlContent], { type: "application/msword" });
     downloadBlob(blob, `${detail.title || "회의록"}.doc`);
-    alert("워드 파일 다운로드가 완료��었습니다.");
+    alert("워드 파일 다운로드가 완료되었습니다.");
   };
 
-  // PDF 다운로드
+  // PDF 다운로드 (html2canvas 사용 - 섹션별 처리)
   const downloadAsPDF = async (detail: any) => {
-    const pdf = new jsPDF({
-      orientation: "portrait",
-      unit: "mm",
-      format: "a4",
-    });
-
-    let yPosition = 20;
-    const pageWidth = pdf.internal.pageSize.getWidth();
-    const pageHeight = pdf.internal.pageSize.getHeight();
-    const marginLeft = 20;
-    const marginRight = 20;
-    const contentWidth = pageWidth - marginLeft - marginRight;
-
-    // 제목
-    pdf.setFontSize(20);
-    pdf.text("회의록", pageWidth / 2, yPosition, { align: "center" });
-    yPosition += 10;
-
-    pdf.setFontSize(16);
-    pdf.text(detail.title || "", pageWidth / 2, yPosition, { align: "center" });
-    yPosition += 15;
-
-    // 메타 정보
-    pdf.setFontSize(11);
-    pdf.text(
-      `회의 날짜: ${new Date(detail.meetingAt).toLocaleDateString("ko-KR")}`,
-      marginLeft,
-      yPosition
-    );
-    yPosition += 7;
-
-    if (detail.departmentName) {
-      pdf.text(`부서: ${detail.departmentName}`, marginLeft, yPosition);
-      yPosition += 7;
-    }
-
-    if (detail.author) {
-      pdf.text(`작성자: ${detail.author}`, marginLeft, yPosition);
-      yPosition += 7;
-    }
-
-    if (detail.participants && detail.participants.length > 0) {
-      pdf.text(
-        `참석자: ${detail.participants.join(", ")}`,
-        marginLeft,
-        yPosition
-      );
-      yPosition += 10;
-    }
-
-    // 요약
-    yPosition += 5;
-    pdf.setFontSize(14);
-    pdf.text("요약", marginLeft, yPosition);
-    yPosition += 7;
-
-    pdf.setFontSize(10);
-    const summaryLines = pdf.splitTextToSize(
-      detail.summary || "",
-      contentWidth
-    );
-    pdf.text(summaryLines, marginLeft, yPosition);
-    yPosition += summaryLines.length * 5 + 10;
-
-    // 페이지 넘김 체크
-    if (yPosition > pageHeight - 20) {
-      pdf.addPage();
-      yPosition = 20;
-    }
-
-    // 회의 개요
-    if (detail.meetingOverview) {
-      pdf.setFontSize(14);
-      pdf.text("회의 개요", marginLeft, yPosition);
-      yPosition += 7;
-
-      pdf.setFontSize(10);
-      const overviewLines = pdf.splitTextToSize(
-        detail.meetingOverview,
-        contentWidth
-      );
-      pdf.text(overviewLines, marginLeft, yPosition);
-      yPosition += overviewLines.length * 5 + 10;
-    }
-
-    // 전체 내용
-    if (detail.fullContent) {
-      if (yPosition > pageHeight - 20) {
-        pdf.addPage();
-        yPosition = 20;
-      }
-
-      pdf.setFontSize(14);
-      pdf.text("회의 내용", marginLeft, yPosition);
-      yPosition += 7;
-
-      pdf.setFontSize(10);
-      const contentLines = pdf.splitTextToSize(
-        detail.fullContent,
-        contentWidth
-      );
-      pdf.text(contentLines, marginLeft, yPosition);
-      yPosition += contentLines.length * 5 + 10;
-    }
-
-    // 결정 사항
-    if (detail.decisions && detail.decisions.length > 0) {
-      if (yPosition > pageHeight - 20) {
-        pdf.addPage();
-        yPosition = 20;
-      }
-
-      pdf.setFontSize(14);
-      pdf.text("결정 사항", marginLeft, yPosition);
-      yPosition += 7;
-
-      pdf.setFontSize(10);
-      detail.decisions.forEach((decision: string) => {
-        const decisionLines = pdf.splitTextToSize(
-          `• ${decision}`,
-          contentWidth - 5
-        );
-        pdf.text(decisionLines, marginLeft + 5, yPosition);
-        yPosition += decisionLines.length * 5 + 2;
+    try {
+      const pdf = new jsPDF({
+        orientation: "portrait",
+        unit: "mm",
+        format: "a4",
       });
-      yPosition += 5;
-    }
 
-    // 일정
-    if (detail.schedules && detail.schedules.length > 0) {
-      if (yPosition > pageHeight - 20) {
-        pdf.addPage();
-        yPosition = 20;
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      const margin = 20;
+      const contentWidth = pageWidth - margin * 2;
+      let yPosition = margin;
+
+      // 공통 스타일
+      const commonStyle = `
+        font-family: 'Pretendard', 'Malgun Gothic', '맑은 고딕', sans-serif;
+        background-color: #ffffff;
+        box-sizing: border-box;
+      `;
+
+      // 섹션 생성 헬퍼 함수
+      const createSection = (content: string) => {
+        const container = document.createElement("div");
+        container.style.cssText = `
+          ${commonStyle}
+          position: absolute;
+          left: -9999px;
+          width: ${contentWidth}mm;
+          padding: 10mm;
+        `;
+        container.innerHTML = content;
+        document.body.appendChild(container);
+        return container;
+      };
+
+      // 섹션을 PDF에 추가하는 함수
+      const addSectionToPDF = async (container: HTMLElement) => {
+        const canvas = await html2canvas(container, {
+          scale: 2,
+          useCORS: true,
+          logging: false,
+          backgroundColor: "#ffffff",
+        });
+
+        document.body.removeChild(container);
+
+        const imgData = canvas.toDataURL("image/png");
+        const imgWidth = contentWidth;
+        const imgHeight = (canvas.height * contentWidth) / canvas.width;
+
+        // 현재 페이지에 공간이 충��한지 확인
+        if (yPosition + imgHeight > pageHeight - margin) {
+          // 새 페이지 추가
+          pdf.addPage();
+          yPosition = margin;
+        }
+
+        // 이미지가 한 페이지보다 크면 분할
+        if (imgHeight > pageHeight - margin * 2) {
+          let remainingHeight = imgHeight;
+          let sourceY = 0;
+
+          while (remainingHeight > 0) {
+            const availableHeight = pageHeight - yPosition - margin;
+            const sliceHeight = Math.min(availableHeight, remainingHeight);
+
+            // 원본 이미지에서 잘라낼 영역 계산
+            const sourceHeight = (sliceHeight * canvas.height) / imgHeight;
+
+            // 임시 canvas 생성하여 이미지 일부만 추출
+            const tempCanvas = document.createElement("canvas");
+            tempCanvas.width = canvas.width;
+            tempCanvas.height = sourceHeight;
+            const tempCtx = tempCanvas.getContext("2d");
+
+            if (tempCtx) {
+              tempCtx.drawImage(
+                canvas,
+                0,
+                sourceY,
+                canvas.width,
+                sourceHeight,
+                0,
+                0,
+                canvas.width,
+                sourceHeight
+              );
+
+              const slicedImgData = tempCanvas.toDataURL("image/png");
+              pdf.addImage(
+                slicedImgData,
+                "PNG",
+                margin,
+                yPosition,
+                imgWidth,
+                sliceHeight
+              );
+            }
+
+            remainingHeight -= sliceHeight;
+            sourceY += sourceHeight;
+
+            if (remainingHeight > 0) {
+              pdf.addPage();
+              yPosition = margin;
+            } else {
+              yPosition += sliceHeight;
+            }
+          }
+        } else {
+          pdf.addImage(imgData, "PNG", margin, yPosition, imgWidth, imgHeight);
+          yPosition += imgHeight + 5; // 섹션 간 여백
+        }
+      };
+
+      // 1. 헤더 (제목)
+      const headerSection = createSection(`
+        <div>
+          <h1 style="text-align: center; font-size: 24px; font-weight: 600; margin: 0 0 8px 0; color: #111;">
+            회의록
+          </h1>
+          <h2 style="text-align: center; font-size: 20px; font-weight: 500; margin: 0 0 20px 0; color: #111;">
+            ${detail.title || ""}
+          </h2>
+        </div>
+      `);
+      await addSectionToPDF(headerSection);
+
+      // 2. 메타 정보
+      const metaSection = createSection(`
+        <div style="font-size: 13px; color: #495057; line-height: 1.8;">
+          <p style="margin: 4px 0;"><strong>회의 날짜:</strong> ${new Date(detail.meetingAt).toLocaleDateString("ko-KR")}</p>
+          ${detail.departmentName ? `<p style="margin: 4px 0;"><strong>부서:</strong> ${detail.departmentName}</p>` : ""}
+          ${detail.author ? `<p style="margin: 4px 0;"><strong>작성자:</strong> ${detail.author}</p>` : ""}
+          ${detail.participants && detail.participants.length > 0 ? `<p style="margin: 4px 0;"><strong>참석자:</strong> ${detail.participants.join(", ")}</p>` : ""}
+        </div>
+      `);
+      await addSectionToPDF(metaSection);
+
+      // 3. 요약
+      const summarySection = createSection(`
+        <div>
+          <h3 style="font-size: 16px; font-weight: 600; margin: 10px 0 10px 0; padding-bottom: 6px; border-bottom: 2px solid #333; color: #111;">
+            요약
+          </h3>
+          <p style="font-size: 13px; line-height: 1.7; color: #333; margin: 8px 0; white-space: pre-wrap;">
+            ${detail.summary || ""}
+          </p>
+        </div>
+      `);
+      await addSectionToPDF(summarySection);
+
+      // 4. 회의 개요
+      if (detail.meetingOverview) {
+        const overviewSection = createSection(`
+          <div>
+            <h3 style="font-size: 16px; font-weight: 600; margin: 10px 0 10px 0; padding-bottom: 6px; border-bottom: 2px solid #333; color: #111;">
+              회의 개요
+            </h3>
+            <p style="font-size: 13px; line-height: 1.7; color: #333; margin: 8px 0; white-space: pre-wrap;">
+              ${detail.meetingOverview}
+            </p>
+          </div>
+        `);
+        await addSectionToPDF(overviewSection);
       }
 
-      pdf.setFontSize(14);
-      pdf.text("일정", marginLeft, yPosition);
-      yPosition += 7;
+      // 5. 회의 내용
+      if (detail.fullContent) {
+        const contentSection = createSection(`
+          <div>
+            <h3 style="font-size: 16px; font-weight: 600; margin: 10px 0 10px 0; padding-bottom: 6px; border-bottom: 2px solid #333; color: #111;">
+              회의 내용
+            </h3>
+            <p style="font-size: 13px; line-height: 1.7; color: #333; margin: 8px 0; white-space: pre-wrap;">
+              ${detail.fullContent}
+            </p>
+          </div>
+        `);
+        await addSectionToPDF(contentSection);
+      }
 
-      pdf.setFontSize(10);
-      detail.schedules.forEach((schedule: any) => {
-        const scheduleText = `• ${schedule.name} (담당: ${schedule.assignee}, 기한: ${new Date(schedule.dueAt).toLocaleDateString("ko-KR")})`;
-        const scheduleLines = pdf.splitTextToSize(
-          scheduleText,
-          contentWidth - 5
-        );
-        pdf.text(scheduleLines, marginLeft + 5, yPosition);
-        yPosition += scheduleLines.length * 5 + 2;
-      });
+      // 6. 결정 사항
+      if (detail.decisions && detail.decisions.length > 0) {
+        const decisionsSection = createSection(`
+          <div>
+            <h3 style="font-size: 16px; font-weight: 600; margin: 10px 0 10px 0; padding-bottom: 6px; border-bottom: 2px solid #333; color: #111;">
+              결정 사항
+            </h3>
+            <ul style="margin: 8px 0; padding-left: 24px; font-size: 13px; line-height: 1.8; color: #333;">
+              ${detail.decisions.map((decision: string) => `<li style="margin: 6px 0;">${decision}</li>`).join("")}
+            </ul>
+          </div>
+        `);
+        await addSectionToPDF(decisionsSection);
+      }
+
+      // 7. 일정
+      if (detail.schedules && detail.schedules.length > 0) {
+        const schedulesSection = createSection(`
+          <div>
+            <h3 style="font-size: 16px; font-weight: 600; margin: 10px 0 10px 0; padding-bottom: 6px; border-bottom: 2px solid #333; color: #111;">
+              일정
+            </h3>
+            <ul style="margin: 8px 0; padding-left: 24px; font-size: 13px; line-height: 1.8; color: #333;">
+              ${detail.schedules
+                .map(
+                  (schedule: any) => `
+                <li style="margin: 6px 0;">
+                  ${schedule.name} 
+                  <span style="color: #666;">(담당: ${schedule.assignee}, 기한: ${new Date(schedule.dueAt).toLocaleDateString("ko-KR")})</span>
+                </li>
+              `
+                )
+                .join("")}
+            </ul>
+          </div>
+        `);
+        await addSectionToPDF(schedulesSection);
+      }
+
+      pdf.save(`${detail.title || "회의록"}.pdf`);
+      alert("PDF 파일 다운로드가 완료되었습니다.");
+    } catch (error) {
+      console.error("PDF 생성 실패:", error);
+      alert("PDF 생성에 실패했습니다.");
     }
-
-    pdf.save(`${detail.title || "회의록"}.pdf`);
-    alert("PDF 파일 다운로드가 완료되었습니다.");
   };
 
-  // ���색 필터링
+  // 색 필터링
   const filteredMinutes =
     minutesData?.results?.filter(
       (item: MinutesListItem) =>
