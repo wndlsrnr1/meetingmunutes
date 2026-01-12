@@ -10,6 +10,9 @@ export default defineConfig({
   server: {
     // host: "127.0.0.1",
     // port: '5173',
+    hmr: {
+      overlay: true, // 에러 오버레이 표시
+    },
     watch: {
       ignored: [
         "**/pattern.example/**",
@@ -18,11 +21,10 @@ export default defineConfig({
       ],
     },
     proxy: {
-      "/api": {
-        target: "http://localhost:3000",
+      "/api/v1": {
+        target: "https://dev.weble.or.kr",
         changeOrigin: true, // 요청 출처를 백엔드 도메인으로 변경
-        secure: false, // HTTPS 검증 비활성화 (로컬 백엔드가 HTTP인 경우)
-        rewrite: (path) => path.replace(/^\/api/, ""),
+        secure: false, // HTTPS 검증 비활성화
       },
     },
   },

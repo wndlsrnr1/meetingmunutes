@@ -9,36 +9,33 @@ import axios, {
     timeout: 7200000, // 10초 (일반 API 요청)
     withCredentials: false, // 백엔드 CORS 설정 확인 필요 시 false 유지
   });
-  // 토큰 갱신 상태 관리
-  let isRefreshing = false;
-  let refreshSubscribers: ((token: string) => void)[] = [];
-  // 토큰 갱신 대기 중인 요청들을 처리
-  const onRefreshed = (token: string) => {
-    refreshSubscribers.forEach((callback) => callback(token));
-    refreshSubscribers = [];
-  };
-  // 토큰 갱신 대기열에 추가
-  const addRefreshSubscriber = (callback: (token: string) => void) => {
-    refreshSubscribers.push(callback);
-  };
   // Request 인터셉터: 토큰 자동 추가 및 Content-Type 설정
   axiosInstance.interceptors.request.use(
     function (config: InternalAxiosRequestConfig) {
-      // STT 변환 및 파일 업로드는 긴 타임아웃 적용 (2시간)
-      if (
-        config.url?.includes("/stt/sessions") ||
-        config.url?.includes("/upload") ||
-        config.url?.includes("/convert")
-      ) {
-        config.timeout = 7200000; // 2시간
-      }
-      const accessToken = localStorage.getItem("accessToken");
-      const refreshToken = localStorage.getItem("refreshToken");
-      if (accessToken) {
-        config.headers.Authorization = `Bearer ${accessToken}`;
-      } else if (refreshToken) {
-        config.headers.Authorization = `Refresh ${refreshToken}`;
-      }
+    // STT 변환 및 파일 업로드, 회의록 생성은 긴 타임아웃 적용 (2시간)
+    if (
+      config.url?.includes("/stt/sessions") ||
+      config.url?.includes("/upload") ||
+      config.url?.includes("/convert") ||
+      config.url?.includes("/minutes")
+    ) {
+      config.timeout = 7200000; // 2시간
+    }
+    const accessToken = localStorage.getItem("accessToken");
+    const refreshToken = localStorage.getItem("refreshToken");
+    // 로그인/회원가입 요청은 토큰 헤더 제외
+    const isAuthEndpoint =
+      config.url?.includes("/auth/login") ||
+      config.url?.includes("/registration/signup");
+
+    if (!isAuthEndpoint) {
+      if (accessToken) {
+        config.headers.Authorization = `Bearer ${accessToken}`;
+      }
+      if (refreshToken) {
+        config.headers["X-Refresh-Token"] = refreshToken;
+      }
+    }
       // Content-Type 설정: FormData만 특별 처리, 나머지는 axios 기본 동작
       if (config.data instanceof FormData) {
         // FormData: Content-Type 제거하여 브라우저가 boundary 자동 설정
@@ -107,79 +104,19 @@ import axios, {
       }
       return response;
     },
-    async function (error: AxiosError) {
-      const status = error.response?.status;
-      const url = error.config?.url;
-      const originalConfig = error.config;
-      // 401 시 토큰 자동 갱신 시도 (개선된 로직)
-      if (status === 401 && originalConfig) {
-        // 이미 재시도한 요청이면 더 이상 시도하지 않음
-        if ((originalConfig as any)._retry) {
-          console.error(" 토큰 갱신 후에도 401 - 로그아웃 처리");
-          localStorage.removeItem("accessToken");
-          localStorage.removeItem("refreshToken");
-          if (window.location.pathname !== "/login") {
-            window.location.href = "/login";
-          }
-          return Promise.reject(error);
-        }
-        // 재시도 플래그 설정
-        (originalConfig as any)._retry = true;
-        const refreshToken = localStorage.getItem("refreshToken");
-        // refreshToken이 있으면 갱신 시도
-        if (refreshToken) {
-          // 이미 토큰 갱신 중이면 대기
-          if (isRefreshing) {
-            console.log(" 토큰 갱신 대기 중...");
-            return new Promise((resolve) => {
-              addRefreshSubscriber((token: string) => {
-                if (originalConfig.headers) {
-                  originalConfig.headers.Authorization = `Bearer ${token}`;
-                }
-                resolve(axiosInstance(originalConfig));
-              });
-            });
-          }
-          isRefreshing = true;
-          try {
-            console.log(" 토큰 만료 - 자동 갱신 시도 중...");
-            const { data } = await axios.post<{
-              accessToken: string;
-              refreshToken: string;
-            }>(`${urlSettings.apiBaseUrl}/auth/refresh`, { refreshToken });
-            console.log(" 토큰 갱신 성공!");
-            localStorage.setItem("accessToken", data.accessToken);
-            localStorage.setItem("refreshToken", data.refreshToken);
-            isRefreshing = false;
-            // 대기 중인 요청들에게 새 토큰 전달
-            onRefreshed(data.accessToken);
-            // 원래 요청 재시도
-            if (originalConfig.headers) {
-              originalConfig.headers.Authorization = `Bearer ${data.accessToken}`;
-            }
-            return axiosInstance(originalConfig);
-          } catch (refreshError) {
-            console.error(" 토큰 갱신 실패 - 로그아웃 처리");
-            isRefreshing = false;
-            refreshSubscribers = [];
-            localStorage.removeItem("accessToken");
-            localStorage.removeItem("refreshToken");
-            if (window.location.pathname !== "/login") {
-              window.location.href = "/login";
-            }
-            return Promise.reject(refreshError);
-          }
-        } else {
-          // refreshToken이 없으면 바로 로그아웃
-          console.error(" refreshToken 없음 - 로그아웃 처리");
-          localStorage.removeItem("accessToken");
-          localStorage.removeItem("refreshToken");
-          if (window.location.pathname !== "/login") {
-            window.location.href = "/login";
-          }
-          return Promise.reject(error);
-        }
-      }
+  async function (error: AxiosError) {
+    const status = error.response?.status;
+    const url = error.config?.url;
+    // 401/403 에러 시 로그아웃 처리 (백엔드가 자동 갱신 실패한 경우)
+    if (status === 401 || status === 403) {
+      console.error(" 인증 실패 - 로그아웃 처리");
+      localStorage.removeItem("accessToken");
+      localStorage.removeItem("refreshToken");
+      if (window.location.pathname !== "/login") {
+        window.location.href = "/login";
+      }
+      return Promise.reject(error);
+    }
       // convert 요청 실패 시 특별히 더 자세한 로깅
       if (url?.includes("/stt/sessions/") && url?.includes("/convert")) {
         console.error("");
