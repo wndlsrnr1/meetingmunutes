@@ -18,6 +18,8 @@ import {
   deleteMinutes,
   updateMinutes,
   MinutesListItem,
+  MinutesSchedule,
+  MinutesResponse,
 } from "../../../api/modules/minutes";
 import { alert, confirm } from "../../../utils/alertService";
 import { useLogout } from "../../../hooks/auth/useLogout";
@@ -25,6 +27,7 @@ import svgPaths from "../../../imports/svg-tmpp8oqopu";
 import EditMinutesModal from "../../../components/meeting/EditMinutesModal";
 import DownloadFormatModal from "../../../components/meeting/DownloadFormatModal";
 import jsPDF from "jspdf";
+import calendar from "../../../api/modules/calendar";
 
 // File download helper function
 const downloadBlob = (blob: Blob, filename: string) => {
@@ -49,6 +52,9 @@ export default function RecordsPage() {
   const [downloadModalOpen, setDownloadModalOpen] = useState(false);
   const [selectedMinutes, setSelectedMinutes] =
     useState<MinutesListItem | null>(null);
+  const [selectedMinutesDetail, setSelectedMinutesDetail] = useState<
+    MinutesResponse["body"] | null
+  >(null);
 
   // 회의록 목록 조회
   const {
@@ -65,8 +71,10 @@ export default function RecordsPage() {
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: number; data: any }) =>
       updateMinutes(id, data),
-    onSuccess: () => {
+    onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: ["minutes"] });
+      queryClient.invalidateQueries({ queryKey: ["minutes", variables.id] }); // 특정 회의록 상세도 갱신
+      queryClient.invalidateQueries({ queryKey: ["calendars"] }); // 캘린더도 갱신
       alert("회의록이 수정되었습니다.");
       setEditModalOpen(false);
     },
@@ -74,6 +82,12 @@ export default function RecordsPage() {
       alert("회의록 수정에 실패했습니다.");
     },
   });
+
+  // 캘린더 생성 mutation
+  const createCalendarMutation = useMutation(calendar.createCalendar());
+
+  // 캘린더 삭제 mutation
+  const deleteCalendarMutation = useMutation(calendar.deleteCalendar());
 
   // 회의록 삭제
   const deleteMutation = useMutation({
@@ -98,9 +112,17 @@ export default function RecordsPage() {
     navigate(`/meeting/detail/${id}`);
   };
 
-  const handleEdit = (item: MinutesListItem) => {
-    setSelectedMinutes(item);
-    setEditModalOpen(true);
+  const handleEdit = async (item: MinutesListItem) => {
+    try {
+      setSelectedMinutes(item);
+      // 상세 정보 조회
+      const detailResponse = await getMinutesDetail(item.id);
+      setSelectedMinutesDetail(detailResponse.body);
+      setEditModalOpen(true);
+    } catch (error) {
+      console.error("회의록 상세 조회 실패:", error);
+      alert("회의록 상세 정보를 불러올 수 없습니다.");
+    }
   };
 
   const handleDownload = (item: MinutesListItem) => {
@@ -257,7 +279,7 @@ export default function RecordsPage() {
     // HTML을 Blob으로 변환하여 다운로드
     const blob = new Blob([htmlContent], { type: "application/msword" });
     downloadBlob(blob, `${detail.title || "회의록"}.doc`);
-    alert("워드 파일 다운로드가 완료되었습니다.");
+    alert("워드 파일 다운로드가 완료��었습니다.");
   };
 
   // PDF 다운로드
@@ -417,7 +439,7 @@ export default function RecordsPage() {
     alert("PDF 파일 다운로드가 완료되었습니다.");
   };
 
-  // 검색 필터링
+  // ���색 필터링
   const filteredMinutes =
     minutesData?.results?.filter(
       (item: MinutesListItem) =>
@@ -654,6 +676,15 @@ export default function RecordsPage() {
         onSave={handleSaveEdit}
         minutesData={selectedMinutes}
         isSaving={updateMutation.isPending}
+        fullMinutesData={
+          selectedMinutesDetail
+            ? {
+                meetingOverview: selectedMinutesDetail.meetingOverview,
+                decisions: selectedMinutesDetail.decisions,
+                schedules: selectedMinutesDetail.schedules,
+              }
+            : undefined
+        }
       />
 
       {/* Download Format Modal */}

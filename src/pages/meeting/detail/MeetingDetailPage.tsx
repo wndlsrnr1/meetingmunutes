@@ -97,12 +97,16 @@ export default function MeetingDetailPage() {
     if (!meeting) return;
 
     try {
+      // 폰트 로딩 확인
+      await document.fonts.ready;
+
       // 임시 컨테이너 생성
       const tempContainer = document.createElement("div");
       tempContainer.style.position = "absolute";
       tempContainer.style.left = "-9999px";
       tempContainer.style.top = "0";
       tempContainer.style.width = "210mm"; // A4 너비
+      tempContainer.style.visibility = "hidden";
       document.body.appendChild(tempContainer);
 
       // MeetingDocument와 동일한 HTML 구조 생성
@@ -176,8 +180,27 @@ export default function MeetingDetailPage() {
         logoPosition: template?.logoPosition,
       });
 
+      // 텍스트 이스케이프 함수
+      const escapeHtml = (text: string) => {
+        return text
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#039;");
+      };
+
       tempContainer.innerHTML = `
-        <div style="background: white; position: relative; width: 100%; padding: 30px 20px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif;" data-name="A4 - 1">
+        <style>
+          @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap');
+          
+          * {
+            font-family: 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', sans-serif !important;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+          }
+        </style>
+        <div style="background: white; position: relative; width: 100%; padding: 30px 20px; font-family: 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', sans-serif;" data-name="A4 - 1">
           ${
             template?.logoPreview
               ? `
@@ -188,15 +211,15 @@ export default function MeetingDetailPage() {
               : ""
           }
 
-          <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: 510; line-height: 20px; color: #111; font-size: 15px; text-align: center; margin-bottom: 12px; margin-top: ${getTitleMarginTop()};">
+          <p style="font-family: 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', sans-serif; font-weight: 500; line-height: 20px; color: #111; font-size: 15px; text-align: center; margin-bottom: 12px; margin-top: ${getTitleMarginTop()};">
             회의록
           </p>
 
           ${
             includeItems.title
               ? `
-            <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: normal; line-height: 20px; color: #111; font-size: 11px; text-align: center; margin-bottom: 19px; word-wrap: break-word; word-break: break-word; overflow-wrap: break-word; max-width: 100%;">
-              ${meeting.title}
+            <p style="font-family: 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', sans-serif; font-weight: 400; line-height: 20px; color: #111; font-size: 11px; text-align: center; margin-bottom: 19px; word-wrap: break-word; word-break: break-word; overflow-wrap: break-word; max-width: 100%;">
+              ${escapeHtml(meeting.title)}
             </p>
           `
               : ""
@@ -208,7 +231,7 @@ export default function MeetingDetailPage() {
             ${
               includeItems.meetingDate
                 ? `
-              <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: 510; line-height: 1.2; color: #111; font-size: 8px;">
+              <p style="font-family: 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', sans-serif; font-weight: 500; line-height: 1.2; color: #111; font-size: 8px;">
                 ${formatDate(meeting.date)}
               </p>
             `
@@ -219,15 +242,15 @@ export default function MeetingDetailPage() {
               includeItems.participants
                 ? `
               <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 3px;">
-                <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: 510; line-height: 1.2; color: #111; font-size: 11px;">
+                <p style="font-family: 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', sans-serif; font-weight: 500; line-height: 1.2; color: #111; font-size: 11px;">
                   참석자
                 </p>
                 ${
                   meeting.participants
                     ?.map(
                       (participant: string) => `
-                  <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: normal; line-height: 1.2; color: #111; font-size: 8px;">
-                    ${participant}
+                  <p style="font-family: 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', sans-serif; font-weight: 400; line-height: 1.2; color: #111; font-size: 8px;">
+                    ${escapeHtml(participant)}
                   </p>
                 `
                     )
@@ -243,11 +266,11 @@ export default function MeetingDetailPage() {
             template
               ? `
             <div style="margin-bottom: 27px; page-break-inside: avoid;">
-              <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: 510; line-height: 1.2; color: #111; font-size: 11px; margin-bottom: 6px;">
+              <p style="font-family: 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', sans-serif; font-weight: 500; line-height: 1.2; color: #111; font-size: 11px; margin-bottom: 6px;">
                 부서
               </p>
-              <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: normal; line-height: 1.2; color: #111; font-size: 8px;">
-                ${template.department || template.templateName}
+              <p style="font-family: 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', sans-serif; font-weight: 400; line-height: 1.2; color: #111; font-size: 8px;">
+                ${escapeHtml(template.department || template.templateName)}
               </p>
             </div>
           `
@@ -255,12 +278,12 @@ export default function MeetingDetailPage() {
           }
 
           <div style="margin-bottom: 8px; page-break-inside: avoid;">
-            <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: 510; line-height: 1.2; color: #111; font-size: 11px; margin-bottom: 6px;">
+            <p style="font-family: 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', sans-serif; font-weight: 500; line-height: 1.2; color: #111; font-size: 11px; margin-bottom: 6px;">
               회의 개요
             </p>
             <div style="width: 100%; height: 1px; background: #868E96; margin-bottom: 8px;"></div>
-            <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: normal; line-height: 1.4; color: #111; font-size: 8px; word-wrap: break-word; word-break: break-word; overflow-wrap: break-word; white-space: pre-wrap; max-width: 100%;">
-              ${meeting.agenda || template?.agenda || "회의 개요가 표시됩니다."}
+            <p style="font-family: 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', sans-serif; font-weight: 400; line-height: 1.4; color: #111; font-size: 8px; word-wrap: break-word; word-break: break-word; overflow-wrap: break-word; white-space: pre-wrap; max-width: 100%;">
+              ${escapeHtml(meeting.agenda || template?.agenda || "회의 개요가 표시됩니다.")}
             </p>
           </div>
 
@@ -268,12 +291,12 @@ export default function MeetingDetailPage() {
             includeItems.summary
               ? `
             <div style="margin-bottom: 30px; margin-top: 30px; page-break-inside: avoid;">
-              <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: 510; line-height: 1.2; color: #111; font-size: 11px; margin-bottom: 6px;">
+              <p style="font-family: 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', sans-serif; font-weight: 500; line-height: 1.2; color: #111; font-size: 11px; margin-bottom: 6px;">
                 주요 요약
               </p>
               <div style="width: 100%; height: 1px; background: #868E96; margin-bottom: 8px;"></div>
-              <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: normal; line-height: 1.4; color: #111; font-size: 8px; word-wrap: break-word; word-break: break-word; overflow-wrap: break-word; white-space: pre-wrap; max-width: 100%;">
-                ${meeting.summary || template?.summary || "주요 요약 내용이 표시됩니다."}
+              <p style="font-family: 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', sans-serif; font-weight: 400; line-height: 1.4; color: #111; font-size: 8px; word-wrap: break-word; word-break: break-word; overflow-wrap: break-word; white-space: pre-wrap; max-width: 100%;">
+                ${escapeHtml(meeting.summary || template?.summary || "주요 요약 내용이 표시됩니다.")}
               </p>
             </div>
           `
@@ -284,12 +307,12 @@ export default function MeetingDetailPage() {
             minutesData?.decisions && minutesData.decisions.length > 0
               ? `
             <div style="margin-bottom: 30px;">
-              <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: 510; line-height: 1.2; color: #111; font-size: 11px; margin-bottom: 6px;">
+              <p style="font-family: 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', sans-serif; font-weight: 500; line-height: 1.2; color: #111; font-size: 11px; margin-bottom: 6px;">
                 결정 사항
               </p>
               <div style="width: 100%; height: 1px; background: #868E96; margin-bottom: 8px;"></div>
-              <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: normal; line-height: 1.4; color: #111; font-size: 8px; word-wrap: break-word; word-break: break-word; overflow-wrap: break-word; white-space: pre-wrap; max-width: 100%;">
-                ${minutesData.decisions.map((decision) => `• ${decision}`).join("<br>")}
+              <p style="font-family: 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', sans-serif; font-weight: 400; line-height: 1.4; color: #111; font-size: 8px; word-wrap: break-word; word-break: break-word; overflow-wrap: break-word; white-space: pre-wrap; max-width: 100%;">
+                ${minutesData.decisions.map((decision) => `• ${escapeHtml(decision)}`).join("<br>")}
               </p>
             </div>
           `
@@ -300,7 +323,7 @@ export default function MeetingDetailPage() {
             filteredSchedules.length > 0
               ? `
             <div style="margin-bottom: 30px;">
-              <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: normal; line-height: 1.2; color: #111; font-size: 11px; margin-bottom: 6px;">
+              <p style="font-family: 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', sans-serif; font-weight: 400; line-height: 1.2; color: #111; font-size: 11px; margin-bottom: 6px;">
                 향후 일정
               </p>
               <div style="width: 100%; height: 1px; background: #868E96; margin-bottom: 20px;"></div>
@@ -313,10 +336,10 @@ export default function MeetingDetailPage() {
                     <div style="display: flex; gap: 8px; align-items: center;">
                       <div style="flex-shrink: 0; width: 16px; height: 16px; background-color: #27C840; border-radius: 2px;"></div>
                       <div style="display: flex; flex-direction: column;">
-                        <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: normal; line-height: 1.2; color: #111; font-size: 9px;">
-                          ${schedule.title}
+                        <p style="font-family: 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', sans-serif; font-weight: 400; line-height: 1.2; color: #111; font-size: 9px;">
+                          ${escapeHtml(schedule.title)}
                         </p>
-                        <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: normal; line-height: 1.2; color: #343a40; font-size: 7px;">
+                        <p style="font-family: 'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', sans-serif; font-weight: 400; line-height: 1.2; color: #343a40; font-size: 7px;">
                           ${schedule.date}
                         </p>
                       </div>
@@ -340,8 +363,9 @@ export default function MeetingDetailPage() {
         throw new Error("문서를 찾을 수 없습니다.");
       }
 
-      // 폰트 로딩을 위해 더 긴 대기 시간 추가
-      await new Promise((resolve) => setTimeout(resolve, 800));
+      // 폰트 로딩을 위해 충분한 대기 시간 추가
+      await document.fonts.ready;
+      await new Promise((resolve) => setTimeout(resolve, 1500));
 
       // html2canvas로 캡처 (고해상도)
       const canvas = await html2canvas(documentElement, {
@@ -350,6 +374,16 @@ export default function MeetingDetailPage() {
         allowTaint: true,
         backgroundColor: "#ffffff",
         logging: false,
+        onclone: (clonedDoc) => {
+          // 클론된 문서에서도 폰트가 적용되도록 보장
+          const clonedElement = clonedDoc.querySelector(
+            '[data-name="A4 - 1"]'
+          ) as HTMLElement;
+          if (clonedElement) {
+            clonedElement.style.fontFamily =
+              "'Noto Sans KR', 'Malgun Gothic', '맑은 고딕', sans-serif";
+          }
+        },
       });
 
       // 임시 컨테이너 제거
@@ -415,7 +449,7 @@ export default function MeetingDetailPage() {
       // 파일명 생성
       const fileName = `${meeting.title || "회의록"}_${getKoreanDateString()}.pdf`;
 
-      // PDF 저
+      // PDF 저장
       pdf.save(fileName);
 
       setShowDownloadMenu(false);

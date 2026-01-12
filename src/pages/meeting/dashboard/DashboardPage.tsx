@@ -1740,6 +1740,79 @@ export default function DashboardPage() {
                                   return;
                                 }
 
+                                // 500 에러 처리 추가
+                                if (status === 500) {
+                                  console.error("");
+                                  console.error("⛔".repeat(25));
+                                  console.error("⛔ 500 INTERNAL SERVER ERROR");
+                                  console.error(
+                                    "⛔ 이것은 백엔드 서버 내부 오류입니다!"
+                                  );
+                                  console.error("⛔".repeat(25));
+                                  console.error(
+                                    "⛔ 백엔드 개발자에게 다음을 요청하세요:"
+                                  );
+                                  console.error(
+                                    "⛔ 1. 서버 로그에서 정확한 에러 원인 확인"
+                                  );
+                                  console.error(
+                                    "⛔ 2. /stt/sessions/{sessionId}/convert 엔드포인트 확인"
+                                  );
+                                  console.error("⛔ 3. STT 엔진 상태 확인");
+                                  console.error(
+                                    "⛔ 4. 세션 상태 및 파일 업로드 완료 여부 확인"
+                                  );
+                                  console.error("⛔".repeat(25));
+                                  console.error("");
+                                  console.error(
+                                    "📋 백엔드 개발자에게 전달할 정보:"
+                                  );
+                                  console.error("  - sessionId:", sessionId);
+                                  console.error(
+                                    "  - 에러 발생 시각:",
+                                    new Date().toISOString()
+                                  );
+                                  console.error(
+                                    "  - 요청 URL:",
+                                    error?.config?.url
+                                  );
+                                  console.error("  - 응답 상태:", status);
+                                  console.error(
+                                    "  - 응답 본문:",
+                                    error?.response?.data
+                                  );
+
+                                  setIsProcessingAudio(false);
+                                  setSttPollingAttempts(0);
+                                  setProcessState((prev) => ({
+                                    ...prev,
+                                    currentStep: null,
+                                    convert: {
+                                      status: "error",
+                                      message: "서버 내부 오류",
+                                    },
+                                    error: "백엔드 서버 내부 오류 (500)",
+                                  }));
+
+                                  alert(
+                                    "⛔ 백엔드 서버 오류 (500 Internal Server Error)\n\n" +
+                                      "STT 변환 중 백엔드 서버에서 오류가 발생했습니다.\n\n" +
+                                      "백엔드 개발자에게 다음을 전달하세요:\n" +
+                                      "• SessionId: " +
+                                      sessionId +
+                                      "\n" +
+                                      "• 시각: " +
+                                      new Date().toLocaleString() +
+                                      "\n" +
+                                      "• 엔드포인트: POST /stt/sessions/" +
+                                      sessionId +
+                                      "/convert\n\n" +
+                                      "서버 로그를 확인하여 정확한 원인을 파악해주세요."
+                                  );
+
+                                  return;
+                                }
+
                                 // timeout이 아닌 실제 에러 → 중단
                                 setIsProcessingAudio(false);
                                 setSttPollingAttempts(0);
@@ -1753,7 +1826,16 @@ export default function DashboardPage() {
                                   convert: { ...prev.convert, status: "error" },
                                   error: errorMessage,
                                 }));
-                                alert(errorMessage);
+                                alert(
+                                  "STT 변환에 실패했습니다.\n\n" +
+                                    "HTTP 상태: " +
+                                    (status || "알 수 없음") +
+                                    "\n" +
+                                    "에러 메시지: " +
+                                    errorMessage +
+                                    "\n\n" +
+                                    "백엔드 개발자에게 문의하세요."
+                                );
                               },
                             });
                           },
