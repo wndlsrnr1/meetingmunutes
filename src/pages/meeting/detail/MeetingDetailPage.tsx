@@ -5,15 +5,6 @@ import svgPaths from "../../../imports/svg-uubzi7dm85";
 import MeetingDocument from "../../../components/MeetingDocument";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
-import {
-  Document,
-  Packer,
-  Paragraph,
-  TextRun,
-  AlignmentType,
-  HeadingLevel,
-} from "docx";
-import { saveAs } from "file-saver";
 import { useRef, useState } from "react";
 import { getFullImageUrl } from "../../../utils/imageUrl";
 import { ZoomIn, ZoomOut, FileDown } from "lucide-react";
@@ -23,6 +14,7 @@ export default function MeetingDetailPage() {
   const { meetingId } = useParams<{ meetingId: string }>();
   const documentRef = useRef<HTMLDivElement>(null);
   const [zoomLevel, setZoomLevel] = useState(1);
+  const [showDownloadMenu, setShowDownloadMenu] = useState(false);
 
   // 회의록 상세 조회
   const { data: minutesResponse, isLoading } = useQuery({
@@ -89,379 +81,19 @@ export default function MeetingDetailPage() {
     return `${year}-${month}-${day}`;
   };
 
-  const handleDownload = async () => {
-    if (!meeting) return;
-
-    try {
-      // 임시 컨테이너 생성
-      const tempContainer = document.createElement("div");
-      tempContainer.style.position = "absolute";
-      tempContainer.style.left = "-9999px";
-      tempContainer.style.top = "0";
-      tempContainer.style.width = "210mm"; // A4 너비
-      document.body.appendChild(tempContainer);
-
-      // MeetingDocument와 동일한 HTML 구조 생성
-      const template = meeting.templateData;
-      const includeItems = template?.includeItems || {
-        author: true,
-        participants: true,
-        title: true,
-        summary: true,
-        fullContent: true,
-        schedule: true,
-        meetingDate: true,
-      };
-
-      const formatDate = (dateStr: string) => {
-        const date = new Date(dateStr);
-        return `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일`;
-      };
-
-      // 회의 날짜와 같은 달의 일정만 필터링
-      const filterSchedulesByMonth = () => {
-        if (!meeting.schedules || !includeItems.schedule) return [];
-
-        const meetingDate = new Date(meeting.date);
-        const meetingYear = meetingDate.getFullYear();
-        const meetingMonth = meetingDate.getMonth();
-
-        return meeting.schedules.filter((schedule: any) => {
-          const scheduleDate = new Date(schedule.date);
-          return (
-            scheduleDate.getFullYear() === meetingYear &&
-            scheduleDate.getMonth() === meetingMonth
-          );
-        });
-      };
-
-      const filteredSchedules = filterSchedulesByMonth();
-
-      // 로고 위치 스타일 계산
-      const getLogoPositionStyle = () => {
-        if (!template?.logoPreview) return "";
-
-        const positions: Record<string, string> = {
-          "top-left": "top: 20px; left: 20px;",
-          "top-center": "top: 20px; left: 50%; transform: translateX(-50%);",
-          "top-right": "top: 20px; right: 20px;",
-          "bottom-left": "bottom: 20px; left: 20px;",
-          "bottom-center":
-            "bottom: 20px; left: 50%; transform: translateX(-50%);",
-          "bottom-right": "bottom: 20px; right: 20px;",
-        };
-
-        return positions[template.logoPosition] || positions["top-left"];
-      };
-
-      const getTitleMarginTop = () => {
-        if (!template?.logoPreview) return "0px";
-        if (template.logoPosition === "top-center") {
-          return "70px";
-        }
-        return "0px";
-      };
-
-      // 로고 URL 변환 (백엔드 도메인 추가)
-      const logoUrl = getFullImageUrl(template?.logoPreview);
-
-      console.log("📸 PDF 생성 (상세) - 로고 정:", {
-        hasTemplate: !!template,
-        logoPreview: template?.logoPreview,
-        logoUrl,
-        logoPosition: template?.logoPosition,
-      });
-
-      tempContainer.innerHTML = `
-        <div style="background: white; position: relative; width: 100%; padding: 30px 20px; font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif;" data-name="A4 - 1">
-          ${
-            template?.logoPreview
-              ? `
-            <div style="position: absolute; width: 60px; height: 40px; z-index: 10; ${getLogoPositionStyle()}">
-              <img src="${logoUrl}" alt="Company Logo" style="width: 100%; height: 100%; object-fit: contain;" crossorigin="anonymous" />
-            </div>
-          `
-              : ""
-          }
-
-          <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 510; line-height: 20px; color: #111; font-size: 15px; text-align: center; margin-bottom: 12px; margin-top: ${getTitleMarginTop()};">
-            회의록
-          </p>
-
-          ${
-            includeItems.title
-              ? `
-            <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 20px; color: #111; font-size: 11px; text-align: center; margin-bottom: 19px;">
-              ${meeting.title}
-            </p>
-          `
-              : ""
-          }
-
-          <div style="width: 100%; height: 1px; background: #868E96; margin-bottom: 11px;"></div>
-
-          <div style="display: flex; justify-content: space-between; margin-bottom: 52px;">
-            ${
-              includeItems.meetingDate
-                ? `
-              <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 510; line-height: 1.2; color: #111; font-size: 8px;">
-                ${formatDate(meeting.date)}
-              </p>
-            `
-                : ""
-            }
-
-            ${
-              includeItems.participants
-                ? `
-              <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 3px;">
-                <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 510; line-height: 1.2; color: #111; font-size: 11px;">
-                  참석자
-                </p>
-                ${
-                  meeting.participants
-                    ?.map(
-                      (participant: string) => `
-                  <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.2; color: #111; font-size: 8px;">
-                    ${participant}
-                  </p>
-                `
-                    )
-                    .join("") || ""
-                }
-              </div>
-            `
-                : ""
-            }
-          </div>
-
-          ${
-            template
-              ? `
-            <div style="margin-bottom: 27px; page-break-inside: avoid;">
-              <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 510; line-height: 1.2; color: #111; font-size: 11px; margin-bottom: 6px;">
-                부서
-              </p>
-              <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.2; color: #111; font-size: 8px;">
-                ${template.department || template.templateName}
-              </p>
-            </div>
-          `
-              : ""
-          }
-
-          <div style="margin-bottom: 8px; page-break-inside: avoid;">
-            <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 510; line-height: 1.2; color: #111; font-size: 11px; margin-bottom: 6px;">
-              주요 요약
-            </p>
-            <div style="width: 100%; height: 1px; background: #868E96; margin-bottom: 8px;"></div>
-            <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.4; color: #111; font-size: 8px;">
-              ${meeting.agenda || template?.agenda || "프로젝트 진행상황 논의 및 향후 일정 계획"}
-            </p>
-          </div>
-
-          ${
-            includeItems.summary
-              ? `
-            <div style="margin-bottom: 30px; margin-top: 30px; page-break-inside: avoid;">
-              <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 510; line-height: 1.2; color: #111; font-size: 11px; margin-bottom: 6px;">
-                요약
-              </p>
-              <div style="width: 100%; height: 1px; background: #868E96; margin-bottom: 8px;"></div>
-              <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.4; color: #111; font-size: 8px; word-wrap: break-word;">
-                ${meeting.summary || "AI로 요약된 내용이 작성될 예정���니다."}
-              </p>
-            </div>
-          `
-              : ""
-          }
-
-          ${
-            includeItems.fullContent
-              ? `
-            <div style="margin-bottom: 30px;">
-              <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 510; line-height: 20px; color: #111; font-size: 11px; margin-bottom: 6px;">
-                회의 내용
-              </p>
-              <div style="width: 100%; height: 1px; background: #868E96; margin-bottom: 8px;"></div>
-
-              <div style="display: flex; flex-direction: column; gap: 8px;">
-                ${
-                  meeting.transcript && meeting.transcript.length > 0
-                    ? meeting.transcript
-                        .map((segment: any) => {
-                          const colors = ["#0088FF", "#FF5F57", "#FEBC2F"];
-                          const speakerMatch = segment.speaker.match(/(\\d+)/);
-                          const speakerNumber = speakerMatch
-                            ? parseInt(speakerMatch[1], 10)
-                            : 1;
-                          const color =
-                            colors[(speakerNumber - 1) % colors.length];
-
-                          return `
-                    <div style="display: flex; gap: 7.8px; align-items: flex-start; page-break-inside: avoid;">
-                      <div style="display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 0; min-height: 24px;">
-                        <div style="transform: rotate(90deg);">
-                          <div style="height: 2px; width: 24px; background-color: ${color}; border-radius: 1px;"></div>
-                        </div>
-                      </div>
-                      <div style="display: flex; flex-direction: column; gap: 2.4px; flex: 1;">
-                        <div style="display: flex; gap: 4.2px; align-items: flex-end;">
-                          <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.4; color: #212529; font-size: 8.4px;">
-                            ${segment.speaker}
-                          </p>
-                          <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.4; color: #495057; font-size: 6.6px;">
-                            ${segment.timestamp}
-                          </p>
-                        </div>
-                        <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.5; color: #111; font-size: 9.6px; word-wrap: break-word;">
-                          ${segment.text}
-                        </p>
-                      </div>
-                    </div>
-                  `;
-                        })
-                        .join("")
-                    : `
-                  <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.4; color: #111; font-size: 9.6px;">
-                    회의 내용이 없습니다.
-                  </p>
-                `
-                }
-              </div>
-            </div>
-          `
-              : ""
-          }
-
-          ${
-            filteredSchedules.length > 0
-              ? `
-            <div style="margin-bottom: 30px;">
-              <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.2; color: #111; font-size: 11px; margin-bottom: 6px;">
-                일정
-              </p>
-              <div style="width: 100%; height: 1px; background: #868E96; margin-bottom: 20px;"></div>
-
-              <div style="display: flex; flex-direction: column; gap: 4px;">
-                ${filteredSchedules
-                  .map(
-                    (schedule: any) => `
-                  <div style="background: #f0fdf4; height: 45px; border-radius: 3px; padding: 0 15px; display: flex; align-items: center; page-break-inside: avoid;">
-                    <div style="display: flex; gap: 8px; align-items: center;">
-                      <div style="flex-shrink: 0; width: 16px; height: 16px; background-color: #27C840; border-radius: 2px;"></div>
-                      <div style="display: flex; flex-direction: column;">
-                        <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.2; color: #111; font-size: 9px;">
-                          ${schedule.title}
-                        </p>
-                        <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.2; color: #343a40; font-size: 7px;">
-                          ${schedule.date}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                `
-                  )
-                  .join("")}
-              </div>
-            </div>
-          `
-              : ""
-          }
-        </div>
-      `;
-
-      const documentElement = tempContainer.querySelector(
-        '[data-name="A4 - 1"]'
-      ) as HTMLElement;
-      if (!documentElement) {
-        throw new Error("문서를 찾을 수 없습니다.");
-      }
-
-      // 약간 대기여 이미지 로딩 완료
-      await new Promise((resolve) => setTimeout(resolve, 300));
-
-      // html2canvas로 캡처
-      const canvas = await html2canvas(documentElement, {
-        scale: 2,
-        useCORS: true,
-        allowTaint: true,
-        backgroundColor: "#ffffff",
-        logging: false,
-      });
-
-      // 임시 컨테이너 제거
-      document.body.removeChild(tempContainer);
-
-      // Canvas를 이미지로 변환
-      const imgData = canvas.toDataURL("image/png", 1.0);
-
-      // PDF 생성
-      const pdf = new jsPDF({
-        orientation: "portrait",
-        unit: "mm",
-        format: "a4",
-        compress: true,
-      });
-
-      const pdfWidth = pdf.internal.pageSize.getWidth();
-      const pdfHeight = pdf.internal.pageSize.getHeight();
-
-      // 이미지 크 계산 (픽셀 -> mm)
-      const imgWidthPx = canvas.width / 2; // scale 2이므로 나누기 2
-      const imgHeightPx = canvas.height / 2;
-
-      // PDF 너비에 맞춰 이미지 크기 조정
-      const ratio = pdfWidth / imgWidthPx;
-      const imgWidth = pdfWidth;
-      const imgHeight = imgHeightPx * ratio;
-
-      // 여러 페이지로 나누기
-      let heightLeft = imgHeight;
-      let position = 0;
-
-      // 첫 페이지
-      pdf.addImage(
-        imgData,
-        "PNG",
-        0,
-        position,
-        imgWidth,
-        imgHeight,
-        undefined,
-        "FAST"
-      );
-      heightLeft -= pdfHeight;
-
-      // 추가 페이지들
-      while (heightLeft > 0) {
-        position = -(imgHeight - heightLeft); // 남은 높이만큼 위로 이동
-        pdf.addPage();
-        pdf.addImage(
-          imgData,
-          "PNG",
-          0,
-          position,
-          imgWidth,
-          imgHeight,
-          undefined,
-          "FAST"
-        );
-        heightLeft -= pdfHeight;
-      }
-
-      // 파일명 생성
-      const fileName = `${meeting.title || "회의록"}_${getKoreanDateString()}.pdf`;
-
-      // PDF 저장
-      pdf.save(fileName);
-    } catch (error) {
-      console.error("PDF 생성 실패:", error);
-      alert("PDF 생성에 실패했습니다. 다시 시도해주세요.");
-    }
+  // Blob 다운로드 헬퍼 함수
+  const downloadBlob = (blob: Blob, filename: string) => {
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
   };
 
-  const handleDownloadWord = async () => {
+  const handleDownload = async () => {
     if (!meeting) return;
 
     try {
@@ -545,7 +177,7 @@ export default function MeetingDetailPage() {
       });
 
       tempContainer.innerHTML = `
-        <div style="background: white; position: relative; width: 100%; padding: 30px 20px; font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif;" data-name="A4 - 1">
+        <div style="background: white; position: relative; width: 100%; padding: 30px 20px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif;" data-name="A4 - 1">
           ${
             template?.logoPreview
               ? `
@@ -556,14 +188,14 @@ export default function MeetingDetailPage() {
               : ""
           }
 
-          <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 510; line-height: 20px; color: #111; font-size: 15px; text-align: center; margin-bottom: 12px; margin-top: ${getTitleMarginTop()};">
+          <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: 510; line-height: 20px; color: #111; font-size: 15px; text-align: center; margin-bottom: 12px; margin-top: ${getTitleMarginTop()};">
             회의록
           </p>
 
           ${
             includeItems.title
               ? `
-            <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 20px; color: #111; font-size: 11px; text-align: center; margin-bottom: 19px;">
+            <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: normal; line-height: 20px; color: #111; font-size: 11px; text-align: center; margin-bottom: 19px; word-wrap: break-word; word-break: break-word; overflow-wrap: break-word; max-width: 100%;">
               ${meeting.title}
             </p>
           `
@@ -576,7 +208,7 @@ export default function MeetingDetailPage() {
             ${
               includeItems.meetingDate
                 ? `
-              <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 510; line-height: 1.2; color: #111; font-size: 8px;">
+              <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: 510; line-height: 1.2; color: #111; font-size: 8px;">
                 ${formatDate(meeting.date)}
               </p>
             `
@@ -587,14 +219,14 @@ export default function MeetingDetailPage() {
               includeItems.participants
                 ? `
               <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 3px;">
-                <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 510; line-height: 1.2; color: #111; font-size: 11px;">
+                <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: 510; line-height: 1.2; color: #111; font-size: 11px;">
                   참석자
                 </p>
                 ${
                   meeting.participants
                     ?.map(
                       (participant: string) => `
-                  <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.2; color: #111; font-size: 8px;">
+                  <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: normal; line-height: 1.2; color: #111; font-size: 8px;">
                     ${participant}
                   </p>
                 `
@@ -611,10 +243,10 @@ export default function MeetingDetailPage() {
             template
               ? `
             <div style="margin-bottom: 27px; page-break-inside: avoid;">
-              <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 510; line-height: 1.2; color: #111; font-size: 11px; margin-bottom: 6px;">
+              <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: 510; line-height: 1.2; color: #111; font-size: 11px; margin-bottom: 6px;">
                 부서
               </p>
-              <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.2; color: #111; font-size: 8px;">
+              <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: normal; line-height: 1.2; color: #111; font-size: 8px;">
                 ${template.department || template.templateName}
               </p>
             </div>
@@ -623,12 +255,12 @@ export default function MeetingDetailPage() {
           }
 
           <div style="margin-bottom: 8px; page-break-inside: avoid;">
-            <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 510; line-height: 1.2; color: #111; font-size: 11px; margin-bottom: 6px;">
-              주요 요약
+            <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: 510; line-height: 1.2; color: #111; font-size: 11px; margin-bottom: 6px;">
+              회의 개요
             </p>
             <div style="width: 100%; height: 1px; background: #868E96; margin-bottom: 8px;"></div>
-            <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.4; color: #111; font-size: 8px;">
-              ${meeting.agenda || template?.agenda || "프로젝트 진행상황 논의 및 향후 일정 계획"}
+            <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: normal; line-height: 1.4; color: #111; font-size: 8px; word-wrap: break-word; word-break: break-word; overflow-wrap: break-word; white-space: pre-wrap; max-width: 100%;">
+              ${meeting.agenda || template?.agenda || "회의 개요가 표시됩니다."}
             </p>
           </div>
 
@@ -636,12 +268,12 @@ export default function MeetingDetailPage() {
             includeItems.summary
               ? `
             <div style="margin-bottom: 30px; margin-top: 30px; page-break-inside: avoid;">
-              <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 510; line-height: 1.2; color: #111; font-size: 11px; margin-bottom: 6px;">
-                요약
+              <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: 510; line-height: 1.2; color: #111; font-size: 11px; margin-bottom: 6px;">
+                주요 요약
               </p>
               <div style="width: 100%; height: 1px; background: #868E96; margin-bottom: 8px;"></div>
-              <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.4; color: #111; font-size: 8px; word-wrap: break-word;">
-                ${meeting.summary || "AI로 요약된 내용이 작성될 예정입니다."}
+              <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: normal; line-height: 1.4; color: #111; font-size: 8px; word-wrap: break-word; word-break: break-word; overflow-wrap: break-word; white-space: pre-wrap; max-width: 100%;">
+                ${meeting.summary || template?.summary || "주요 요약 내용이 표시됩니다."}
               </p>
             </div>
           `
@@ -649,58 +281,16 @@ export default function MeetingDetailPage() {
           }
 
           ${
-            includeItems.fullContent
+            minutesData?.decisions && minutesData.decisions.length > 0
               ? `
             <div style="margin-bottom: 30px;">
-              <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: 510; line-height: 20px; color: #111; font-size: 11px; margin-bottom: 6px;">
-                회의 내용
+              <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: 510; line-height: 1.2; color: #111; font-size: 11px; margin-bottom: 6px;">
+                결정 사항
               </p>
               <div style="width: 100%; height: 1px; background: #868E96; margin-bottom: 8px;"></div>
-
-              <div style="display: flex; flex-direction: column; gap: 8px;">
-                ${
-                  meeting.transcript && meeting.transcript.length > 0
-                    ? meeting.transcript
-                        .map((segment: any) => {
-                          const colors = ["#0088FF", "#FF5F57", "#FEBC2F"];
-                          const speakerMatch = segment.speaker.match(/(\\d+)/);
-                          const speakerNumber = speakerMatch
-                            ? parseInt(speakerMatch[1], 10)
-                            : 1;
-                          const color =
-                            colors[(speakerNumber - 1) % colors.length];
-
-                          return `
-                    <div style="display: flex; gap: 7.8px; align-items: flex-start; page-break-inside: avoid;">
-                      <div style="display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 0; min-height: 24px;">
-                        <div style="transform: rotate(90deg);">
-                          <div style="height: 2px; width: 24px; background-color: ${color}; border-radius: 1px;"></div>
-                        </div>
-                      </div>
-                      <div style="display: flex; flex-direction: column; gap: 2.4px; flex: 1;">
-                        <div style="display: flex; gap: 4.2px; align-items: flex-end;">
-                          <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.4; color: #212529; font-size: 8.4px;">
-                            ${segment.speaker}
-                          </p>
-                          <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.4; color: #495057; font-size: 6.6px;">
-                            ${segment.timestamp}
-                          </p>
-                        </div>
-                        <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.5; color: #111; font-size: 9.6px; word-wrap: break-word;">
-                          ${segment.text}
-                        </p>
-                      </div>
-                    </div>
-                  `;
-                        })
-                        .join("")
-                    : `
-                  <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.4; color: #111; font-size: 9.6px;">
-                    회의 내용이 없습니다.
-                  </p>
-                `
-                }
-              </div>
+              <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: normal; line-height: 1.4; color: #111; font-size: 8px; word-wrap: break-word; word-break: break-word; overflow-wrap: break-word; white-space: pre-wrap; max-width: 100%;">
+                ${minutesData.decisions.map((decision) => `• ${decision}`).join("<br>")}
+              </p>
             </div>
           `
               : ""
@@ -710,8 +300,8 @@ export default function MeetingDetailPage() {
             filteredSchedules.length > 0
               ? `
             <div style="margin-bottom: 30px;">
-              <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.2; color: #111; font-size: 11px; margin-bottom: 6px;">
-                일정
+              <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: normal; line-height: 1.2; color: #111; font-size: 11px; margin-bottom: 6px;">
+                향후 일정
               </p>
               <div style="width: 100%; height: 1px; background: #868E96; margin-bottom: 20px;"></div>
 
@@ -723,10 +313,10 @@ export default function MeetingDetailPage() {
                     <div style="display: flex; gap: 8px; align-items: center;">
                       <div style="flex-shrink: 0; width: 16px; height: 16px; background-color: #27C840; border-radius: 2px;"></div>
                       <div style="display: flex; flex-direction: column;">
-                        <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.2; color: #111; font-size: 9px;">
+                        <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: normal; line-height: 1.2; color: #111; font-size: 9px;">
                           ${schedule.title}
                         </p>
-                        <p style="font-family: 'SF Pro', -apple-system, BlinkMacSystemFont, sans-serif; font-weight: normal; line-height: 1.2; color: #343a40; font-size: 7px;">
+                        <p style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif; font-weight: normal; line-height: 1.2; color: #343a40; font-size: 7px;">
                           ${schedule.date}
                         </p>
                       </div>
@@ -750,12 +340,12 @@ export default function MeetingDetailPage() {
         throw new Error("문서를 찾을 수 없습니다.");
       }
 
-      // 약간 대기여 이미지 로딩 완료
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      // 폰트 로딩을 위해 더 긴 대기 시간 추가
+      await new Promise((resolve) => setTimeout(resolve, 800));
 
-      // html2canvas로 캡처
+      // html2canvas로 캡처 (고해상도)
       const canvas = await html2canvas(documentElement, {
-        scale: 2,
+        scale: 3,
         useCORS: true,
         allowTaint: true,
         backgroundColor: "#ffffff",
@@ -779,9 +369,9 @@ export default function MeetingDetailPage() {
       const pdfWidth = pdf.internal.pageSize.getWidth();
       const pdfHeight = pdf.internal.pageSize.getHeight();
 
-      // 이미지 크 계산 (픽셀 -> mm)
-      const imgWidthPx = canvas.width / 2; // scale 2이므로 나누기 2
-      const imgHeightPx = canvas.height / 2;
+      // 이미지 크기 계산 (픽셀 -> mm)
+      const imgWidthPx = canvas.width / 3; // scale 3이므로 나누기 3
+      const imgHeightPx = canvas.height / 3;
 
       // PDF 너비에 맞춰 이미지 크기 조정
       const ratio = pdfWidth / imgWidthPx;
@@ -825,11 +415,202 @@ export default function MeetingDetailPage() {
       // 파일명 생성
       const fileName = `${meeting.title || "회의록"}_${getKoreanDateString()}.pdf`;
 
-      // PDF 저장
+      // PDF 저
       pdf.save(fileName);
+
+      setShowDownloadMenu(false);
     } catch (error) {
       console.error("PDF 생성 실패:", error);
       alert("PDF 생성에 실패했습니다. 다시 시도해주세요.");
+    }
+  };
+
+  const handleDownloadWord = async () => {
+    if (!meeting) return;
+
+    try {
+      const template = meeting.templateData;
+      const includeItems = template?.includeItems || {
+        author: true,
+        participants: true,
+        title: true,
+        summary: true,
+        fullContent: true,
+        schedule: true,
+        meetingDate: true,
+      };
+
+      const formatDate = (dateStr: string) => {
+        const date = new Date(dateStr);
+        return `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일`;
+      };
+
+      // 회의 날짜와 같은 달의 일정만 필터링
+      const filterSchedulesByMonth = () => {
+        if (!meeting.schedules || !includeItems.schedule) return [];
+
+        const meetingDate = new Date(meeting.date);
+        const meetingYear = meetingDate.getFullYear();
+        const meetingMonth = meetingDate.getMonth();
+
+        return meeting.schedules.filter((schedule: any) => {
+          const scheduleDate = new Date(schedule.date);
+          return (
+            scheduleDate.getFullYear() === meetingYear &&
+            scheduleDate.getMonth() === meetingMonth
+          );
+        });
+      };
+
+      const filteredSchedules = filterSchedulesByMonth();
+
+      // HTML 문서 생성 (Word가 읽을 수 있는 형식)
+      let htmlContent = `
+<!DOCTYPE html>
+<html xmlns:o='urn:schemas-microsoft-com:office:office' 
+      xmlns:w='urn:schemas-microsoft-com:office:word' 
+      xmlns='http://www.w3.org/TR/REC-html40'>
+<head>
+  <meta charset='utf-8'>
+  <title>회의록</title>
+  <style>
+    body {
+      font-family: '맑은 고딕', 'Malgun Gothic', sans-serif;
+      line-height: 1.6;
+      padding: 40px;
+    }
+    h1 {
+      text-align: center;
+      font-size: 24px;
+      margin-bottom: 10px;
+    }
+    h2 {
+      font-size: 18px;
+      margin-top: 30px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid #868E96;
+      padding-bottom: 5px;
+    }
+    .title {
+      text-align: center;
+      font-size: 16px;
+      margin-bottom: 20px;
+    }
+    .info {
+      margin-bottom: 30px;
+    }
+    .section {
+      margin-bottom: 20px;
+    }
+    .participants {
+      text-align: right;
+      margin-bottom: 20px;
+    }
+    ul {
+      list-style-type: disc;
+      padding-left: 20px;
+    }
+    .schedule-item {
+      background: #f0fdf4;
+      padding: 10px;
+      margin: 5px 0;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <h1>회의록</h1>
+  ${includeItems.title && meeting.title ? `<p class="title">${meeting.title}</p>` : ""}
+  
+  <div class="info">
+    ${includeItems.meetingDate ? `<p><strong>날짜:</strong> ${formatDate(meeting.date)}</p>` : ""}
+    ${
+      includeItems.participants && meeting.participants?.length > 0
+        ? `
+      <div class="participants">
+        <p><strong>참석자</strong></p>
+        ${meeting.participants.map((p: string) => `<p>${p}</p>`).join("")}
+      </div>
+    `
+        : ""
+    }
+  </div>
+
+  ${
+    template
+      ? `
+    <div class="section">
+      <h2>부서</h2>
+      <p>${template.department || template.templateName}</p>
+    </div>
+  `
+      : ""
+  }
+
+  <div class="section">
+    <h2>회의 개요</h2>
+    <p>${meeting.agenda || template?.agenda || "회의 개요가 표시됩니다."}</p>
+  </div>
+
+  ${
+    includeItems.summary
+      ? `
+    <div class="section">
+      <h2>주요 요약</h2>
+      <p>${meeting.summary || template?.summary || "주요 요약 내용이 표시됩니다."}</p>
+    </div>
+  `
+      : ""
+  }
+
+  ${
+    minutesData?.decisions && minutesData.decisions.length > 0
+      ? `
+    <div class="section">
+      <h2>결정 사항</h2>
+      <ul>
+        ${minutesData.decisions.map((d: string) => `<li>${d}</li>`).join("")}
+      </ul>
+    </div>
+  `
+      : ""
+  }
+
+  ${
+    filteredSchedules.length > 0
+      ? `
+    <div class="section">
+      <h2>향후 일정</h2>
+      ${filteredSchedules
+        .map(
+          (s: any) => `
+        <div class="schedule-item">
+          <strong>${s.title}</strong><br>
+          ${s.date}
+        </div>
+      `
+        )
+        .join("")}
+    </div>
+  `
+      : ""
+  }
+</body>
+</html>
+      `;
+
+      // Blob 생성 및 다운로드 (.doc 확장자로 저장하면 Word가 열 수 있음)
+      const blob = new Blob(["\ufeff", htmlContent], {
+        type: "application/msword",
+      });
+
+      const fileName = `${meeting.title || "회의록"}_${getKoreanDateString()}.doc`;
+      downloadBlob(blob, fileName);
+
+      setShowDownloadMenu(false);
+    } catch (error) {
+      console.error("Word 생성 실패:", error);
+      alert("Word 생성에 실패했습니다. 다시 시도해주세요.");
     }
   };
 
@@ -845,7 +626,7 @@ export default function MeetingDetailPage() {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen bg-[#f1f3f5] w-full">
         <p className="font-['SF_Pro:Semibold',sans-serif] text-[16px] text-[#111] mb-4">
-          회의를 찾을 수 없습다.
+          회의를 찾을 수 없습니다.
         </p>
         <button
           type="button"
@@ -898,7 +679,7 @@ export default function MeetingDetailPage() {
           <div className="absolute right-4 top-[10px]">
             <button
               type="button"
-              onClick={handleDownload}
+              onClick={() => setShowDownloadMenu(!showDownloadMenu)}
               className="bg-white content-stretch flex gap-[12px] h-[44px] items-center justify-center min-w-[44px] mix-blend-multiply px-[12px] py-0 relative rounded-[296px] shrink-0"
               aria-label="다운로드"
             >
@@ -981,6 +762,27 @@ export default function MeetingDetailPage() {
             <ZoomIn className="w-5 h-5" />
           </button>
         </div>
+
+        {/* Download Menu */}
+        {showDownloadMenu && (
+          <div className="absolute right-4 top-[120px] bg-white shadow-lg rounded-md z-30 overflow-hidden">
+            <button
+              type="button"
+              onClick={handleDownload}
+              className="block w-full px-4 py-3 text-sm text-gray-700 hover:bg-gray-100 text-left transition-colors"
+            >
+              PDF 다운로드
+            </button>
+            <div className="h-[1px] bg-gray-200"></div>
+            <button
+              type="button"
+              onClick={handleDownloadWord}
+              className="block w-full px-4 py-3 text-sm text-gray-700 hover:bg-gray-100 text-left transition-colors"
+            >
+              Word 다운로드
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

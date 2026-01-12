@@ -16,6 +16,7 @@ interface BackendUser {
   type: string;
   isActive: boolean;
   phone?: string;
+  phoneNumber?: string; // 백엔드가 phoneNumber를 사용할 수도 있음
   credit?: number;
   totalMinutes?: number;
   profileImage?: string;
@@ -46,7 +47,7 @@ function mapBackendUserToUser(backendUser: BackendUser): User {
     email: backendUser.email,
     name: backendUser.username, // username을 name으로 매핑
     username: backendUser.username,
-    phone: backendUser.phone || "",
+    phone: backendUser.phone || backendUser.phoneNumber || "",
     credit: backendUser.credit || 0,
     totalMinutes: backendUser.totalMinutes,
     profileImage: backendUser.profileImage,
@@ -102,14 +103,14 @@ const user = {
       // 프론트엔드 User 타입을 백엔드 형식으로 변환
       const backendData: any = {};
 
-      // name → username 매핑 (값이 있을 때만)
+      // name → username 매핑 (값이 있을 때���)
       if (data.name && data.name.trim()) {
         backendData.username = data.name.trim();
       }
 
-      // phone 필드 (값이 있을 때만)
+      // phone → phoneNumber 매핑 (값이 있을 때만)
       if (data.phone && data.phone.trim()) {
-        backendData.phone = data.phone.trim();
+        backendData.phoneNumber = data.phone.trim();
       }
 
       // profileImage 필드 (값이 있을 때만)
@@ -117,18 +118,65 @@ const user = {
         backendData.profileImage = data.profileImage;
       }
 
-      console.log("프로필 수정 요청 - 원본 데이터:", data);
-      console.log("프로필 수정 요청 - 백엔드 전송 데이터:", backendData);
+      console.log("프로필 수정 요청:", backendData);
 
-      // 최소한 username이나 phone 중 하나는 있어야 함
-      if (!backendData.username && !backendData.phone) {
+      // 최소한 username이나 phoneNumber 중 하나는 있어야 함
+      if (!backendData.username && !backendData.phoneNumber) {
         throw new Error("이름 또는 전화번호 중 하나는 필수입니다.");
       }
 
-      const { data: result } = await axiosInstance.patch<
-        ApiResponse<BackendUser>
-      >("/users/me", backendData);
-      return mapBackendUserToUser(result.body);
+      const response = await axiosInstance.patch("/users/me", backendData);
+
+      console.log("프로필 수정 응답:", response.data);
+      console.log("응답 키들:", Object.keys(response.data || {}));
+
+      // 백엔드 응답이 ApiResponse<BackendUser> 형태인지, 아니면 직접 BackendUser인지 확인
+      let backendUser: BackendUser | null = null;
+
+      // ApiResponse 래퍼가 있는 경우
+      if (response.data && "body" in response.data) {
+        console.log("응답 형태: ApiResponse 래퍼");
+        const apiResponse = response.data as ApiResponse<BackendUser>;
+
+        // 에러 코드가 있으면 실패 처리
+        if (apiResponse.errorCode) {
+          console.error("에러 코드:", apiResponse.errorCode);
+          throw new Error(
+            apiResponse.errorMessage || "프로필 수정에 실패했습니다."
+          );
+        }
+
+        // body가 있으면 사용
+        if (apiResponse.body) {
+          backendUser = apiResponse.body;
+        }
+      }
+      // 직접 BackendUser 객체인 경우 (id, email, username이 있어야 함)
+      else if (
+        response.data &&
+        typeof response.data === "object" &&
+        "id" in response.data &&
+        "email" in response.data
+      ) {
+        console.log("응답 형태: 직접 BackendUser");
+        backendUser = response.data as BackendUser;
+      }
+
+      // 응답 데이터가 없거나 불완전하면 프로필을 다시 조회
+      if (!backendUser) {
+        console.log("⚠️ 응답 body가 비어있음 - 프로필 재조회");
+        const profileResponse =
+          await axiosInstance.get<ApiResponse<BackendUser>>(
+            "/users/me/profile"
+          );
+        backendUser = profileResponse.data.body;
+      }
+
+      console.log("최종 백엔드 사용자:", backendUser);
+      const mappedUser = mapBackendUserToUser(backendUser);
+      console.log("매핑된 사용자:", mappedUser);
+
+      return mappedUser;
     },
   }),
 

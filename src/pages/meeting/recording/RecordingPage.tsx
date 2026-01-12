@@ -133,7 +133,7 @@ export default function RecordingPage() {
       })
     : [];
 
-  // 현재 발언자와 텍스트 (가장 까운 항목)
+  // 현재 발언자와 텍스트 (가장 최근 항목)
   const currentTranscript = visibleTranscript[visibleTranscript.length - 1];
   const currentSpeaker = currentTranscript?.speaker || "";
   const currentText = currentTranscript?.text || "";
@@ -243,7 +243,17 @@ export default function RecordingPage() {
           { type: "audio/webm" }
         );
 
-        // Step 1: 오디오 업로드 (sessionId 없이 호출 -> 새 세션 생성)
+        console.log("📋 업로드할 파일 정보:");
+        console.log("  - 파일명:", audioFile.name);
+        console.log(
+          "  - 파일 크기:",
+          (audioFile.size / 1024 / 1024).toFixed(2),
+          "MB"
+        );
+        console.log("  - MIME 타입:", audioFile.type);
+        console.log("");
+
+        // Step 1: 오디오 업로드 (sessionId 없이 ��출 -> 새 세션 생성)
         const uploadResponse = await uploadAudioFile(audioFile);
 
         const sessionId = uploadResponse.body?.session?.id;

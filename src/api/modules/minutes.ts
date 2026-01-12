@@ -14,7 +14,7 @@ export interface MinutesSchedule {
 export interface CreateMinutesRequest {
   sessionId: number;
   templateId: number;
-  meetingDateTime: string; // ISO 8601 형식: "2026-01-07T07:30:00.827Z"
+  meetingStartTime: string; // ISO 8601 형식: "2026-01-12T01:46:37.140Z" (Swagger 스키마명)
 }
 
 // 회의록 수정 요청 타입
@@ -101,7 +101,7 @@ export const createMinutes = async (
   console.log("=== 회의록 생성 요청 ===");
   console.log("sessionId:", request.sessionId);
   console.log("templateId:", request.templateId);
-  console.log("meetingDateTime:", request.meetingDateTime);
+  console.log("meetingStartTime:", request.meetingStartTime);
   console.log("API 경로:", "/minutes");
 
   try {
@@ -145,7 +145,7 @@ export const getMinutesList = async (): Promise<
     // 204 No Content 처리
     if (response.status === 204) {
       console.warn(
-        "⚠��� 204 No Content - 회의록 목록이 비어있거나 API가 데이터를 반환하지 않음"
+        "⚠ 204 No Content - 회의록 목록이 비어있거나 API가 데이터를 반환하지 않음"
       );
       return { count: 0, results: [], previous: "", next: "" };
     }
@@ -236,7 +236,7 @@ export const deleteMinutes = async (id: number): Promise<void> => {
   try {
     await api.delete(`/minutes/${id}`);
 
-    console.log("=== 회의록 삭제 완료 ===");
+    console.log("=== 회의��� 삭제 완료 ===");
     console.log("회의록 ID:", id);
   } catch (error: any) {
     console.error("=== 회의록 삭제 실패 ===");
@@ -255,9 +255,9 @@ const minutes = {
     mutationFn: ({
       sessionId,
       templateId,
-      meetingDateTime,
+      meetingStartTime,
     }: CreateMinutesRequest) =>
-      createMinutes({ sessionId, templateId, meetingDateTime }),
+      createMinutes({ sessionId, templateId, meetingStartTime }),
   }),
 
   // 회의록 목록 조회

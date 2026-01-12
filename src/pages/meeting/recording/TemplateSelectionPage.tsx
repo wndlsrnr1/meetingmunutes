@@ -21,7 +21,7 @@ interface TranscriptItem {
 interface CreateMinutesRequest {
   sessionId: number;
   templateId: number;
-  meetingDateTime: string;
+  meetingStartTime: string; // Swagger 스키마명
 }
 
 export default function TemplateSelectionPage() {
@@ -83,15 +83,15 @@ export default function TemplateSelectionPage() {
       console.log("  - templateId:", selectedTemplate.id);
       console.log("  - templateName:", selectedTemplate.name);
 
-      // 현재 시간을 ISO 8601 형식��로 생성
-      const meetingDateTime = new Date().toISOString();
-      console.log("  - meetingDateTime:", meetingDateTime);
+      // 현재 시���을 ISO 8601 형식으로 생성
+      const meetingStartTime = new Date().toISOString();
+      console.log("  - meetingStartTime:", meetingStartTime);
 
       // POST /api/v1/minutes 호출 (Swagger 스펙에 맞게)
       const request: CreateMinutesRequest = {
         sessionId: sessionId,
         templateId: Number(selectedTemplate.id), // string → number 변환
-        meetingDateTime: meetingDateTime,
+        meetingStartTime: meetingStartTime,
       };
 
       const minutesResponse = await createMinutes(request);
@@ -117,7 +117,7 @@ export default function TemplateSelectionPage() {
         // 템플릿 로고 저장
         const templateStorageKey = `template-logo-${templateId}`;
         try {
-          // 이미 base64 데이터면 그대로 저장, 아니면 URL만 저장 (나���에 fetch 시도 가능)
+          // 이미 base64 데이터면 그대로 저장, ��니면 URL만 저장 (나중에 fetch 시도 가능)
           if (logoUrl.startsWith("data:")) {
             localStorage.setItem(templateStorageKey, logoUrl);
             console.log(
