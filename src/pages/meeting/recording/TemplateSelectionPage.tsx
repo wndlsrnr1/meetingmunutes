@@ -83,7 +83,7 @@ export default function TemplateSelectionPage() {
       console.log("  - templateId:", selectedTemplate.id);
       console.log("  - templateName:", selectedTemplate.name);
 
-      // 현재 시���을 ISO 8601 형식으로 생성
+      // 현재 시 ISO 8601 형식으로 생성
       const meetingStartTime = new Date().toISOString();
       console.log("  - meetingStartTime:", meetingStartTime);
 
@@ -117,7 +117,7 @@ export default function TemplateSelectionPage() {
         // 템플릿 로고 저장
         const templateStorageKey = `template-logo-${templateId}`;
         try {
-          // 이미 base64 데이터면 그대로 저장, ��니면 URL만 저장 (나중에 fetch 시도 가능)
+          // 이미 base64 데이터면 그대로 저장, 니 URL만 저장 (나중에 fetch 시도 가능)
           if (logoUrl.startsWith("data:")) {
             localStorage.setItem(templateStorageKey, logoUrl);
             console.log(
@@ -302,21 +302,8 @@ export default function TemplateSelectionPage() {
                           </p>
 
                           <div className="flex flex-wrap gap-1.5">
-                            {(template.sections || [])
-                              .slice(0, 4)
-                              .map((section, index) => (
-                                <span
-                                  key={index}
-                                  className={`px-2 py-1 rounded text-xs whitespace-nowrap ${
-                                    isSelected
-                                      ? "bg-blue-100 text-blue-700"
-                                      : "bg-gray-100 text-gray-600"
-                                  }`}
-                                >
-                                  {section}
-                                </span>
-                              ))}
-                            {(template.sections || []).length > 4 && (
+                            {/* 고정 섹션들 (use* 플래그 기반) */}
+                            {template.useMeetingOverview && (
                               <span
                                 className={`px-2 py-1 rounded text-xs whitespace-nowrap ${
                                   isSelected
@@ -324,8 +311,68 @@ export default function TemplateSelectionPage() {
                                     : "bg-gray-100 text-gray-600"
                                 }`}
                               >
-                                +{(template.sections || []).length - 4}
+                                회의 개요
                               </span>
+                            )}
+                            {template.useParticipants && (
+                              <span
+                                className={`px-2 py-1 rounded text-xs whitespace-nowrap ${
+                                  isSelected
+                                    ? "bg-blue-100 text-blue-700"
+                                    : "bg-gray-100 text-gray-600"
+                                }`}
+                              >
+                                참석자
+                              </span>
+                            )}
+                            {template.useSummary && (
+                              <span
+                                className={`px-2 py-1 rounded text-xs whitespace-nowrap ${
+                                  isSelected
+                                    ? "bg-blue-100 text-blue-700"
+                                    : "bg-gray-100 text-gray-600"
+                                }`}
+                              >
+                                주요 요약
+                              </span>
+                            )}
+                            {template.useDecisions && (
+                              <span
+                                className={`px-2 py-1 rounded text-xs whitespace-nowrap ${
+                                  isSelected
+                                    ? "bg-blue-100 text-blue-700"
+                                    : "bg-gray-100 text-gray-600"
+                                }`}
+                              >
+                                결정 사항
+                              </span>
+                            )}
+                            {template.useFutureSchedule && (
+                              <span
+                                className={`px-2 py-1 rounded text-xs whitespace-nowrap ${
+                                  isSelected
+                                    ? "bg-blue-100 text-blue-700"
+                                    : "bg-gray-100 text-gray-600"
+                                }`}
+                              >
+                                향후 일정
+                              </span>
+                            )}
+
+                            {/* 커스텀 섹션들 (fieldsSchemaJson 기반) */}
+                            {(template.fieldsSchemaJson || []).map(
+                              (field, index) => (
+                                <span
+                                  key={`custom-${index}`}
+                                  className={`px-2 py-1 rounded text-xs whitespace-nowrap ${
+                                    isSelected
+                                      ? "bg-blue-100 text-blue-700"
+                                      : "bg-gray-100 text-gray-600"
+                                  }`}
+                                >
+                                  {field.name}
+                                </span>
+                              )
                             )}
                           </div>
                         </div>

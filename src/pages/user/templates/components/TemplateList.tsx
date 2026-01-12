@@ -44,6 +44,29 @@ export default function TemplateList({
     if (template.useDecisions) sections.push("결정 사항");
     if (template.useFutureSchedule) sections.push("향후 일정");
 
+    // ✅ 커스텀 섹션 추가 (fieldsSchemaJson 배열)
+    if (Array.isArray(template.fieldsSchemaJson)) {
+      template.fieldsSchemaJson.forEach((field: any) => {
+        if (field.name) {
+          sections.push(field.name);
+        }
+      });
+    } else if (template.fieldsSchemaJsonString) {
+      // 문자열로 온 경우 파싱
+      try {
+        const customFields = JSON.parse(template.fieldsSchemaJsonString);
+        if (Array.isArray(customFields)) {
+          customFields.forEach((field: any) => {
+            if (field.name) {
+              sections.push(field.name);
+            }
+          });
+        }
+      } catch (error) {
+        console.error("fieldsSchemaJsonString 파싱 실패:", error);
+      }
+    }
+
     return sections;
   };
 
