@@ -20,15 +20,17 @@ import { useLogout } from "../../../hooks/auth/useLogout";
 import { useUploadAudioFile } from "../../../hooks/audio/useAudioUpload";
 import { useSTTConvert } from "../../../hooks/stt/useSTTConvert";
 import { getSTTStatus } from "../../../api/modules/stt";
-import { useAppSelector } from "../../../store/hooks";
+import { useAppSelector, useAppDispatch } from "../../../store/hooks";
 import { useWallet } from "../../../hooks/wallet/useWallet";
 import { Template } from "../../../api/modules/templates";
 import { alert, confirm } from "../../../utils/alertService";
+import { deductMinutes } from "../../../store/slices/userSlice";
 
 import svgPaths from "../../../imports/svg-tmpp8oqopu";
 
 export default function DashboardPage() {
   const navigate = useNavigate();
+  const dispatch = useAppDispatch();
   const user = useAppSelector((state) => state.user.currentUser);
 
   // 백엔드 지갑 API 호출
@@ -77,25 +79,25 @@ export default function DashboardPage() {
 
   const usedPercentage = 45;
 
-  // 녹음/회의 시작 전 시간 체크 함수
-  // const checkRemainingTime = (): boolean => {
-  //   if (totalMinutes === 0) {
-  //     alert("크레딧을 충전해주세요.");
-  //     return false;
-  //   }
-  //   return true;
-  // };
+  // 스토리지 활성화 여부 (만료일이 있고 현재 시간보다 미래면 활성화)
+  const isStorageActive = wallet?.storageExpiresAt
+    ? new Date(wallet.storageExpiresAt) > new Date()
+    : false;
 
-  // // 녹음 시작 핸들러
-  // const handleStartRecording = () => {
-  //   if (!checkRemainingTime()) {
-  //     return;
-  //   }
-  //   navigate("/recording");
-  // };
+  // 녹음/회의 시작 전 크레딧 체크 함수
+  const checkRemainingTime = (): boolean => {
+    if (creditBalance === 0) {
+      alert("크레딧을 충전해주세요.");
+      return false;
+    }
+    return true;
+  };
 
   // 새 회의 생성 핸들러
   const handleNewMeeting = () => {
+    if (!checkRemainingTime()) {
+      return;
+    }
     navigate("/recording");
   };
 
@@ -272,6 +274,11 @@ export default function DashboardPage() {
               <button
                 type="button"
                 onClick={() => {
+                  // 크레딧 체크
+                  if (!checkRemainingTime()) {
+                    return;
+                  }
+
                   // File upload functionality
                   const fileInput = document.createElement("input");
                   fileInput.type = "file";
@@ -379,6 +386,20 @@ export default function DashboardPage() {
                               }));
                               alert("세션 ID를 찾을 수 없습니다.");
                               return;
+                            }
+
+                            // 오디오 파일 길이에 따른 크레딧 차감
+                            const durationSec =
+                              uploadResponse.body?.file?.durationSec;
+                            if (durationSec && durationSec > 0) {
+                              // 초 단위를 올림하여 분으로 변환 (1초라도 있으면 1분으로 계산)
+                              const durationMinutes = Math.ceil(
+                                durationSec / 60
+                              );
+                              console.log(
+                                `💳 크레딧 차감: ${durationSec}초 → ${durationMinutes}분`
+                              );
+                              dispatch(deductMinutes(durationMinutes));
                             }
 
                             // 1단계 성공 상태 업데이트
@@ -1455,14 +1476,13 @@ export default function DashboardPage() {
               <button
                 type="button"
                 onClick={() => {
-                  // TODO: 테스트용으로 스토리지 활성화 체크 비활성화
-                  // if (!isStorageActive) {
-                  //   setShowStorageAlert(true);
-                  //   setIsMenuFabOpen(false);
-                  // } else {
-                  navigate("/storage");
-                  setIsMenuFabOpen(false);
-                  // }
+                  if (!isStorageActive) {
+                    setShowStorageAlert(true);
+                    setIsMenuFabOpen(false);
+                  } else {
+                    navigate("/storage");
+                    setIsMenuFabOpen(false);
+                  }
                 }}
                 className="flex items-center gap-[15px] hover:opacity-70 transition-opacity"
               >
@@ -1599,7 +1619,7 @@ export default function DashboardPage() {
             {/* 메시지 */}
             <div className="px-4 pb-5 text-center">
               <p className="font-['SF_Pro:Regular',sans-serif] text-[13px] text-[#111] leading-[16px]">
-                크레딧을 충전해주세요
+                데이터 보관 플랜 구매해주세요
               </p>
             </div>
 
