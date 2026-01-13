@@ -50,6 +50,7 @@ export default function TemplateSelectionPage() {
     minutes: { status: 'waiting' },
   });
   const [showProcessMonitor, setShowProcessMonitor] = useState(false);
+  const [uploadedSessionId, setUploadedSessionId] = useState<number | null>(null); // 업로드에서 얻은 sessionId 저장
   const hasUploadStartedRef = useRef(false);
   const pollingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const pollingAttemptsRef = useRef(0);
@@ -75,368 +76,283 @@ export default function TemplateSelectionPage() {
   const { mutateAsync: sttConvert, isPending: convertOnLoading } = useSTTConvert();
 
   /**
-   * 자동 업로드 프로세스 시작
+   * STT 상태 폴링 함수
    */
-  const startAutoUpload = (audioFile: File): void => {
-    // 1단계: 오디오 파일 업로드
-    uploadAudioFile(
-      { file: audioFile, sessionId: undefined },
-      {
-        onSuccess: (uploadResponse) => {
-          console.log("");
-          console.log("✅".repeat(30));
-          console.log(
-            "✅ 1단계 완료: 오디오 파일 업로드 성공"
-          );
-          console.log("✅".repeat(30));
-          console.log(
-            "📦 전체 응답:",
-            JSON.stringify(uploadResponse, null, 2)
-          );
-          console.log(
-            "📦 errorCode:",
-            uploadResponse?.errorCode
-          );
-          console.log(
-            "📦 body 존재:",
-            !!uploadResponse?.body
-          );
-          console.log(
-            "📦 body.session.id (sessionId):",
-            uploadResponse?.body?.session?.id
-          );
-          console.log(
-            "📦 body.session.status:",
-            uploadResponse?.body?.session?.status
-          );
-          console.log(
-            "📦 body.file.id:",
-            uploadResponse?.body?.file?.id
-          );
-          console.log(
-            "📦 body.file.filePath:",
-            uploadResponse?.body?.file?.filePath
-          );
-          console.log(
-            "📦 body.file.durationSec:",
-            uploadResponse?.body?.file?.durationSec
-          );
+  const pollStatus = async (sessionId: number): Promise<void> => {
+    const maxAttempts = 120; // 최대 10분 (120회 × 5초 = 600초)
+    
+    const poll = async () => {
+      try {
+        pollingAttemptsRef.current++;
 
-          // sessionId 추출 (타입: number)
-          // ✅ 실제 백엔드 응답: body.session.id가 sessionId
-          const sessionId = uploadResponse.body?.session?.id;
+        // 폴링 시도 횟수 업데이트
+        setProcessState((prev) => ({
+          ...prev,
+          polling: {
+            ...prev.polling,
+            status: "processing",
+            attempts: pollingAttemptsRef.current,
+            maxAttempts: 120,
+          },
+        }));
 
-          console.log("");
+        console.log("");
+        console.log(
+          `🔍 [시도 ${pollingAttemptsRef.current}/${maxAttempts}] STT 상태 확인`
+        );
+        console.log("🔍 sessionId:", sessionId);
+        console.log(
+          "🔍 요청 시각:",
+          new Date().toLocaleTimeString()
+        );
+
+        const statusResponse = await getSTTStatus(sessionId);
+
+        console.log("");
+        console.log("📦 STT 상태 응답:");
+        console.log(
+          "  - body 존재:",
+          !!statusResponse.body
+        );
+        console.log(
+          "  - segments 개수:",
+          statusResponse.body?.segments?.length || 0
+        );
+        console.log(
+          "  - fullText 길이:",
+          statusResponse.body?.fullText?.length || 0
+        );
+        console.log(
+          "  - speakers 개수:",
+          statusResponse.speakers?.length || 0
+        );
+        console.log(
+          "  - language:",
+          statusResponse.language
+        );
+        console.log(
+          "  - duration:",
+          statusResponse.duration
+        );
+        console.log(
+          "📦 전체 응답:",
+          JSON.stringify(statusResponse, null, 2)
+        );
+
+        // 성공 시 404 카운터 리셋
+        consecutive404CountRef.current = 0;
+
+        // body 상태로 처리 중 여부 확인
+        // 수정: body.fullText 또는 body.segments 중 하나라도 있으면 완료로 판단
+        const isProcessing =
+          !statusResponse.body ||
+          ((!statusResponse.body.fullText ||
+            statusResponse.body.fullText.length === 0) &&
+            (!statusResponse.body.segments ||
+              statusResponse.body.segments.length === 0));
+
+        console.log("🔍 완료 여부 판단:");
+        console.log(
+          "  - body 존재:",
+          !!statusResponse.body
+        );
+        console.log(
+          "  - fullText 존재:",
+          !!statusResponse.body?.fullText
+        );
+        console.log(
+          "  - segments 존재:",
+          !!statusResponse.body?.segments &&
+            statusResponse.body.segments.length > 0
+        );
+        console.log(
+          "  - isProcessing:",
+          isProcessing
+        );
+        console.log(
+          "  - 최종:",
+          isProcessing
+            ? "⏳ 처리 중 - 계속 폴링"
+            : "✅ 완료 - 모달 닫기"
+        );
+
+        if (isProcessing) {
           console.log(
-            "🔑 sessionId 추출 결과:",
-            sessionId,
-            "(타입:",
-            typeof sessionId,
-            ")"
+            `⏳ STT 처리 중... 5초 후 재시도 (${pollingAttemptsRef.current}/${maxAttempts})`
           );
-
-          if (!sessionId) {
-            console.error("");
-            console.error("❌".repeat(30));
-            console.error("❌ sessionId를 찾을 수 없습니다!");
-            console.error("❌".repeat(30));
+          if (pollingAttemptsRef.current < maxAttempts) {
+            pollingTimeoutRef.current = setTimeout(poll, 5000);
+          } else {
             console.error(
-              "📦 uploadResponse.body:",
-              uploadResponse.body
+              "⏰ 타임아웃: 최대 시도 횟수 초과"
             );
             setProcessState((prev) => ({
               ...prev,
               currentStep: null,
-              upload: { ...prev.upload, status: "error" },
-              error: "세션 ID를 찾을 수 없습니다.",
+              polling: {
+                ...prev.polling,
+                status: "error",
+              },
+              error: "STT 변환 시간이 초과되었습니다.",
             }));
-            alert("세션 ID를 찾을 수 없습니다.");
+            await alert("STT 변환 시간이 초과되었습니다.");
+          }
+          return;
+        }
+
+        // STT 완료!
+        console.log("✅ 3단계 완료: STT 변환 성공!");
+        console.log("📦 최종 결과:", statusResponse);
+
+        // 3단계 성공 상태 업데이트
+        setProcessState((prev) => ({
+          ...prev,
+          currentStep: null,
+          polling: {
+            ...prev.polling,
+            status: "success",
+            sttText: statusResponse.body?.fullText || "",
+          },
+        }));
+
+        // 모달 자동 닫기
+        setTimeout(() => {
+          setShowProcessMonitor(false);
+        }, 1000);
+      } catch (error: any) {
+        console.error("❌ STT 폴링 실패:", error);
+
+        // 404 에러는 연속 카운터 증가
+        if (error?.response?.status === 404) {
+          consecutive404CountRef.current++;
+          console.log(
+            `⚠️ 404 에러 (연속 ${consecutive404CountRef.current}회)`
+          );
+
+          // 연속 404가 5회 이상이면 에러 처리
+          if (consecutive404CountRef.current >= 5) {
+            console.error("❌ 연속 404 에러 - 세션을 찾을 수 없습니다");
+            setProcessState((prev) => ({
+              ...prev,
+              currentStep: null,
+              polling: {
+                ...prev.polling,
+                status: "error",
+              },
+              error: "세션을 찾을 수 없습니다.",
+            }));
             return;
           }
 
-          // 1단계 성공 상태 업데이트
-          setProcessState((prev) => ({
-            ...prev,
-            currentStep: "convert",
-            upload: {
-              ...prev.upload,
-              status: "success",
-              sessionId: sessionId,
-              fileId: uploadResponse.body?.file?.id,
-            },
-            convert: {
-              status: "processing",
-              message: "STT 변환 요청 중...",
-            },
-          }));
+          // 404는 계속 폴링 (5초 후 재시도)
+          if (pollingAttemptsRef.current < maxAttempts) {
+            pollingTimeoutRef.current = setTimeout(poll, 5000);
+          }
+          return;
+        }
 
-          // 2단계: STT 변환 시작 (POST /stt/sessions/{sessionId}/convert)
-          console.log(
-            "🚀 2단계 시작: STT 변환 요청 - sessionId:",
-            sessionId
-          );
-          console.log("📋 sessionId 확인:");
-          console.log("  - 값:", sessionId);
-          console.log("  - 타입:", typeof sessionId);
-          console.log(
-            "  - isNumber:",
-            typeof sessionId === "number"
-          );
-          console.log("  - isValid:", sessionId > 0);
-
-          sttConvert(sessionId, {
-            onSuccess: async (convertResponse) => {
-              console.log("");
-              console.log("✅".repeat(25));
-              console.log("✅ 2단계 완료: STT 변환 시작됨");
-              console.log("✅".repeat(25));
-              console.log(
-                "📦 변환 응답:",
-                JSON.stringify(convertResponse, null, 2)
-              );
-              
-
-              // 2단계 성공 상태 업데이트
-              setProcessState((prev) => ({
-                ...prev,
-                currentStep: "polling",
-                convert: {
-                  status: "success",
-                  message: "STT 변환이 시작되었습니다",
-                },
-                polling: {
-                  status: "processing",
-                  attempts: 0,
-                  maxAttempts: 40,
-                },
-              }));
-
-              // 3단계: 폴링으로 STT 상태 확인 (GET /stt/sessions/{sessionId})
-              console.log("🔄 3단계 시작: STT 상태 폴링");
-              const maxAttempts = 120; // 최대 10분 (120회 × 5초 = 600초)
-              let attempts = 0;
-              let consecutive404Count = 0; // 연속 404 카운터
-
-              const pollStatus = async () => {
-                try {
-                  attempts++;
-
-                  // 폴링 시도 횟수 업데이트
-                  setProcessState((prev) => ({
-                    ...prev,
-                    polling: {
-                      ...prev.polling,
-                      status: "processing",
-                      attempts,
-                      maxAttempts: 120,
-                    },
-                  }));
-
-                  console.log("");
-                  console.log(
-                    `🔍 [시도 ${attempts}/${maxAttempts}] STT 상태 확인`
-                  );
-                  console.log("🔍 sessionId:", sessionId);
-                  console.log(
-                    "🔍 요청 시각:",
-                    new Date().toLocaleTimeString()
-                  );
-
-                  const statusResponse =
-                    await getSTTStatus(sessionId);
-
-                  console.log("");
-                  console.log("📦 STT 상태 응답:");
-                  console.log(
-                    "  - body 존재:",
-                    !!statusResponse.body
-                  );
-                  console.log(
-                    "  - segments 개수:",
-                    statusResponse.body?.segments?.length || 0
-                  );
-                  console.log(
-                    "  - fullText 길이:",
-                    statusResponse.body?.fullText?.length || 0
-                  );
-                  console.log(
-                    "  - speakers 개수:",
-                    statusResponse.speakers?.length || 0
-                  );
-                  console.log(
-                    "  - language:",
-                    statusResponse.language
-                  );
-                  console.log(
-                    "  - duration:",
-                    statusResponse.duration
-                  );
-                  console.log(
-                    "📦 전체 응답:",
-                    JSON.stringify(statusResponse, null, 2)
-                  );
-
-                  // 성공 시 404 카운터 리셋
-                  consecutive404Count = 0;
-
-                  // body 상태로 처리 중 여부 확인
-                  // 수정: body.fullText 또는 body.segments 중 하나라도 있으면 완료로 판단
-                  const isProcessing =
-                    !statusResponse.body ||
-                    ((!statusResponse.body.fullText ||
-                      statusResponse.body.fullText.length ===
-                        0) &&
-                      (!statusResponse.body.segments ||
-                        statusResponse.body.segments
-                          .length === 0));
-
-                  console.log("🔍 완료 여부 판단:");
-                  console.log(
-                    "  - body 존재:",
-                    !!statusResponse.body
-                  );
-                  console.log(
-                    "  - fullText 존재:",
-                    !!statusResponse.body?.fullText
-                  );
-                  console.log(
-                    "  - segments 존재:",
-                    !!statusResponse.body?.segments &&
-                      statusResponse.body.segments.length > 0
-                  );
-                  console.log(
-                    "  - isProcessing:",
-                    isProcessing
-                  );
-                  console.log(
-                    "  - 최종:",
-                    isProcessing
-                      ? "⏳ 처리 중 - 계속 폴링"
-                      : "✅ 완료 - 모달 닫기"
-                  );
-
-                  if (isProcessing) {
-                    console.log(
-                      `⏳ STT 처리 중... 5초 후 재시도 (${attempts}/${maxAttempts})`
-                    );
-                    if (attempts < maxAttempts) {
-                      pollingTimeoutRef.current = setTimeout(pollStatus, 5000);
-                    } else {
-                      console.error(
-                        "⏰ 타임아웃: 최대 시도 횟수 초과"
-                      );
-                      setProcessState((prev) => ({
-                        ...prev,
-                        currentStep: null,
-                        polling: {
-                          ...prev.polling,
-                          status: "error",
-                        },
-                        error:
-                          "STT 변환 시간이 초과되었습니다.",
-                      }));
-                      await alert(
-                        "STT 변환 시간이 초과되었습니다."
-                      );
-                    }
-                    return;
-                  }
-
-                  // STT 완료!
-                  console.log(
-                    "✅ 3단계 완료: STT 변환 성공!"
-                  );
-                  console.log(
-                    "📦 최종 결과:",
-                    statusResponse
-                  );
-
-                  // 3단계 성공 상태 업데이트
-                  setProcessState((prev) => ({
-                    ...prev,
-                    currentStep: null,
-                    polling: {
-                      ...prev.polling,
-                      status: "success",
-                      sttText:
-                        statusResponse.body?.fullText || "",
-                    },
-                  }));
-
-                  // 모달 자동 닫기
-                  setTimeout(() => {
-                    setShowProcessMonitor(false);
-                  }, 1000);
-                } catch (error: any) {
-                  console.error("❌ STT 폴링 실패:", error);
-                  
-                  // 404 에러는 연속 카운터 증가
-                  if (error?.response?.status === 404) {
-                    consecutive404Count++;
-                    console.log(
-                      `⚠️ 404 에러 (연속 ${consecutive404Count}회)`
-                    );
-                    
-                    // 연속 404가 5회 이상이면 에러 처리
-                    if (consecutive404Count >= 5) {
-                      console.error("❌ 연속 404 에러 - 세션을 찾을 수 없습니다");
-                      setProcessState((prev) => ({
-                        ...prev,
-                        currentStep: null,
-                        polling: {
-                          ...prev.polling,
-                          status: "error",
-                        },
-                        error: "세션을 찾을 수 없습니다.",
-                      }));
-                      return;
-                    }
-                    
-                    // 404는 계속 폴링 (5초 후 재시도)
-                    if (attempts < maxAttempts) {
-                      pollingTimeoutRef.current = setTimeout(pollStatus, 5000);
-                    }
-                    return;
-                  }
-
-                  // 그 외 에러는 즉시 실패 처리
-                  setProcessState((prev) => ({
-                    ...prev,
-                    currentStep: null,
-                    polling: {
-                      ...prev.polling,
-                      status: "error",
-                    },
-                    error: error.message || "STT 변환 실패",
-                  }));
-                }
-              };
-
-              // 즉시 폴링 시작 (DashboardPage와 동일)
-              pollStatus();
-            },
-            onError: (error: any) => {
-              console.error("❌ STT 변환 시작 실패:", error);
-              setProcessState((prev) => ({
-                ...prev,
-                currentStep: null,
-                convert: { ...prev.convert, status: "error" },
-                error: error.message || "STT 변환 시작 실패",
-              }));
-            },
-          });
-        },
-        onError: (error: any) => {
-          console.error("❌ 오디오 업로드 실패:", error);
-          setProcessState((prev) => ({
-            ...prev,
-            currentStep: null,
-            upload: { ...prev.upload, status: "error" },
-            error: error.message || "오디오 업로드 실패",
-          }));
-        },
+        // 그 외 에러는 즉시 실패 처리
+        setProcessState((prev) => ({
+          ...prev,
+          currentStep: null,
+          polling: {
+            ...prev.polling,
+            status: "error",
+          },
+          error: error.message || "STT 변환 실패",
+        }));
       }
-    );
+    };
+
+    // 즉시 폴링 시작
+    poll();
+  };
+
+  /**
+   * 자동 업로드 프로세스 시작
+   */
+  const startAutoUpload = async (audioFile: File): Promise<void> => {
+    try {
+      // 1단계: 오디오 파일 업로드
+      const uploadResult = await uploadAudioFile({
+        file: audioFile,
+        sessionId: undefined,
+      });
+
+      // 업로드 응답 구조 확인
+      console.log("📦 업로드 응답:", JSON.stringify(uploadResult, null, 2));
+      console.log("📦 body.session.id:", uploadResult.body?.session?.id);
+
+      // sessionId 추출: /upload 응답의 body.session.id 사용
+      const sessionId = uploadResult.body?.session?.id;
+
+      if (!sessionId) {
+        console.error("❌ sessionId를 찾을 수 없습니다. 응답:", uploadResult);
+        setProcessState((prev) => ({
+          ...prev,
+          currentStep: null,
+          upload: { ...prev.upload, status: "error" },
+          error: "세션 ID를 찾을 수 없습니다.",
+        }));
+        alert("세션 ID를 찾을 수 없습니다.");
+        return;
+      }
+
+      console.log("✅ sessionId 추출 성공:", sessionId);
+
+      // 업로드에서 얻은 sessionId 저장 (createMinutes에서 사용)
+      setUploadedSessionId(sessionId);
+
+      // 1단계 성공 상태 업데이트
+      setProcessState((prev) => ({
+        ...prev,
+        currentStep: "convert",
+        upload: {
+          ...prev.upload,
+          status: "success",
+          sessionId: sessionId,
+          fileId: uploadResult.body?.file?.id,
+        },
+        convert: {
+          status: "processing",
+          message: "STT 변환 요청 중...",
+        },
+      }));
+
+      // 2단계: STT 변환 시작
+      await sttConvert(sessionId);
+
+      // 2단계 성공 상태 업데이트
+      setProcessState((prev) => ({
+        ...prev,
+        currentStep: "polling",
+        convert: {
+          status: "success",
+          message: "STT 변환이 시작되었습니다",
+        },
+        polling: {
+          status: "processing",
+          attempts: 0,
+          maxAttempts: 40,
+        },
+      }));
+
+      // 폴링 카운터 초기화
+      pollingAttemptsRef.current = 0;
+      consecutive404CountRef.current = 0;
+
+      // 3단계: 폴링으로 STT 상태 확인
+      pollStatus(sessionId);
+    } catch (error: any) {
+      console.error("❌ 업로드/변환 실패:", error);
+      setProcessState((prev) => ({
+        ...prev,
+        currentStep: null,
+        upload: { ...prev.upload, status: "error" },
+        convert: { ...prev.convert, status: "error" },
+        error: error.message || "업로드 또는 변환 실패",
+      }));
+    }
   };
 
   /**
@@ -543,7 +459,12 @@ export default function TemplateSelectionPage() {
       console.log("📋 Summary:", aiResult.summaries);
 
       // Now save to backend
-      if (!sessionId) {
+      // 업로드에서 얻은 sessionId 우선 사용, 없으면 WebSocket sessionId 사용
+      const finalSessionId = uploadedSessionId 
+        ? String(uploadedSessionId) 
+        : sessionId;
+
+      if (!finalSessionId) {
         await alert(
           "🧪 AI 테스트 성공!\n\n" +
           "하지만 세션 ID가 없어 백엔드에 저장할 수 없습니다.\n" +
@@ -559,7 +480,7 @@ export default function TemplateSelectionPage() {
       const templateIdNumber = parseInt(selectedTemplate.id, 10);
 
       const request: CreateMinutesRequest = {
-        sessionId: sessionId,
+        sessionId: finalSessionId,
         templateId: templateIdNumber,
         meetingStartTime: meetingStartTime,
         transcriptText: transcriptText || '',
@@ -571,7 +492,7 @@ export default function TemplateSelectionPage() {
       if (!minutesId) {
         const minutesList = await getMinutesList();
         const latestMinutes = minutesList.results.find(
-          (m) => m.sessionId === sessionId
+          (m) => m.sessionId === finalSessionId
         );
         if (latestMinutes) {
           minutesId = latestMinutes.id;
@@ -743,11 +664,16 @@ export default function TemplateSelectionPage() {
       return;
     }
 
+    // 업로드에서 얻은 sessionId 우선 사용, 없으면 WebSocket sessionId 사용
+    const finalSessionId = uploadedSessionId 
+      ? String(uploadedSessionId) 
+      : sessionId;
+
     // Validate sessionId - Required by backend
-    if (!sessionId) {
+    if (!finalSessionId) {
       await alert(
         "세션 ID가 없습니다.\n\n" +
-        "실시간 녹음 중 WebSocket 연결에서 세션 ID를 받지 못했습니다.\n" +
+        "실시간 녹음 중 WebSocket 연결에서 세션 ID를 받지 못했고, 오디오 업로드도 완료되지 않았습니다.\n" +
         "녹음을 다시 시작해주세요.\n\n" +
         "문제가 계속되면 관리자에게 문의해주세요."
       );
@@ -772,17 +698,18 @@ export default function TemplateSelectionPage() {
       }
 
       const request: CreateMinutesRequest = {
-        sessionId: sessionId,
+        sessionId: finalSessionId,
         templateId: templateIdNumber,
         meetingStartTime: meetingStartTime,
         transcriptText: transcriptText || '', // Send transcript from AI Model WebSocket
       };
 
       console.log("📤 Sending to backend:", {
-        sessionId,
+        sessionId: finalSessionId,
         templateId: templateIdNumber,
         hasTranscript: !!transcriptText,
         transcriptLength: transcriptText?.length || 0,
+        sessionIdSource: uploadedSessionId ? "upload" : "websocket",
       });
 
       const minutesResponse = await createMinutes(request);
@@ -794,7 +721,7 @@ export default function TemplateSelectionPage() {
         try {
           const minutesList = await getMinutesList();
           const latestMinutes = minutesList.results.find(
-            (m) => m.sessionId === sessionId
+            (m) => m.sessionId === finalSessionId
           );
           
           if (latestMinutes) {
