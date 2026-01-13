@@ -1,378 +1,152 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Play } from 'lucide-react';
-import { alert } from '../../../utils/alertService';
 import { useAppSelector, useAppDispatch } from '../../../store/hooks';
 import { deductMinutes } from '../../../store/slices/userSlice';
-import { useSttStream } from '../../../hooks/useSttStream';
 
-interface TranscriptItem {
-  speaker: string;
-  speakerNumber: number;
-  time: string;
-  text: string;
-  isFlush?: boolean;
-}
+// Audio 모듈 import
+import {
+  useRecordingSession,
+  formatTime,
+  getSpeakerColor,
+} from './audio';
 
+/**
+ * 실시간 음성 녹음 및 STT 변환을 수행하는 페이지 컴포넌트입니다.
+ *
+ * 주요 기능:
+ * - 녹음 시작/중지/일시정지/재개 제어.
+ * - 실시간 STT 결과(Transcript) 시각화.
+ * - 오디오 파형 애니메이션 표시.
+ * - 현재 발화자 및 발화 내용 실시간 표시.
+ * - 터치 제스처를 통한 뷰 전환(화자 보기 <-> 전체 기록 보기).
+ * - 녹음 종료 시 템플릿 선택 페이지로 이동.
+ */
 export default function RecordingPage() {
   const navigate = useNavigate();
   const user = useAppSelector((state) => state.user.currentUser);
   const dispatch = useAppDispatch();
-  const [isPaused, setIsPaused] = useState(true); // 초기에는 일시정지 상태
-  const [recordingTime, setRecordingTime] = useState(0); // 00:00부터 시작
-  const [currentView, setCurrentView] = useState<"speaker" | "transcript">(
-    "speaker"
-  );
-  const [hasStarted, setHasStarted] = useState(false); // 녹음 시작 여부
-  const [audioLevels, setAudioLevels] = useState<number[]>(Array(50).fill(0)); // 파형 레벨
-
+  const [currentView, setCurrentView] = useState<"speaker" | "transcript">("speaker");
+  
+  // 터치 제스처용 Ref
   const touchStartX = useRef(0);
   const touchEndX = useRef(0);
-  const audioContextRef = useRef<AudioContext | null>(null);
-  const analyserRef = useRef<AnalyserNode | null>(null);
-  const animationFrameRef = useRef<number | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const recordedChunksRef = useRef<Blob[]>([]);
-
-  // 남은 이용시간 계산
-  // const totalMinutes = user?.totalMinutes || 0;
-
-  // // 페이지 진입 시 이용시간 체크
-  // // useEffect(() => {
-  // //   const checkTime = async () => {
-  // //     if (totalMinutes === 0) {
-  // //       await alert('크레딧을 충전해주세요.');
-  // //       navigate('/dashboard');
-  // //       return;
-  // //     }
-  // //   };
-    
-  //   checkTime();
-  // }, [totalMinutes, navigate]);
 
   // WebSocket STT 엔드포인트 설정
-  const wsEndpoint = useMemo(
-    () => 'wss://dev.weble.or.kr/ws',
-    []
-  );
+  const wsEndpoint = useMemo(() => 'wss://dev.weble.or.kr/ws', []);
 
-  // WebSocket STT 스트림 훅 사용
-  const { status: wsStatus, transcript: wsTranscript, partialText, errorMessage, sessionId: wsSessionId, start: startWs, stop: stopWs, sendControl } = useSttStream(wsEndpoint);
+  // 녹음 세션 통합 훅 사용
+  const {
+    isPaused,
+    recordingTime,
+    wsStatus,
+    partialText,
+    audioLevels,
+    transcriptData,
+    wsSessionId,
+    startSession,
+    stopSession,
+    pauseSession,
+    resumeSession,
+  } = useRecordingSession(wsEndpoint);
 
+  // Transcript 데이터 구조 분해 할당
+  const {
+    visibleTranscript,
+    currentSpeaker,
+    currentText,
+  } = transcriptData;
 
-  // formatTime 함수 정의 (transcript 변환 전에 필요)
-  const formatTime = (seconds: number): string => {
-    const mins = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-  };
+  // 녹음 시작 여부 확인 (wsStatus가 idle/connecting이 아니면 시작된 것으로 간주)
+  // 또는 visibleTranscript 길이가 0보다 크거나 recordingTime이 0보다 크면 시작된 것
+  const hasStarted = wsStatus === 'streaming' || wsStatus === 'error' || recordingTime > 0 || isPaused;
 
-  // WebSocket transcript를 TranscriptItem[] 형식으로 변환 (실시간 기록)
-  // 화자 식별(diarization)이 없으므로 "Unknown" 사용
-  const transcriptItemsRef = useRef<TranscriptItem[]>([]);
-  const lastTranscriptLengthRef = useRef<number>(0);
-
-  const transcript: TranscriptItem[] = useMemo(() => {
-    if (!wsTranscript) return transcriptItemsRef.current;
-
-    // WebSocket transcript는 줄바꿈으로 구분된 문장들
-    const sentences = wsTranscript.split('\n').filter((s: string) => s.trim());
-    
-    // 새로운 문장이 추가되었는지 확인
-    if (sentences.length > lastTranscriptLengthRef.current) {
-      const newSentences = sentences.slice(lastTranscriptLengthRef.current);
-      const newItems: TranscriptItem[] = newSentences.map((text: string) => {
-        const timeSeconds = recordingTime; // 현재 녹음 시간 사용
-        const isFlush = text.startsWith('[FLUSH]');
-        const cleanText = isFlush ? text.replace('[FLUSH]', '') : text;
-        
-        return {
-          speaker: 'Speaker', // Diarization 없음 - 나중에 추가 예정
-          speakerNumber: 1, // 기본값
-          time: formatTime(timeSeconds),
-          text: cleanText.trim(),
-          isFlush: isFlush,
-        };
-      });
-      
-      transcriptItemsRef.current = [...transcriptItemsRef.current, ...newItems];
-      lastTranscriptLengthRef.current = sentences.length;
-    }
-    
-    return transcriptItemsRef.current;
-  }, [wsTranscript, recordingTime]);
-
-  // 현재 시간까지 표시할 transcript 항목들 (WebSocket transcript 사용)
-  const visibleTranscript = hasStarted ? transcript : [];
-
-  // 현재 발언자와 텍스트 (WebSocket partialText는 별도로 표시)
-  const currentTranscript = visibleTranscript[visibleTranscript.length - 1];
-  const currentSpeaker = currentTranscript?.speaker || "";
-  const currentText = currentTranscript?.text || "";
-
-  // 타이머
-  useEffect(() => {
-    if (!isPaused && hasStarted) {
-      const timer = setInterval(() => {
-        setRecordingTime((prev) => prev + 1);
-      }, 1000);
-      return () => clearInterval(timer);
-    }
-  }, [isPaused, hasStarted]);
-
-  // WebSocket 상태 동기화
-  useEffect(() => {
-    if (wsStatus === 'streaming' && !hasStarted) {
-      setHasStarted(true);
-      setIsPaused(false);
-    }
-    if (wsStatus === 'error' && errorMessage) {
-      alert(errorMessage);
-      setIsPaused(true);
-    }
-  }, [wsStatus, errorMessage, hasStarted]);
-
-  const getSpeakerColor = (speakerNumber: number) => {
-    switch (speakerNumber) {
-      case 1:
-        return "#0088FF";
-      case 2:
-        return "#FF5F57";
-      case 3:
-        return "#FFD43B";
-      default:
-        return "#868E96";
-    }
-  };
-
+  /**
+   * 녹음을 종료하고 다음 단계(템플릿 선택)로 이동합니다.
+   *
+   * 1. 사용자 크레딧(분 단위)을 차감합니다.
+   * 2. 녹음 세션을 중지하고 오디오 Blob을 생성합니다.
+   * 3. 템플릿 선택 페이지로 이동하며 녹음 데이터(transcript, audioBlob, sessionId)를 전달합니다.
+   */
   const handleStopRecording = async () => {
-    // 녹음 시간 계산 및 차감 (초 단위 올림)
+    // 사용자 크레딧 차감
     const elapsedMinutes = Math.ceil(recordingTime / 60);
     if (elapsedMinutes > 0 && user) {
       dispatch(deductMinutes(elapsedMinutes));
     }
 
-    // 리소스 정리
-    if (analyserRef.current) {
-      analyserRef.current = null;
-    }
-    if (animationFrameRef.current) {
-      cancelAnimationFrame(animationFrameRef.current);
-      animationFrameRef.current = null;
-    }
+    // 세션 중지 및 페이지 이동
+    await stopSession((audioBlob) => {
+      const transcriptText = visibleTranscript
+        .map(item => `${item.speaker}: ${item.text}`)
+        .join('\n\n');
 
-    // Send control message to flush remaining audio if still streaming
-    if (wsStatus === 'streaming') {
-      sendControl('stop');
-    }
-    
-    // Stop WebSocket
-    stopWs();
-    setIsPaused(true);
-    setHasStarted(false);
-
-    // MediaRecorder 중지 및 오디오 파일 생성
-    let audioBlob: Blob | null = null;
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
-      await new Promise<void>((resolve) => {
-        mediaRecorderRef.current!.onstop = () => {
-          if (recordedChunksRef.current.length > 0) {
-            audioBlob = new Blob(recordedChunksRef.current, { type: 'audio/webm' });
-          }
-          resolve();
-        };
-        
-        mediaRecorderRef.current?.stop();
-      });
-    }
-
-    // 녹음된 텍스트를 템플릿 선택 페이지로 전달
-    const transcriptText = visibleTranscript
-      .map(item => `${item.speaker}: ${item.text}`)
-      .join('\\n\\n');
-
-    // Navigate after a short delay to ensure cleanup completes
-    setTimeout(() => {
-      navigate('/meeting/template-selection', {
-        state: {
-          transcript: visibleTranscript,
-          transcriptText,
-          sessionId: wsSessionId || undefined, // Keep as string (UUID from backend)
-          audioBlob: audioBlob || undefined, // Audio file for backend upload
-        },
-      });
-    }, 300);
+      setTimeout(() => {
+        navigate('/meeting/template-selection', {
+          state: {
+            transcript: visibleTranscript,
+            transcriptText,
+            sessionId: wsSessionId || undefined,
+            audioBlob: audioBlob || undefined,
+          },
+        });
+      }, 300);
+    });
   };
 
+  /**
+   * 터치 시작 지점을 기록합니다.
+   */
   const handleTouchStart = (e: React.TouchEvent) => {
     if (e.touches[0]) {
       touchStartX.current = e.touches[0].clientX;
     }
   };
 
+  /**
+   * 터치 이동 지점을 기록합니다.
+   */
   const handleTouchMove = (e: React.TouchEvent) => {
     if (e.touches[0]) {
       touchEndX.current = e.touches[0].clientX;
     }
   };
 
+  /**
+   * 터치 종료 시 제스처 방향을 판단하여 뷰를 전환합니다.
+   * - 왼쪽으로 스와이프: 전체 기록 보기 (transcript)
+   * - 오른쪽으로 스와이프: 화자 보기 (speaker)
+   */
   const handleTouchEnd = () => {
     if (touchStartX.current - touchEndX.current > 50) {
-      // 왼쪽로 스와이프 -> transcript view
       setCurrentView("transcript");
     }
-
     if (touchEndX.current - touchStartX.current > 50) {
-      // 오른쪽으로 스와이프 -> speaker view
       setCurrentView("speaker");
     }
   };
 
-  // 생/시정지 버튼 클릭 시 녹음 시작 표시 (WebSocket 사용)
+  /**
+   * 재생/일시정지 버튼 클릭 핸들러.
+   *
+   * - 시작 전: 녹음 시작 (startSession).
+   * - 녹음 중: 일시정지 (pauseSession).
+   * - 일시정지 중: 재개 (resumeSession).
+   */
   const handlePlayPause = async () => {
     if (!hasStarted) {
-      setHasStarted(true);
-      setIsPaused(false);
-      try {
-        await startWs();
-        
-        // AudioContext 설정 (파형 애니메이션용) - 별도 stream 필요
-        if (!audioContextRef.current) {
-          try {
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            streamRef.current = stream;
-            
-            // MediaRecorder 설정 (오디오 파일 캡처용)
-            try {
-              const mediaRecorder = new MediaRecorder(stream, {
-                mimeType: 'audio/webm;codecs=opus'
-              });
-              recordedChunksRef.current = [];
-              
-              mediaRecorder.ondataavailable = (event) => {
-                if (event.data.size > 0) {
-                  recordedChunksRef.current.push(event.data);
-                }
-              };
-              
-              mediaRecorderRef.current = mediaRecorder;
-              mediaRecorder.start();
-            } catch (recorderError) {
-              console.warn('MediaRecorder 설정 실패:', recorderError);
-            }
-            
-            const audioContext = new AudioContext();
-            audioContextRef.current = audioContext;
-            const source = audioContext.createMediaStreamSource(stream);
-            const analyser = audioContext.createAnalyser();
-            analyser.fftSize = 256;
-            analyserRef.current = analyser;
-            source.connect(analyser);
-          } catch (audioError) {
-            // 파형 애니메이션 실패는 무시 (WebSocket은 계속 작동)
-            console.warn('파형 애니메이션 설정 실패:', audioError);
-          }
-        }
-      } catch (error) {
-        await alert(errorMessage || '마이크 권한이 필요합니다. 브라우저 설정에서 마이크 권한을 허용해주세요.');
-        setHasStarted(false);
-        setIsPaused(true);
-        return;
-      }
+      // 처음 시작
+      await startSession();
     } else {
-      // 이미 시작된 경우 일시정지/재생
       if (isPaused) {
-        setIsPaused(false);
-        try {
-          await startWs();
-          // MediaRecorder 재개
-          if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'paused') {
-            mediaRecorderRef.current.resume();
-          }
-        } catch (error) {
-          await alert(errorMessage || '녹음을 재개할 수 없습니다.');
-        }
+        // 일시정지 상태 -> 재개
+        await resumeSession();
       } else {
-        setIsPaused(true);
-        stopWs();
-        // MediaRecorder 일시정지
-        if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
-          mediaRecorderRef.current.pause();
-        }
+        // 녹음 중 -> 일시정지
+        pauseSession();
       }
     }
   };
-
-  // 파형 애니메이션 useEffect (WebSocket stream에서 audioContext 가져오기)
-  useEffect(() => {
-    // WebSocket이 streaming 상태일 때만 파형 애니메이션 시작
-    if (wsStatus !== 'streaming' || !analyserRef.current || isPaused) {
-      if (animationFrameRef.current) {
-        cancelAnimationFrame(animationFrameRef.current);
-        animationFrameRef.current = null;
-      }
-      return;
-    }
-
-    const analyser = analyserRef.current;
-    if (!analyser) return;
-
-    const bufferLength = analyser.frequencyBinCount;
-    const dataArray = new Uint8Array(bufferLength);
-
-    const updateWaveform = () => {
-      if (!analyserRef.current || isPaused || wsStatus !== 'streaming') {
-        return;
-      }
-
-      analyserRef.current.getByteFrequencyData(dataArray);
-
-      // 50개의 막대로 샘플링
-      const newLevels: number[] = [];
-      const step = Math.floor(bufferLength / 50);
-
-      for (let i = 0; i < 50; i++) {
-        const index = i * step;
-        const value = (dataArray[index] ?? 0) / 255; // 0-1 사이 값으로 정규화
-        newLevels.push(value);
-      }
-
-      setAudioLevels(newLevels);
-      animationFrameRef.current = requestAnimationFrame(updateWaveform);
-    };
-
-    updateWaveform();
-
-    return () => {
-      if (animationFrameRef.current) {
-        cancelAnimationFrame(animationFrameRef.current);
-        animationFrameRef.current = null;
-      }
-    };
-  }, [isPaused, wsStatus]);
-
-  // 컴포넌트 언마운트 시 소스 정리
-  useEffect(() => {
-    return () => {
-      // WebSocket 정리
-      stopWs();
-      
-      // 리소스 정리
-      if (audioContextRef.current) {
-        audioContextRef.current.close();
-        audioContextRef.current = null;
-      }
-      if (animationFrameRef.current) {
-        cancelAnimationFrame(animationFrameRef.current);
-        animationFrameRef.current = null;
-      }
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach(track => track.stop());
-        streamRef.current = null;
-      }
-    };
-  }, [stopWs]);
 
   return (
     <div className="bg-[#f1f3f5] min-h-screen w-full relative overflow-x-hidden">
@@ -424,9 +198,7 @@ export default function RecordingPage() {
               type="button"
               onClick={() => setCurrentView("transcript")}
               className={`rounded-[50px] shrink-0 size-[8px] transition-opacity ${
-                currentView === "transcript"
-                  ? "bg-black"
-                  : "bg-black opacity-30"
+                currentView === "transcript" ? "bg-black" : "bg-black opacity-30"
               }`}
               aria-label="전체 기록 보기"
             />
@@ -441,14 +213,12 @@ export default function RecordingPage() {
           onTouchEnd={handleTouchEnd}
         >
           {!hasStarted ? (
-            /* 녹음 시작 전 안내 문구 */
             <div className="flex items-center justify-center min-h-full">
               <p className="font-['Pretendard:Medium',sans-serif] text-[16px] text-[#868E96] text-center">
                 실행버튼을 눌러 녹음을 시작해주세요
               </p>
             </div>
           ) : currentView === "speaker" ? (
-            /* Speaker Status View */
             <div className="flex flex-col items-center justify-center min-h-full">
               <div className="flex flex-col items-center justify-center text-center mb-[120px]">
                 {(currentSpeaker || partialText) ? (
@@ -459,13 +229,11 @@ export default function RecordingPage() {
                       </p>
                     )}
                     <div className="max-w-[370px]">
-                      {/* Final text (black, permanent) */}
                       {currentText && (
                         <p className="font-['Pretendard:Medium',sans-serif] leading-[1.2] not-italic text-[#111] text-[16px] text-center mb-2">
                           {currentText}
                         </p>
                       )}
-                      {/* Partial text (gray, italic, ephemeral) */}
                       {partialText && (
                         <p className="font-['Pretendard:Medium',sans-serif] leading-[1.2] italic text-[#868E96] text-[16px] text-center">
                           {partialText}
@@ -477,16 +245,12 @@ export default function RecordingPage() {
               </div>
             </div>
           ) : (
-            /* Transcript List View */
             <div className="flex flex-col gap-[12px] py-4 pb-20">
-              {/* Final Transcript (permanent, black) */}
               {visibleTranscript.map((item, index) => (
                 <div key={index} className="flex gap-[8px]">
                   <div
                     className="w-[4px] rounded-full flex-shrink-0 self-stretch"
-                    style={{
-                      backgroundColor: getSpeakerColor(item.speakerNumber),
-                    }}
+                    style={{ backgroundColor: getSpeakerColor(item.speakerNumber) }}
                   />
                   <div className="flex-1">
                     <p
@@ -512,7 +276,6 @@ export default function RecordingPage() {
                 </div>
               ))}
               
-              {/* Partial Transcript (ephemeral, gray, italic) */}
               {partialText && (
                 <div className="flex gap-[8px] mt-2">
                   <div
@@ -520,7 +283,10 @@ export default function RecordingPage() {
                     style={{ backgroundColor: '#868E96' }}
                   />
                   <div className="flex-1">
-                    <p className="font-['SF_Pro:Regular',sans-serif] font-normal text-[9px] leading-[1.2] tracking-[-0.08px] mb-[4px] text-[#868E96]" style={{ fontVariationSettings: "'wdth' 100" }}>
+                    <p 
+                      className="font-['SF_Pro:Regular',sans-serif] font-normal text-[9px] leading-[1.2] tracking-[-0.08px] mb-[4px] text-[#868E96]" 
+                      style={{ fontVariationSettings: "'wdth' 100" }}
+                    >
                       Unknown (임시)
                     </p>
                     <p className="font-['Pretendard:Regular',sans-serif] text-[14px] text-[#868E96] leading-[1.4] italic">
@@ -538,8 +304,8 @@ export default function RecordingPage() {
           {/* Waveform */}
           <div className="absolute h-[58px] left-1/2 top-[5px] translate-x-[-50%] w-full max-w-[402px] flex items-center justify-center gap-[2px] px-4">
             {audioLevels.map((level, index) => {
-              const minHeight = 4; // 최소 높이
-              const maxHeight = 58; // 최대 높이
+              const minHeight = 4;
+              const maxHeight = 58;
               const height = minHeight + level * (maxHeight - minHeight);
 
               return (
@@ -581,9 +347,9 @@ export default function RecordingPage() {
               type="button"
               onClick={handlePlayPause}
               className="absolute left-1/2 -translate-x-[calc(50%+10px)] flex items-center justify-center w-[130px] h-[52px] bg-white rounded-[1000px] shadow-[0px_0px_0px_1px_rgba(0,0,0,0.04),0px_2px_4px_0px_rgba(0,0,0,0.08)]"
-              aria-label={isPaused ? "재생" : "일시정지"}
+              aria-label={!hasStarted || isPaused ? "재생" : "일시정지"}
             >
-              {isPaused ? (
+              {!hasStarted || isPaused ? (
                 <Play className="w-6 h-6 text-[#0088FF] fill-[#0088FF]" />
               ) : (
                 <div className="relative shrink-0 size-[24px]">
@@ -599,6 +365,7 @@ export default function RecordingPage() {
                       stroke="#0088FF"
                       strokeLinecap="round"
                       strokeLinejoin="round"
+                      strokeWidth="2"
                       strokeWidth="2"
                     />
                     <path

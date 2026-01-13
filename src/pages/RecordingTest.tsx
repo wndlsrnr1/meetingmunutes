@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useSttStream } from "../hooks/useSttStream";
+import { useSttStream } from "./meeting/recording/audio";
 
 export default function RecordingTest(): JSX.Element {
   const endpoint: string = useMemo(

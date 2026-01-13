@@ -2,12 +2,16 @@ import { useMutation } from "@tanstack/react-query";
 import { convertSTT, STTResponse } from "../../api/modules/stt";
 
 /**
- * STT 변환 실행 mutation hook
+ * 업로드된 오디오 세션에 대해 STT 변환을 요청하는 React Query Mutation Hook입니다.
  *
- * 재시도 전략:
- * - 403/401 에러: 재시도 안 함 (권한 문제)
- * - Timeout 에러: 1회 재시도
- * - 기타 네트워크 에러: 1회 재시도
+ * 이 훅은 `convertSTT` API 함수를 래핑하며, 네트워크 오류 시 제한적인 재시도 로직을 포함합니다.
+ *
+ * Retry Strategy:
+ *   - 401/403 (인증/권한) 에러: 재시도하지 않음.
+ *   - 그 외 에러: 최대 1회 재시도 (2초 지연).
+ *
+ * Returns:
+ *   UseMutationResult 객체. `mutate` 함수는 sessionId(number)를 인자로 받습니다.
  */
 export const useSTTConvert = () => {
   return useMutation<STTResponse, Error, number>({

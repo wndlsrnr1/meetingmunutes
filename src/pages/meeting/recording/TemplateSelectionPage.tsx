@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { ChevronLeft, FileText, Loader2 } from "lucide-react";
 
@@ -12,6 +12,8 @@ import { alert } from "../../../utils/alertService";
 import { useUploadAudioFile } from "../../../hooks/audio/useAudioUpload";
 import { useSTTConvert } from "../../../hooks/stt/useSTTConvert";
 import { getSTTStatus } from "../../../api/modules/stt";
+import STTProcessMonitor, { type STTProcessState } from "../../../components/meeting/STTProcessMonitor";
+
 
 interface TranscriptItem {
   id: string;
@@ -22,6 +24,9 @@ interface TranscriptItem {
   endTime: number;
 }
 
+/**
+ * 녹음 완료 후 회의록 양식을 선택하고 회의록을 생성하는 페이지
+ */
 export default function TemplateSelectionPage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -31,275 +36,243 @@ export default function TemplateSelectionPage() {
     null
   );
   const [isGenerating, setIsGenerating] = useState(false);
+  
+  // 프로세스 모니터 상태 관리
+  const [processState, setProcessState] = useState<STTProcessState>({
+    currentStep: null,
+    upload: { status: 'waiting' },
+    convert: { status: 'waiting' },
+    polling: { status: 'waiting' },
+    minutes: { status: 'waiting' },
+  });
+  const [showProcessMonitor, setShowProcessMonitor] = useState(false);
+  const [uploadedSessionId, setUploadedSessionId] = useState<number | null>(null);
+  const hasUploadStartedRef = useRef(false);
+  const pollingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const pollingAttemptsRef = useRef(0);
+  const consecutive404CountRef = useRef(0);
 
   // 녹음 페이지에서 전달받은 데이터
-  const { transcriptText, sessionId, audioBlob } = (location.state as {
-    transcript: TranscriptItem[];
-    transcriptText: string;
-    sessionId?: string; // UUID from WebSocket
-    sttError?: string;
-    audioBlob?: Blob; // Recorded audio file
-  }) || {
-    transcript: [],
-    transcriptText: "",
-    sessionId: undefined,
-    sttError: undefined,
-    audioBlob: undefined,
+  const { transcriptText, sessionId, audioBlob } =
+    (location.state as {
+      transcript: TranscriptItem[];
+      transcriptText: string;
+      sessionId?: string;
+      sttError?: string;
+      audioBlob?: Blob;
+    }) || {
+      transcript: [],
+      transcriptText: "",
+      sessionId: undefined,
+      sttError: undefined,
+      audioBlob: undefined,
+    };
+
+  const { mutateAsync: uploadAudioFile } = useUploadAudioFile();
+  const { mutateAsync: sttConvert } = useSTTConvert();
+
+  const pollStatus = async (sessionId: number): Promise<void> => {
+    const maxAttempts = 120;
+    
+    const poll = async () => {
+      try {
+        pollingAttemptsRef.current++;
+
+        setProcessState((prev) => ({
+          ...prev,
+          polling: {
+            ...prev.polling,
+            status: "processing",
+            attempts: pollingAttemptsRef.current,
+            maxAttempts: 120,
+          },
+        }));
+
+        const statusResponse = await getSTTStatus(sessionId);
+
+        consecutive404CountRef.current = 0;
+
+        const isProcessing =
+          !statusResponse.body ||
+          ((!statusResponse.body.fullText ||
+            statusResponse.body.fullText.length === 0) &&
+            (!statusResponse.body.segments ||
+              statusResponse.body.segments.length === 0));
+
+        if (isProcessing) {
+          console.log(
+            `⏳ STT 처리 중... 5초 후 재시도 (${pollingAttemptsRef.current}/${maxAttempts})`
+          );
+          if (pollingAttemptsRef.current < maxAttempts) {
+            pollingTimeoutRef.current = setTimeout(poll, 5000);
+          } else {
+            setProcessState((prev) => ({
+              ...prev,
+              currentStep: null,
+              polling: {
+                ...prev.polling,
+                status: "error",
+              },
+              error: "STT 변환 시간이 초과되었습니다.",
+            }));
+            await alert("STT 변환 시간이 초과되었습니다.");
+          }
+          return;
+        }
+
+        setProcessState((prev) => ({
+          ...prev,
+          currentStep: null,
+          polling: {
+            ...prev.polling,
+            status: "success",
+            sttText: statusResponse.body?.fullText || "",
+          },
+        }));
+
+        // 모달 자동 닫기
+        setTimeout(() => {
+          setShowProcessMonitor(false);
+        }, 1000);
+      } catch (error: any) {
+        if (error?.response?.status === 404) {
+          consecutive404CountRef.current++;
+
+          if (consecutive404CountRef.current >= 5) {
+            setProcessState((prev) => ({
+              ...prev,
+              currentStep: null,
+              polling: {
+                ...prev.polling,
+                status: "error",
+              },
+              error: "세션을 찾을 수 없습니다.",
+            }));
+            return;
+          }
+
+          if (pollingAttemptsRef.current < maxAttempts) {
+            pollingTimeoutRef.current = setTimeout(poll, 5000);
+          }
+          return;
+        }
+
+        setProcessState((prev) => ({
+          ...prev,
+          currentStep: null,
+          polling: {
+            ...prev.polling,
+            status: "error",
+          },
+          error: error.message || "STT 변환 실패",
+        }));
+      }
+    };
+
+    poll();
   };
 
-  const { mutate: uploadAudioFile } = useUploadAudioFile();
-  const { mutate: sttConvert } = useSTTConvert();
-
-  // 🧪 TEST: Direct AI summarize call (bypassing backend)
-  const handleGenerateMeetingTest = async () => {
-    if (!selectedTemplateId) {
-      await alert("템플릿을 선택해주세요.");
-      return;
-    }
-
-    if (!transcriptText || transcriptText.trim().length === 0) {
-      await alert("녹음된 텍스트가 없습니다. 다시 녹음해주세요.");
-      return;
-    }
-
-    const selectedTemplate = templates.find((t) => t.id === selectedTemplateId);
-    if (!selectedTemplate) {
-      await alert("선택한 템플릿을 찾을 수 없습니다.");
-      return;
-    }
-
+  const startAutoUpload = async (audioFile: File): Promise<void> => {
     try {
-      setIsGenerating(true);
-
-      console.log("🧪 TEST: Calling AI summarize directly");
-      console.log("  - Transcript length:", transcriptText.length);
-
-      // Call AI summarize endpoint directly
-      const aiRequest = {
-        language: "ko",
-        summary_model: "qwen2.5:7b",
-        system_prompt:
-          "You are a meeting analysis assistant. Return ONLY valid JSON matching this schema: " +
-          '{"title": string, "summary": string, "decisions": array, "action_items": array}',
-        transcript: transcriptText,
-        user_prompt:
-          "Extract the following from this Korean meeting transcript:\n" +
-          "1. Meeting title (short, descriptive)\n" +
-          "2. Summary of key discussion points\n" +
-          "3. Decisions made\n" +
-          "4. Action items with assignees and deadlines",
-      };
-
-      console.log("📤 Calling AI:", {
-        endpoint: "https://dev.weble.or.kr/ai/api/v1/summarize",
-        transcriptLength: transcriptText.length,
-        model: aiRequest.summary_model,
+      const uploadResult = await uploadAudioFile({
+        file: audioFile,
+        sessionId: undefined,
       });
 
-      const response = await fetch(
-        "https://dev.weble.or.kr/ai/api/v1/summarize",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(aiRequest),
-        }
-      );
+      const sessionId = uploadResult.body?.session?.id;
 
-      if (!response.ok) {
-        throw new Error(`AI API error: ${response.status}`);
-      }
-
-      const aiResult = await response.json();
-      console.log("✅ AI Response:", aiResult);
-      console.log("📋 Summary:", aiResult.summaries);
-
-      // Now save to backend
       if (!sessionId) {
-        await alert(
-          "🧪 AI 테스트 성공!\n\n" +
-            "하지만 세션 ID가 없어 백엔드에 저장할 수 없습니다.\n" +
-            `제목: ${aiResult.summaries?.title || "N/A"}\n` +
-            `처리 시간: ${aiResult.metadata?.processing_time?.toFixed(2)}초`
-        );
+        setProcessState((prev) => ({
+          ...prev,
+          currentStep: null,
+          upload: { ...prev.upload, status: "error" },
+          error: "세션 ID를 찾을 수 없습니다.",
+        }));
+        alert("세션 ID를 찾을 수 없습니다.");
         return;
       }
 
-      console.log("💾 Saving to backend...");
+      setUploadedSessionId(sessionId);
+      setUploadedSessionId(sessionId);
 
-      const meetingStartTime = new Date().toISOString();
-      const templateIdNumber = parseInt(selectedTemplate.id, 10);
+      setProcessState((prev) => ({
+        ...prev,
+        currentStep: "convert",
+        upload: {
+          ...prev.upload,
+          status: "success",
+          sessionId: sessionId,
+          fileId: uploadResult.body?.file?.id,
+        },
+        convert: {
+          status: "processing",
+          message: "STT 변환 요청 중...",
+        },
+      }));
 
-      const request: CreateMinutesRequest = {
-        sessionId: sessionId,
-        templateId: templateIdNumber,
-        meetingStartTime: meetingStartTime,
-        transcriptText: transcriptText || "",
-      };
+      await sttConvert(sessionId);
+      setProcessState((prev) => ({
+        ...prev,
+        currentStep: "polling",
+        convert: {
+          status: "success",
+          message: "STT 변환이 시작되었습니다",
+        },
+        polling: {
+          status: "processing",
+          attempts: 0,
+          maxAttempts: 40,
+        },
+      }));
 
-      const minutesResponse = await createMinutes(request);
-      let minutesId = minutesResponse.body?.id;
+      pollingAttemptsRef.current = 0;
+      consecutive404CountRef.current = 0;
 
-      if (!minutesId) {
-        const minutesList = await getMinutesList();
-        const latestMinutes = minutesList.results.find(
-          (m) => m.sessionId === sessionId
-        );
-        if (latestMinutes) {
-          minutesId = latestMinutes.id;
-        }
-      }
-
-      if (!minutesId) {
-        throw new Error("생성된 회의록을 찾을 수 없습니다.");
-      }
-
-      await alert(
-        "✅ 테스트 완료!\n\n" +
-          "AI 요약 생성 및 백엔드 저장 성공!\n" +
-          `제목: ${aiResult.summaries?.title || "N/A"}\n` +
-          `처리 시간: ${aiResult.metadata?.processing_time?.toFixed(2)}초`
-      );
-
-      navigate(`/meeting/detail/${minutesId}`, { replace: true });
+      pollStatus(sessionId);
     } catch (error: any) {
-      console.error("❌ AI Test failed:", error);
-      await alert(`AI 요약 생성 실패:\n${error.message}`);
-    } finally {
-      setIsGenerating(false);
+      setProcessState((prev) => ({
+        ...prev,
+        currentStep: null,
+        upload: { ...prev.upload, status: "error" },
+        convert: { ...prev.convert, status: "error" },
+        error: error.message || "업로드 또는 변환 실패",
+      }));
     }
   };
 
-  // 📤 Upload audio to backend (same flow as file upload)
-  const handleUploadAudio = async () => {
-    if (!selectedTemplateId) {
-      await alert("템플릿을 선택해주세요.");
-      return;
-    }
-
-    if (!audioBlob) {
-      await alert("녹음된 오디오 파일이 없습니다. 다시 녹음해주세요.");
-      return;
-    }
-
-    const selectedTemplate = templates.find((t) => t.id === selectedTemplateId);
-    if (!selectedTemplate) {
-      await alert("선택한 템플릿을 찾을 수 없습니다.");
-      return;
-    }
-
-    try {
-      setIsGenerating(true);
-
-      const templateIdNumber = parseInt(selectedTemplate.id, 10);
-      if (isNaN(templateIdNumber)) {
-        throw new Error(
-          `템플릿 ID가 올바르지 않습니다: ${selectedTemplate.id}`
-        );
-      }
-
-      // Convert Blob to File
+  useEffect(() => {
+    if (audioBlob && !hasUploadStartedRef.current) {
+      hasUploadStartedRef.current = true;
+      
+      // Blob을 File 객체로 변환
       const audioFile = new File([audioBlob], `recording-${Date.now()}.webm`, {
         type: "audio/webm",
       });
 
-      // 1단계: Upload audio file
-      uploadAudioFile(
-        { file: audioFile, sessionId: undefined },
-        {
-          onSuccess: async (uploadResponse) => {
-            const backendSessionId = uploadResponse.body?.session?.id;
+      // 프로세스 모니터 표시 및 초기 상태 설정
+      setShowProcessMonitor(true);
+      setProcessState({
+        currentStep: 'upload',
+        upload: {
+          status: 'processing',
+          fileName: audioFile.name,
+          fileSize: audioFile.size,
+        },
+        convert: { status: 'waiting' },
+        polling: { status: 'waiting' },
+        minutes: { status: 'waiting' },
+      });
 
-            if (!backendSessionId) {
-              throw new Error("세션 ID를 받지 못했습니다.");
-            }
-
-            // 2단계: Start STT conversion
-            sttConvert(backendSessionId, {
-              onSuccess: async () => {
-                // 3단계: Poll STT status
-                const maxAttempts = 120;
-                let attempts = 0;
-
-                const pollStatus = async (): Promise<void> => {
-                  try {
-                    attempts++;
-
-                    if (attempts > maxAttempts) {
-                      throw new Error("STT 변환 시간이 초과되었습니다.");
-                    }
-
-                    const statusResponse = await getSTTStatus(backendSessionId);
-
-                    if (statusResponse.body?.fullText) {
-                      // STT 완료 - Create minutes
-                      const meetingStartTime = new Date().toISOString();
-                      const request: CreateMinutesRequest = {
-                        sessionId: String(backendSessionId), // Backend returns number, convert to string
-                        templateId: templateIdNumber,
-                        meetingStartTime: meetingStartTime,
-                      };
-
-                      const minutesResponse = await createMinutes(request);
-                      let minutesId = minutesResponse.body?.id;
-
-                      if (!minutesId) {
-                        const minutesList = await getMinutesList();
-                        const latestMinutes = minutesList.results.find(
-                          (m) => m.sessionId === String(backendSessionId)
-                        );
-                        if (latestMinutes) {
-                          minutesId = latestMinutes.id;
-                        }
-                      }
-
-                      if (!minutesId) {
-                        throw new Error("생성된 회의록을 찾을 수 없습니다.");
-                      }
-
-                      await alert("회의록이 성공적으로 생성되었습니다.");
-                      navigate(`/meeting/detail/${minutesId}`, {
-                        replace: true,
-                      });
-                    } else {
-                      // Still processing - poll again
-                      setTimeout(pollStatus, 5000);
-                    }
-                  } catch (error: any) {
-                    console.error("❌ STT 폴링 실패:", error);
-                    await alert(`STT 변환 실패:\n${error.message}`);
-                    setIsGenerating(false);
-                  }
-                };
-
-                // Start polling after 10 seconds
-                setTimeout(pollStatus, 10000);
-              },
-              onError: async (error: any) => {
-                console.error("❌ STT 변환 시작 실패:", error);
-                await alert(
-                  `STT 변환 시작 실패:\n${error.message || "알 수 없는 오류"}`
-                );
-                setIsGenerating(false);
-              },
-            });
-          },
-          onError: async (error: any) => {
-            console.error("❌ 오디오 업로드 실패:", error);
-            await alert(
-              `오디오 업로드 실패:\n${error.message || "알 수 없는 오류"}`
-            );
-            setIsGenerating(false);
-          },
-        }
-      );
-    } catch (error: any) {
-      console.error("❌ 오디오 업로드 준비 실패:", error);
-      await alert(`오류:\n${error.message}`);
-      setIsGenerating(false);
+      // 업로드 시작
+      startAutoUpload(audioFile);
     }
-  };
+
+    return () => {
+      if (pollingTimeoutRef.current) {
+        clearTimeout(pollingTimeoutRef.current);
+      }
+    };
+  }, [audioBlob]);
 
   const handleGenerateMeeting = async () => {
     if (!selectedTemplateId) {
@@ -307,13 +280,18 @@ export default function TemplateSelectionPage() {
       return;
     }
 
+    // 업로드에서 얻은 sessionId 우선 사용, 없으면 WebSocket sessionId 사용
+    const finalSessionId = uploadedSessionId 
+      ? String(uploadedSessionId) 
+      : sessionId;
+
     // Validate sessionId - Required by backend
-    if (!sessionId) {
+    if (!finalSessionId) {
       await alert(
         "세션 ID가 없습니다.\n\n" +
-          "실시간 녹음 중 WebSocket 연결에서 세션 ID를 받지 못했습니다.\n" +
-          "녹음을 다시 시작해주세요.\n\n" +
-          "문제가 계속되면 관리자에게 문의해주세요."
+        "실시간 녹음 중 WebSocket 연결에서 세션 ID를 받지 못했고, 오디오 업로드도 완료되지 않았습니다.\n" +
+        "녹음을 다시 시작해주세요.\n\n" +
+        "문제가 계속되면 관리자에게 문의해주세요."
       );
       navigate("/recording", { replace: true });
       return;
@@ -332,105 +310,59 @@ export default function TemplateSelectionPage() {
       const templateIdNumber = parseInt(selectedTemplate.id, 10);
 
       if (isNaN(templateIdNumber)) {
-        throw new Error(
-          `템플릿 ID가 올바르지 않습니다: ${selectedTemplate.id}`
-        );
+        throw new Error("템플릿 ID가 올바르지 않습니다.");
       }
 
       const request: CreateMinutesRequest = {
-        sessionId: sessionId,
+        sessionId: finalSessionId,
         templateId: templateIdNumber,
         meetingStartTime: meetingStartTime,
-        transcriptText: transcriptText || "", // Send transcript from AI Model WebSocket
+        transcriptText: transcriptText || '',
       };
 
-      console.log("📤 Sending to backend:", {
-        sessionId,
-        templateId: templateIdNumber,
-        hasTranscript: !!transcriptText,
-        transcriptLength: transcriptText?.length || 0,
-      });
-
       const minutesResponse = await createMinutes(request);
-
       let minutesId = minutesResponse.body?.id;
 
       if (!minutesId) {
-        // Fallback: Query minutes list to find the created minutes
-        try {
-          const minutesList = await getMinutesList();
-          const latestMinutes = minutesList.results.find(
-            (m) => m.sessionId === sessionId
-          );
-
-          if (latestMinutes) {
-            minutesId = latestMinutes.id;
-          } else {
-            throw new Error("생성된 회의록을 찾을 수 없습니다.");
-          }
-        } catch (fallbackError) {
-          throw new Error(
-            "회의록이 생성되었지만 ID를 받지 못했습니다. 잠시 후 대시보드에서 확인해주세요."
-          );
+        const minutesList = await getMinutesList();
+        const latestMinutes = minutesList.results.find(
+          (m) => m.sessionId === finalSessionId
+        );
+        if (latestMinutes) {
+          minutesId = latestMinutes.id;
         }
       }
 
-      // Store template logo in localStorage
+      if (!minutesId) {
+        throw new Error("회의록 생성에 실패했습니다.");
+      }
+
       if (selectedTemplate.logoFileUrl || selectedTemplate.logoUrl) {
         const templateId = selectedTemplate.id;
         const logoUrl =
           selectedTemplate.logoFileUrl || selectedTemplate.logoUrl;
 
-        // 템플릿 로고 저장
         const templateStorageKey = `template-logo-${templateId}`;
         try {
-          // 이미 base64 데이터면 그대로 저장, 니 URL만 저장 (나중에 fetch 시도 가능)
           if (logoUrl?.startsWith("data:")) {
             localStorage.setItem(templateStorageKey, logoUrl);
-            console.log(
-              `💾 템플릿 로고 localStorage에 저장: ${templateStorageKey}`
-            );
-          } else {
-            console.log(`ℹ️ 로고 URL만 저장: ${logoUrl}`);
           }
         } catch (error) {
-          console.warn("⚠️ localStorage 저장 실패:", error);
+          // localStorage 저장 실패는 무시
         }
       }
 
-      try {
-        await alert("회의록이 성공적으로 생성되었습니다.");
-
-        // 생성된 회의록 상세 페이지로 이동 (올바른 경로 사용)
-        navigate(`/meeting/detail/${minutesId}`, {
-          replace: true,
-        });
-      } catch (navError) {
-        console.error("❌ 네비게이션 오류:", navError);
-        // 네비게이션 실패해도 에러로 처리하지 않음 (이미 성공했으므로)
-        navigate(`/meeting/detail/${minutesId}`, {
-          replace: true,
-        });
-      }
+      navigate(`/meeting/detail/${minutesId}`, {
+        replace: true,
+      });
     } catch (error: any) {
-      console.error("❌ 회의록 생성 실패");
-      console.error("  - error 객체:", error);
-
-      // 201 응답이지만 body가 null인 경우 특별 처리
       if (error?.response?.status === 201) {
-        console.warn("⚠️ 201 Created 응답이지만 에러로 처리됨");
-        console.warn("  - 응답 데이터:", error?.response?.data);
-
-        // Location 헤더에서 ID 추출 시도
-        const locationHeader =
-          error?.response?.headers?.["location"] ||
-          error?.response?.headers?.["Location"];
+        const locationHeader = error?.response?.headers?.["location"] || 
+                              error?.response?.headers?.["Location"];
         if (locationHeader) {
           const idMatch = locationHeader.match(/\/(\d+)$/);
           if (idMatch) {
             const extractedId = idMatch[1];
-            console.log("✅ Location 헤더에서 ID 추출 성공:", extractedId);
-            await alert("회의록이 생성되었습니다. AI 요약 생성 중입니다...");
             navigate(`/meeting/detail/${extractedId}`, {
               replace: true,
             });
@@ -476,10 +408,35 @@ export default function TemplateSelectionPage() {
           <div className="w-6"></div>
         </div>
 
-        {/* AI 생성 중 오버레이 */}
-        {isGenerating && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
-            <div className="bg-white rounded-2xl p-8 max-w-sm mx-4 text-center">
+        {/* 프로세스 모니터 모달 */}
+        <STTProcessMonitor
+          processState={processState}
+          isVisible={showProcessMonitor}
+          onClose={() => {
+            // 폴링 완료 후에만 닫기 허용
+            if (processState.polling.status === 'success' || processState.currentStep === null) {
+              setShowProcessMonitor(false);
+            }
+          }}
+        />
+
+        {/* AI 생성 중 모달 */}
+        {isGenerating && !showProcessMonitor && (
+          <div 
+            className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+            onMouseDown={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+          >
+            <div 
+              className="bg-white rounded-2xl p-8 max-w-sm mx-4 text-center"
+              onClick={(e) => e.stopPropagation()}
+            >
               <div className="mb-4 flex justify-center">
                 <Loader2 className="w-16 h-16 text-[#0088FF] animate-spin" />
               </div>
@@ -689,69 +646,30 @@ export default function TemplateSelectionPage() {
               </div>
 
               {/* Bottom Action Buttons */}
-              <div className="mt-4 pt-4 border-t border-gray-200 space-y-2">
-                {/* 📤 Upload Audio Button - Same flow as file upload */}
-                {audioBlob && (
-                  <button
-                    onClick={handleUploadAudio}
-                    disabled={!selectedTemplateId || isGenerating}
-                    className={`w-full py-4 rounded-lg font-semibold text-white flex items-center justify-center gap-2 transition-colors ${
-                      selectedTemplateId && !isGenerating
-                        ? "bg-[#0088FF] hover:bg-[#0077DD]"
-                        : "bg-gray-300 cursor-not-allowed"
-                    }`}
-                  >
-                    {isGenerating ? (
-                      <>
-                        <Loader2 className="w-5 h-5 animate-spin" />
-                        오디오 업로드 및 처리 중...
-                      </>
-                    ) : (
-                      <>📤 오디오 업로드 (백엔드 STT)</>
-                    )}
-                  </button>
-                )}
-
-                {/* 🧪 TEST BUTTON - Direct AI call */}
-                <button
-                  onClick={handleGenerateMeetingTest}
-                  disabled={!selectedTemplateId || isGenerating}
-                  className={`w-full py-3 rounded-lg font-semibold text-white flex items-center justify-center gap-2 transition-colors ${
-                    selectedTemplateId && !isGenerating
-                      ? "bg-[#0088FF] hover:bg-[#0077DD]"
-                      : "bg-gray-300 cursor-not-allowed"
-                  }`}
-                >
-                  {isGenerating ? (
-                    <>
-                      <Loader2 className="w-5 h-5 animate-spin" />
-                      AI 테스트 중...
-                    </>
-                  ) : (
-                    <>🧪 AI 직접 호출 테스트</>
+              {!showProcessMonitor && (
+                <div className="mt-4 pt-4 border-t border-gray-200">
+                  {sessionId && (
+                    <button
+                      onClick={handleGenerateMeeting}
+                      disabled={!selectedTemplateId || isGenerating}
+                      className={`w-full py-4 rounded-lg font-semibold text-white flex items-center justify-center gap-2 transition-colors ${
+                        selectedTemplateId && !isGenerating
+                          ? "bg-[#0088FF] hover:bg-[#0077DD]"
+                          : "bg-gray-300 cursor-not-allowed"
+                      }`}
+                    >
+                      {isGenerating ? (
+                        <>
+                          <Loader2 className="w-5 h-5 animate-spin" />
+                          AI 회의록 생성 중...
+                        </>
+                      ) : (
+                        <>AI 회의록 생성</>
+                      )}
+                    </button>
                   )}
-                </button>
-
-                {/* Original button - Uses WebSocket transcript */}
-                <button
-                  onClick={handleGenerateMeeting}
-                  disabled={!selectedTemplateId || isGenerating}
-                  className={`w-full py-4 rounded-lg font-semibold text-white flex items-center justify-center gap-2 transition-colors ${
-                    selectedTemplateId && !isGenerating
-                      ? "bg-[#0088FF] hover:bg-[#0077DD]"
-                      : "bg-gray-300 cursor-not-allowed"
-                  }`}
-                >
-                  {isGenerating ? (
-                    <>
-                      <Loader2 className="w-5 h-5 animate-spin" />
-                      AI 회록 생성 중...
-                    </>
-                  ) : (
-                    <>AI 회의록 생성 (WebSocket)</>
-                  )}
-                </button>
-              </div>
+                </div>
+              )}
             </>
           )}
         </div>
