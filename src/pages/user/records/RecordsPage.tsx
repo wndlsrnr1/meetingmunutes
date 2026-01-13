@@ -29,7 +29,6 @@ import DownloadFormatModal from "../../../components/meeting/DownloadFormatModal
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
 
-
 // File download helper function
 const downloadBlob = (blob: Blob, filename: string) => {
   const url = URL.createObjectURL(blob);
@@ -85,8 +84,6 @@ export default function RecordsPage() {
       alert("회의록 수정에 실패했습니다.");
     },
   });
-
-
 
   // 회의록 삭제
   const deleteMutation = useMutation({
@@ -815,6 +812,7 @@ export default function RecordsPage() {
                 meetingOverview: selectedMinutesDetail.meetingOverview,
                 decisions: selectedMinutesDetail.decisions,
                 schedules: selectedMinutesDetail.schedules,
+                participants: selectedMinutesDetail.participants,
               }
             : undefined
         }

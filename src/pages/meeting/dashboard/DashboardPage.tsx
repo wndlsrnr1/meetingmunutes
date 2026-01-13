@@ -20,21 +20,27 @@ import { useLogout } from "../../../hooks/auth/useLogout";
 import { useUploadAudioFile } from "../../../hooks/audio/useAudioUpload";
 import { useSTTConvert } from "../../../hooks/stt/useSTTConvert";
 import { getSTTStatus } from "../../../api/modules/stt";
-import { useAppSelector } from "../../../store/hooks";
+import { useAppSelector, useAppDispatch } from "../../../store/hooks";
+import { useWallet } from "../../../hooks/wallet/useWallet";
 import { Template } from "../../../api/modules/templates";
 import { alert, confirm } from "../../../utils/alertService";
+import { deductMinutes } from "../../../store/slices/userSlice";
 
 import svgPaths from "../../../imports/svg-tmpp8oqopu";
 
 export default function DashboardPage() {
   const navigate = useNavigate();
+  const dispatch = useAppDispatch();
   const user = useAppSelector((state) => state.user.currentUser);
+
+  // 백엔드 지갑 API 호출
+  const { data: wallet, isLoading: isLoadingWallet } = useWallet();
+
   const { data: templates = [], isLoading, isError, error } = useTemplates();
   // useMeetings()는 DashboardPage에서 사용하지 않으므로 제거
 
   const { mutate: logout } = useLogout();
-  const { mutate: uploadAudioFile} =
-    useUploadAudioFile();
+  const { mutate: uploadAudioFile } = useUploadAudioFile();
   const { mutate: sttConvert } = useSTTConvert();
   const [selectedTemplate, setSelectedTemplate] = useState<Template | null>(
     null
@@ -47,7 +53,7 @@ export default function DashboardPage() {
   const [sttPollingStartTime, setSttPollingStartTime] = useState<number>(0);
   const [cancelPolling, setCancelPolling] = useState(false);
 
-  // STT 프로세스 모��터링 상태
+  // STT 프로세스 모니터링 상태
   const [processState, setProcessState] = useState<STTProcessState>({
     currentStep: null,
     upload: { status: "waiting" },
@@ -64,42 +70,38 @@ export default function DashboardPage() {
 
   // 디버깅: user 정보 확인
   console.log("DashboardPage - user:", user);
-  console.log("DashboardPage - totalMinutes:", user?.totalMinutes);
+  console.log("DashboardPage - wallet:", wallet);
 
-  // 남은 이용시간 계산 (totalMinutes 기준)
-  const totalMinutes = user?.totalMinutes || 0;
-  const remainingHours = Math.floor(totalMinutes / 60);
-  const remainingMinutes = totalMinutes % 60;
+  // 남은 이용시간 계산 (백엔드 wallet API 우선 사용)
+  const creditBalance = wallet?.creditBalance ?? user?.totalMinutes ?? 0;
+  const remainingHours = Math.floor(creditBalance / 60);
+  const remainingMinutes = creditBalance % 60;
 
   const usedPercentage = 45;
 
+  // 스토리지 활성화 여부 (만료일이 있고 현재 시간보다 미래면 활성화)
+  const isStorageActive = wallet?.storageExpiresAt
+    ? new Date(wallet.storageExpiresAt) > new Date()
+    : false;
 
-
- 
-
-  // 녹음/의 시작 전 시간 체크 함수
-  // const checkRemainingTime = (): boolean => {
-  //   if (totalMinutes === 0) {
-  //     alert("크레딧을 충전해주세요.");
-  //     return false;
-  //   }
-  //   return true;
-  // };
-
-  // // 녹음 시작 핸들러
-  // const handleStartRecording = () => {
-  //   if (!checkRemainingTime()) {
-  //     return;
-  //   }
-  //   navigate("/recording");
-  // };
+  // 녹음/회의 시작 전 크레딧 체크 함수
+  const checkRemainingTime = (): boolean => {
+    if (creditBalance === 0) {
+      alert("크레딧을 충전해주세요.");
+      return false;
+    }
+    return true;
+  };
 
   // 새 회의 생성 핸들러
   const handleNewMeeting = () => {
+    if (!checkRemainingTime()) {
+      return;
+    }
     navigate("/recording");
   };
 
-  // 기 템플릿 선택
+  // 기본 템플릿 선택
   useEffect(() => {
     const defaultTemplate =
       templates.find((t) => t.isDefault) || templates[0] || null;
@@ -110,8 +112,6 @@ export default function DashboardPage() {
 
   // 회의록 데이터 - DashboardPage에서는 표시하지 않음 (RecordsPage에서만 표시)
   const recentMeetings: any[] = [];
-
-
 
   if (isLoading && !templates.length) {
     return (
@@ -195,7 +195,7 @@ export default function DashboardPage() {
                   남은 이용시간
                 </p>
                 <p className="font-['SF_Pro:Regular',sans-serif] text-[11px] text-[#868e96] leading-[1.2]">
-                  최초 회원가입 시 3 무료 제공
+                  최초 회원가입 시 3시간 무료 제공
                 </p>
               </div>
               <p
@@ -274,6 +274,11 @@ export default function DashboardPage() {
               <button
                 type="button"
                 onClick={() => {
+                  // 크레딧 체크
+                  if (!checkRemainingTime()) {
+                    return;
+                  }
+
                   // File upload functionality
                   const fileInput = document.createElement("input");
                   fileInput.type = "file";
@@ -383,6 +388,20 @@ export default function DashboardPage() {
                               return;
                             }
 
+                            // 오디오 파일 길이에 따른 크레딧 차감
+                            const durationSec =
+                              uploadResponse.body?.file?.durationSec;
+                            if (durationSec && durationSec > 0) {
+                              // 초 단위를 올림하여 분으로 변환 (1초라도 있으면 1분으로 계산)
+                              const durationMinutes = Math.ceil(
+                                durationSec / 60
+                              );
+                              console.log(
+                                `💳 크레딧 차감: ${durationSec}초 → ${durationMinutes}분`
+                              );
+                              dispatch(deductMinutes(durationMinutes));
+                            }
+
                             // 1단계 성공 상태 업데이트
                             setProcessState((prev) => ({
                               ...prev,
@@ -401,7 +420,7 @@ export default function DashboardPage() {
 
                             // 2단계: STT 변환 시작 (POST /stt/sessions/{sessionId}/convert)
                             console.log(
-                              "�� 2단계 시작: STT 변환 요청 - sessionId:",
+                              "🚀 2단계 시작: STT 변환 요청 - sessionId:",
                               sessionId
                             );
                             console.log("📋 sessionId 확인:");
@@ -423,7 +442,6 @@ export default function DashboardPage() {
                                   "📦 변환 응답:",
                                   JSON.stringify(convertResponse, null, 2)
                                 );
-                                
 
                                 // 2단계 성공 상태 업데이트
                                 setProcessState((prev) => ({
@@ -658,7 +676,7 @@ export default function DashboardPage() {
                                       error
                                     );
 
-                                    ("회의록 자동 생성에 실패했습니다. ��동으로 생성해주세요.");
+                                    ("회의록 자동 생성에 실패했습니다. 수동으로 생성해주세요.");
 
                                     // DELETE_ABOVE
                                     console.error(
@@ -934,9 +952,8 @@ export default function DashboardPage() {
                                     }));
 
                                     // 폴링 시작 (기존 onSuccess의 폴링 로직과 동일)
-                                 
+
                                     console.log("🔄 3단계 시작: STT 상태 폴링");
-                                   
 
                                     const maxAttempts = 120; // 최대 10분 (120회 × 5초 = 600초)
                                     let attempts = 0;
@@ -979,7 +996,7 @@ export default function DashboardPage() {
 
                                         console.log("");
                                         console.log("📦 STT 상태 응답:");
-                                      
+
                                         console.log(
                                           "  - body 존재:",
                                           !!statusResponse.body
@@ -1006,8 +1023,6 @@ export default function DashboardPage() {
                                             (!statusResponse.body.segments ||
                                               statusResponse.body.segments
                                                 .length === 0));
-
-                                     
 
                                         if (isProcessing) {
                                           console.log(
@@ -1461,14 +1476,13 @@ export default function DashboardPage() {
               <button
                 type="button"
                 onClick={() => {
-                  // TODO: 테스트용으로 스토리지 활성화 체크 비활성화
-                  // if (!isStorageActive) {
-                  //   setShowStorageAlert(true);
-                  //   setIsMenuFabOpen(false);
-                  // } else {
-                  navigate("/storage");
-                  setIsMenuFabOpen(false);
-                  // }
+                  if (!isStorageActive) {
+                    setShowStorageAlert(true);
+                    setIsMenuFabOpen(false);
+                  } else {
+                    navigate("/storage");
+                    setIsMenuFabOpen(false);
+                  }
                 }}
                 className="flex items-center gap-[15px] hover:opacity-70 transition-opacity"
               >
@@ -1591,7 +1605,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* 데이터 보관 활성화 알 모달 */}
+      {/* 데이터 보관 활성화 알림 모달 */}
       {showStorageAlert && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[100] px-4">
           <div className="bg-white rounded-[14px] w-full max-w-[270px] overflow-hidden">
@@ -1605,7 +1619,7 @@ export default function DashboardPage() {
             {/* 메시지 */}
             <div className="px-4 pb-5 text-center">
               <p className="font-['SF_Pro:Regular',sans-serif] text-[13px] text-[#111] leading-[16px]">
-                크레딧을 충전해주세요
+                데이터 보관 플랜 구매해주세요
               </p>
             </div>
 
