@@ -350,7 +350,6 @@ export default function TemplateSelectionPage() {
         }
       }
 
-      await alert("회의록이 성공적으로 생성되었습니다.");
       navigate(`/meeting/detail/${minutesId}`, {
         replace: true,
       });
@@ -362,7 +361,6 @@ export default function TemplateSelectionPage() {
           const idMatch = locationHeader.match(/\/(\d+)$/);
           if (idMatch) {
             const extractedId = idMatch[1];
-            await alert("회의록이 생성되었습니다. AI 요약 생성 중입니다...");
             navigate(`/meeting/detail/${extractedId}`, {
               replace: true,
             });
@@ -420,10 +418,23 @@ export default function TemplateSelectionPage() {
           }}
         />
 
-        {/* AI 생성 중 오버레이 */}
+        {/* AI 생성 중 모달 */}
         {isGenerating && !showProcessMonitor && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
-            <div className="bg-white rounded-2xl p-8 max-w-sm mx-4 text-center">
+          <div 
+            className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center"
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+            onMouseDown={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+          >
+            <div 
+              className="bg-white rounded-2xl p-8 max-w-sm mx-4 text-center"
+              onClick={(e) => e.stopPropagation()}
+            >
               <div className="mb-4 flex justify-center">
                 <Loader2 className="w-16 h-16 text-[#0088FF] animate-spin" />
               </div>
