@@ -235,11 +235,8 @@ export default function CalendarPage() {
       ? eventTime.split(":").map(Number)
       : [0, 0];
 
-    // 로컬 시간으로 Date 객체 생성
-    const dateObj = new Date(year, month - 1, day, hour, minute, 0);
-
-    // ISO 8601 형식으로 변환 (UTC)
-    const isoString = dateObj.toISOString();
+    // 로컬 시간 문자열 생성 (Backend가 UTC가 아닌 로컬 시간을 기대하거나, Z를 무시하는 동작 대응)
+    const isoString = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00`;
 
     console.log("=== 일정 저장 시도 ===");
     console.log("입력값:", {
@@ -248,9 +245,8 @@ export default function CalendarPage() {
       eventTime,
       eventContent: eventContent || "(비어있음)",
     });
-    console.log("파싱된 값:", { year, month, day, hour, minute });
-    console.log("Date 객체 (로컬):", dateObj.toString());
-    console.log("ISO String (UTC):", isoString);
+    console.log("파싱된 값 (로컬):", { year, month, day, hour, minute });
+    console.log("전송할 Date String (Local ISO):", isoString);
 
     if (editingEvent) {
       // 수정 - 모든 필드 명시적으로 포함
