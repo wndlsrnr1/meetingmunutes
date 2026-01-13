@@ -9,7 +9,7 @@ interface ApiResponse<T> {
 }
 
 // 상품 타입 (리소스 타입)
-export type ResourceType = "CREDIT" | "STORAGE";
+export type ResourceType = "CREDIT" | "STORAGE" | "STORAGE_BYTE";
 
 // 상품 정보
 export interface Product {

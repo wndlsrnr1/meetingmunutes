@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { LogOut } from "lucide-react";
 import { useAppSelector } from "../../../store/hooks";
@@ -20,15 +20,16 @@ export default function CreditPurchasePage() {
   const user = useAppSelector((state) => state.user.currentUser);
 
   // 백엔드 지갑 API 호출
-  const { data: wallet, isLoading: isLoadingWallet } = useWallet();
+  const { data: wallet } = useWallet();
 
-  const [selectedAmount, setSelectedAmount] = useState<number | null>(10); // 10시간 기본 선택
-  const [selectedStorage, setSelectedStorage] = useState<boolean>(false); // 데이터 보관 선택
+  const [selectedHours, setSelectedHours] = useState<number | null>(null);
+  const [selectedStorage, setSelectedStorage] = useState<boolean>(false);
   const [isProcessing, setIsProcessing] = useState(false);
 
-  // 백엔드에서 상품 목록 조회
-  const { data: productsResponse, isLoading: isLoadingProducts } = useProducts({
-    resourceType: "CREDIT",
+  // 백엔드에서 상품 목록 조회 (pagination 적용)
+  const { data: productsResponse } = useProducts({
+    page: 0,
+    size: 10,
   });
   const backendProducts = productsResponse?.results || [];
 
@@ -36,53 +37,59 @@ export default function CreditPurchasePage() {
   const { mutateAsync: createPayment } = useCreatePayment();
   const { mutateAsync: confirmPaymentSuccess } = useConfirmPaymentSuccess();
 
-  // 프론트엔드 하드코딩 상품 (UI용)
-  const packages = [
+  // 하드코딩된 기본 상품 목록 (UI용)
+  const defaultPackages = [
     { hours: 1, price: 2500, name: "1시간" },
     { hours: 5, price: 12500, name: "5시간" },
     { hours: 10, price: 19800, name: "10시간" },
     { hours: 100, price: 168000, name: "100시간" },
   ];
 
-  // 데이터 보관 패키지
-  const storagePackage = { name: "데이터 보관 1TB/년", price: 99000 };
+  const defaultStoragePackage = { name: "데이터 보관", price: 99000 };
 
-  // 백엔드 상품과 매칭하는 함수 (가격 기준)
+  const storageProduct = useMemo(
+    () =>
+      backendProducts.find((p) => p.resourceType === "STORAGE_BYTE") || null,
+    [backendProducts]
+  );
+
+  // 하드코딩된 상품을 백엔드 상품과 매칭하는 함수
   const findBackendProductByPrice = (price: number) => {
     return backendProducts.find((p) => p.price === price);
   };
 
-  const handleCharge = async () => {
-    let chargeAmount = 0;
-    let isStorage = false;
-    let hoursToAdd = 0;
-    let productName = "";
-
-    if (selectedStorage) {
-      chargeAmount = storagePackage.price;
-      isStorage = true;
-      productName = storagePackage.name;
-    } else if (selectedAmount) {
-      const selectedPackage = packages.find((p) => p.hours === selectedAmount);
+  // 선택된 상품 결정
+  const selectedProduct = useMemo(() => {
+    if (selectedStorage && storageProduct) {
+      return storageProduct;
+    }
+    if (selectedHours) {
+      const selectedPackage = defaultPackages.find(
+        (p) => p.hours === selectedHours
+      );
       if (selectedPackage) {
-        chargeAmount = selectedPackage.price;
-        hoursToAdd = selectedPackage.hours;
-        productName = selectedPackage.name;
+        return findBackendProductByPrice(selectedPackage.price);
       }
     }
+    return null;
+  }, [selectedStorage, selectedHours, storageProduct, backendProducts]);
 
-    if (chargeAmount === 0) {
-      await alert("금액을 선택하세요.");
-      return;
-    }
-
-    // 백엔드 상품과 매칭
-    const backendProduct = findBackendProductByPrice(chargeAmount);
-
-    if (!backendProduct) {
-      await alert(
-        `백엔드에 "${productName} (${chargeAmount.toLocaleString()}원)" 상품이 등록되어 있지 않습니다.\n\n백엔드 개발자에게 상품 등록을 요청하세요.`
-      );
+  const handleCharge = async () => {
+    if (!selectedProduct) {
+      if (selectedStorage) {
+        await alert("데이터 보관 상품이 준비되지 않았습니다.");
+      } else if (selectedHours) {
+        const selectedPackage = defaultPackages.find(
+          (p) => p.hours === selectedHours
+        );
+        if (selectedPackage) {
+          await alert(
+            `"${selectedPackage.name}" 상품이 준비되지 않았습니다. 잠시 후 다시 시도해주세요.`
+          );
+        }
+      } else {
+        await alert("상품을 선택하세요.");
+      }
       return;
     }
 
@@ -93,7 +100,7 @@ export default function CreditPurchasePage() {
       const order = await createOrder({
         orderItems: [
           {
-            productId: backendProduct.id,
+            productId: selectedProduct.id,
             quantity: 1,
           },
         ],
@@ -119,13 +126,14 @@ export default function CreditPurchasePage() {
       console.log("✅ 결제 확인 성공 (지갑 충전 완료):", confirmedPayment);
 
       // 성공 메시지 표시
-      if (isStorage) {
+      if (selectedProduct.resourceType === "STORAGE_BYTE") {
         await alert(
-          `${storagePackage.name} 구매가 완료되었습니다!\n결제 ID: ${confirmedPayment.id}`
+          `${selectedProduct.name} 구매가 완료되었습니다!\n결제 ID: ${confirmedPayment.id}`
         );
       } else {
+        const hours = Math.floor(selectedProduct.amount / 60);
         await alert(
-          `${hoursToAdd}시간 충전이 완료되었습니다!\n결제 ID: ${confirmedPayment.id}`
+          `${hours}시간 충전이 완료되었습니다!\n결제 ID: ${confirmedPayment.id}`
         );
       }
 
@@ -145,19 +153,15 @@ export default function CreditPurchasePage() {
     }
   };
 
-  const selectedPackage = packages.find((p) => p.hours === selectedAmount);
-
   // 현재 남은 이용시간 계산 (백엔드 wallet API 우선 사용)
   const creditBalance = wallet?.creditBalance ?? user?.totalMinutes ?? 0;
   const remainingHours = Math.floor(creditBalance / 60);
   const remainingMinutes = creditBalance % 60;
 
   // 충전 버튼 텍스트 결정
-  let chargeButtonText = "금액을 선택하세요.";
-  if (selectedStorage) {
-    chargeButtonText = `${storagePackage.price.toLocaleString()}원 충전하기`;
-  } else if (selectedPackage) {
-    chargeButtonText = `${selectedPackage.price.toLocaleString()}원 충전하기`;
+  let chargeButtonText = "상품을 선택하세요.";
+  if (selectedProduct) {
+    chargeButtonText = `${selectedProduct.price.toLocaleString()}원 충전하기`;
   }
 
   return (
@@ -246,113 +250,36 @@ export default function CreditPurchasePage() {
       {/* Package Grid */}
       <div className="px-[28.5px] mt-6">
         <div className="grid grid-cols-2 gap-[11px]">
-          {/* 1시간 */}
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedAmount(1);
-              setSelectedStorage(false);
-            }}
-            className={`h-[76px] rounded-[8px] flex flex-col items-center justify-center gap-1 transition-colors ${
-              selectedAmount === 1 && !selectedStorage
-                ? "bg-[#0088FF] text-white"
-                : "bg-white"
-            }`}
-          >
-            <p className="font-['SF_Pro:Medium',sans-serif] font-medium text-[17px] leading-[22px]">
-              1시간
-            </p>
-            <p
-              className={`font-['SF_Pro:Semibold',sans-serif] font-semibold text-[17px] leading-[22px] ${
-                selectedAmount === 1 && !selectedStorage
-                  ? "text-white"
-                  : "text-[#0088FF]"
-              }`}
-            >
-              2,500원
-            </p>
-          </button>
-
-          {/* 5시간 */}
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedAmount(5);
-              setSelectedStorage(false);
-            }}
-            className={`h-[76px] rounded-[8px] flex flex-col items-center justify-center gap-1 transition-colors ${
-              selectedAmount === 5 && !selectedStorage
-                ? "bg-[#0088FF] text-white"
-                : "bg-white"
-            }`}
-          >
-            <p className="font-['SF_Pro:Medium',sans-serif] font-medium text-[17px] leading-[22px]">
-              5시간
-            </p>
-            <p
-              className={`font-['SF_Pro:Semibold',sans-serif] font-semibold text-[17px] leading-[22px] ${
-                selectedAmount === 5 && !selectedStorage
-                  ? "text-white"
-                  : "text-[#0088FF]"
-              }`}
-            >
-              12,500원
-            </p>
-          </button>
-
-          {/* 10시간 */}
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedAmount(10);
-              setSelectedStorage(false);
-            }}
-            className={`h-[77px] rounded-[8px] flex flex-col items-center justify-center gap-1 transition-colors ${
-              selectedAmount === 10 && !selectedStorage
-                ? "bg-[#0088FF] text-white"
-                : "bg-white"
-            }`}
-          >
-            <p className="font-['SF_Pro:Medium',sans-serif] font-medium text-[17px] leading-[22px]">
-              10시간
-            </p>
-            <p
-              className={`font-['SF_Pro:Semibold',sans-serif] font-semibold text-[17px] leading-[22px] ${
-                selectedAmount === 10 && !selectedStorage
-                  ? "text-white"
-                  : "text-[#0088FF]"
-              }`}
-            >
-              19,800원
-            </p>
-          </button>
-
-          {/* 100시간 */}
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedAmount(100);
-              setSelectedStorage(false);
-            }}
-            className={`h-[77px] rounded-[8px] flex flex-col items-center justify-center gap-1 transition-colors ${
-              selectedAmount === 100 && !selectedStorage
-                ? "bg-[#0088FF] text-white"
-                : "bg-white"
-            }`}
-          >
-            <p className="font-['SF_Pro:Medium',sans-serif] font-medium text-[17px] leading-[22px]">
-              100시간
-            </p>
-            <p
-              className={`font-['SF_Pro:Semibold',sans-serif] font-semibold text-[17px] leading-[22px] ${
-                selectedAmount === 100 && !selectedStorage
-                  ? "text-white"
-                  : "text-[#0088FF]"
-              }`}
-            >
-              168,000원
-            </p>
-          </button>
+          {defaultPackages.map((pkg) => {
+            const isSelected = selectedHours === pkg.hours && !selectedStorage;
+            const backendProduct = findBackendProductByPrice(pkg.price);
+            const isAvailable = !!backendProduct;
+            return (
+              <button
+                key={pkg.hours}
+                type="button"
+                onClick={() => {
+                  setSelectedHours(pkg.hours);
+                  setSelectedStorage(false);
+                }}
+                disabled={!isAvailable}
+                className={`h-[76px] rounded-[8px] flex flex-col items-center justify-center gap-1 transition-colors ${
+                  isSelected ? "bg-[#0088FF] text-white" : "bg-white"
+                } ${!isAvailable ? "opacity-50" : ""}`}
+              >
+                <p className="font-['SF_Pro:Medium',sans-serif] font-medium text-[17px] leading-[22px]">
+                  {pkg.name}
+                </p>
+                <p
+                  className={`font-['SF_Pro:Semibold',sans-serif] font-semibold text-[17px] leading-[22px] ${
+                    isSelected ? "text-white" : "text-[#0088FF]"
+                  }`}
+                >
+                  {pkg.price.toLocaleString()}원
+                </p>
+              </button>
+            );
+          })}
         </div>
 
         {/* Note */}
@@ -367,33 +294,34 @@ export default function CreditPurchasePage() {
           type="button"
           onClick={() => {
             setSelectedStorage(true);
-            setSelectedAmount(null);
+            setSelectedHours(null);
           }}
+          disabled={!storageProduct}
           className={`w-full h-[76px] rounded-[8px] flex flex-col items-center justify-center gap-1 transition-colors ${
             selectedStorage ? "bg-[#0088FF] text-white" : "bg-white"
-          }`}
+          } ${!storageProduct ? "opacity-50" : ""}`}
         >
           <p className="font-['SF_Pro:Medium',sans-serif] font-medium text-[17px] leading-[22px]">
-            데이터 보관 1TB/년
+            {storageProduct?.name || defaultStoragePackage.name}
           </p>
           <p
             className={`font-['SF_Pro:Semibold',sans-serif] font-semibold text-[17px] leading-[22px] ${
               selectedStorage ? "text-white" : "text-[#0088FF]"
             }`}
           >
-            99,000원
+            {(storageProduct?.price || defaultStoragePackage.price).toLocaleString()}원
           </p>
         </button>
       </div>
 
       {/* Charge Button */}
       <div className="px-[28.5px] mt-6">
-        <button
+          <button
           type="button"
           onClick={handleCharge}
-          disabled={isProcessing || (!selectedAmount && !selectedStorage)}
+          disabled={isProcessing || !selectedProduct}
           className={`w-full h-[45px] rounded-[13px] flex items-center justify-center gap-[10px] ${
-            selectedAmount || selectedStorage ? "bg-[#0088FF]" : "bg-[#ced4da]"
+            selectedProduct ? "bg-[#0088FF]" : "bg-[#ced4da]"
           } disabled:opacity-50`}
         >
           <div className="w-6 h-6">

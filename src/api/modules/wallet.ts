@@ -33,6 +33,7 @@ export interface Transaction {
   amount: number;
   orderId: number | null;
   description: string;
+  price?: number; // 결제 금액
   createdAt: string; // ISO 8601
 }
 

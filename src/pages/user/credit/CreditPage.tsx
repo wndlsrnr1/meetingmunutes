@@ -24,7 +24,7 @@ export default function CreditPage() {
   const { data: wallet, isLoading: isLoadingWallet } = useWallet();
 
   // 거래 내역 조회 (충전 내역만)
-  const { data: transactionsData } = useTransactions({ page: 0, size: 20 });
+  const { data: transactionsData } = useTransactions({ page: 0, size: 10 });
 
   // 회의록 목록 조회
   const { data: minutesData } = useMinutesList();
@@ -147,7 +147,7 @@ export default function CreditPage() {
 
   // Transaction 데이터를 UI용으로 변환
   const formatTransactionDisplay = (transaction: any) => {
-    const { amount, resourceType, createdAt } = transaction;
+    const { amount, resourceType, createdAt, price: apiPrice } = transaction;
 
     // 날짜/시간 처리 (UTC → KST 변환)
     const date = new Date(createdAt);
@@ -159,20 +159,30 @@ export default function CreditPage() {
     let description = "";
     let price = 0;
 
+    // API의 price 필드가 있으면 우선 사용
+    if (apiPrice !== undefined && apiPrice !== null) {
+      price = apiPrice;
+    }
+
     if (resourceType === "CREDIT") {
       // amount는 크레딧(분) → 시간으로 변환
       const hours = amount / 60;
       description = `${hours}시간 충전`;
 
-      // 가격 계산 (실제 가격표 기준)
-      if (hours === 1) price = 2500;
-      else if (hours === 5) price = 12500;
-      else if (hours === 10) price = 19800;
-      else if (hours === 100) price = 168000;
-      else price = hours * 2500; // 기본: 시간당 2,500원
-    } else if (resourceType === "STORAGE") {
+      // API price가 없을 경우에만 하드코딩된 가격표 사용
+      if (price === 0) {
+        if (hours === 1) price = 2500;
+        else if (hours === 5) price = 12500;
+        else if (hours === 10) price = 19800;
+        else if (hours === 100) price = 168000;
+        else price = hours * 2500; // 기본: 시간당 2,500원
+      }
+    } else if (resourceType === "STORAGE" || resourceType === "STORAGE_BYTE") {
       description = "데이터보관 활성화";
-      price = 99000; // 1TB/년 가격
+      // API price가 없을 경우에만 하드코딩된 가격 사용
+      if (price === 0) {
+        price = 99000; // 1TB/년 가격
+      }
     }
 
     return { dateStr, timeStr, description, price };
