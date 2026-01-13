@@ -10,8 +10,9 @@ export function useCreatePayment() {
   return useMutation({
     ...$axios.payment.createPayment(),
     onSuccess: () => {
+      // 결제 생성 후 지갑 및 사용자 정보 갱신
+      queryClient.invalidateQueries({ queryKey: ["wallet"] });
       queryClient.invalidateQueries({ queryKey: ["user", "profile"] });
-      queryClient.invalidateQueries({ queryKey: ["user", "credit"] });
     },
   });
 }
@@ -26,21 +27,23 @@ export function usePayment(paymentId: number) {
 /**
  * 주문별 결제 조회
  */
-export function usePaymentsByOrder(orderId: string) {
+export function usePaymentsByOrder(orderId: number) {
   return useQuery($axios.payment.getPaymentsByOrder(orderId));
 }
 
 /**
- * 결제 콜백 처리
+ * 결제 성공 확인
  */
-export function usePaymentCallback() {
+export function useConfirmPaymentSuccess() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    ...$axios.payment.handlePaymentCallback(),
+    ...$axios.payment.confirmPaymentSuccess(),
     onSuccess: () => {
+      // 결제 성공 확인 후 지갑 및 사용자 정보 갱신
+      queryClient.invalidateQueries({ queryKey: ["wallet"] });
       queryClient.invalidateQueries({ queryKey: ["user", "profile"] });
-      queryClient.invalidateQueries({ queryKey: ["user", "credit"] });
+      queryClient.invalidateQueries({ queryKey: ["wallet", "transactions"] });
     },
   });
 }

@@ -1,48 +1,73 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronLeft, CreditCard, LogOut } from "lucide-react";
-import { useAppSelector, useAppDispatch } from "../../../store/hooks";
+import { LogOut } from "lucide-react";
+import { useAppSelector } from "../../../store/hooks";
 import { useLogout } from "../../../hooks/auth/useLogout";
-import { updateUser } from "../../../store/slices/userSlice";
-import { useCreatePayment } from "../../../hooks/payment/usePayment";
+import { useWallet } from "../../../hooks/wallet/useWallet";
+import { useProducts } from "../../../hooks/products/useProducts";
+import { useCreateOrder } from "../../../hooks/orders/useOrders";
+import {
+  useCreatePayment,
+  useConfirmPaymentSuccess,
+} from "../../../hooks/payment/usePayment";
 import { alert } from "../../../utils/alertService";
 import svgPaths from "../../../imports/svg-nny1mxa0lh";
 import svgPathsProfile from "../../../imports/svg-tmpp8oqopu";
 
 export default function CreditPurchasePage() {
   const navigate = useNavigate();
-  const dispatch = useAppDispatch();
   const { mutate: logout } = useLogout();
   const user = useAppSelector((state) => state.user.currentUser);
+
+  // 백엔드 지갑 API 호출
+  const { data: wallet, isLoading: isLoadingWallet } = useWallet();
+
   const [selectedAmount, setSelectedAmount] = useState<number | null>(10); // 10시간 기본 선택
   const [selectedStorage, setSelectedStorage] = useState<boolean>(false); // 데이터 보관 선택
+  const [isProcessing, setIsProcessing] = useState(false);
 
-  const { mutate: createPayment, isPending } = useCreatePayment();
+  // 백엔드에서 상품 목록 조회
+  const { data: productsResponse, isLoading: isLoadingProducts } = useProducts({
+    resourceType: "CREDIT",
+  });
+  const backendProducts = productsResponse?.results || [];
 
-  // 크레딧 패키지 (시간 단위)
+  const { mutateAsync: createOrder } = useCreateOrder();
+  const { mutateAsync: createPayment } = useCreatePayment();
+  const { mutateAsync: confirmPaymentSuccess } = useConfirmPaymentSuccess();
+
+  // 프론트엔드 하드코딩 상품 (UI용)
   const packages = [
-    { hours: 1, price: 2500 },
-    { hours: 5, price: 12500 },
-    { hours: 10, price: 19800 },
-    { hours: 100, price: 168000 },
+    { hours: 1, price: 2500, name: "1시간" },
+    { hours: 5, price: 12500, name: "5시간" },
+    { hours: 10, price: 19800, name: "10시간" },
+    { hours: 100, price: 168000, name: "100시간" },
   ];
 
   // 데이터 보관 패키지
-  const storagePackage = { name: "데이터 보 1TB/년", price: 99000 };
+  const storagePackage = { name: "데이터 보관 1TB/년", price: 99000 };
+
+  // 백엔드 상품과 매칭하는 함수 (가격 기준)
+  const findBackendProductByPrice = (price: number) => {
+    return backendProducts.find((p) => p.price === price);
+  };
 
   const handleCharge = async () => {
     let chargeAmount = 0;
     let isStorage = false;
     let hoursToAdd = 0;
+    let productName = "";
 
     if (selectedStorage) {
       chargeAmount = storagePackage.price;
       isStorage = true;
+      productName = storagePackage.name;
     } else if (selectedAmount) {
       const selectedPackage = packages.find((p) => p.hours === selectedAmount);
       if (selectedPackage) {
         chargeAmount = selectedPackage.price;
         hoursToAdd = selectedPackage.hours;
+        productName = selectedPackage.name;
       }
     }
 
@@ -51,73 +76,84 @@ export default function CreditPurchasePage() {
       return;
     }
 
-    // orderId 생성 (타임스탬프 + 랜덤 숫자)
-    const orderId = `ORDER_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
+    // 백엔드 상품과 매칭
+    const backendProduct = findBackendProductByPrice(chargeAmount);
 
-    createPayment(
-      {
-        orderId,
-        amount: chargeAmount,
-        paymentMethod: "CARD", // 기본값은 카드 결제
-      },
-      {
-        onSuccess: async (payment) => {
-          // 결제 성공 후 사용자 정보 업데이트
-          if (isStorage) {
-            // 데이터 보관 구독 활성화 (365일)
-            const purchaseDate = new Date();
-            const expiryDate = new Date();
-            expiryDate.setDate(expiryDate.getDate() + 365);
+    if (!backendProduct) {
+      await alert(
+        `백엔드에 "${productName} (${chargeAmount.toLocaleString()}원)" 상품이 등록되어 있지 않습니다.\n\n백엔드 개발자에게 상품 등록을 요청하세요.`
+      );
+      return;
+    }
 
-            const updatedUserData = {
-              storageSubscription: {
-                isActive: true,
-                purchaseDate: purchaseDate.toISOString(),
-                expiryDate: expiryDate.toISOString(),
-                capacity: "1TB",
-              },
-            };
+    setIsProcessing(true);
 
-            dispatch(updateUser(updatedUserData));
+    try {
+      // 1단계: 주문 생성
+      const order = await createOrder({
+        orderItems: [
+          {
+            productId: backendProduct.id,
+            quantity: 1,
+          },
+        ],
+      });
 
-            await alert(
-              `데이터 보관 1TB/년이 활성화되었습니다.\n결제 ID: ${payment.id}`
-            );
-          } else {
-            // 크레딧 충전 (남은 이용시간 증가)
-            const currentMinutes = user?.totalMinutes || 0;
-            const minutesToAdd = hoursToAdd * 60;
+      console.log("✅ 주문 생성 성공:", order);
 
-            const updatedUserData = {
-              credit: (user?.credit || 0) + chargeAmount,
-              totalMinutes: currentMinutes + minutesToAdd,
-            };
+      // 2단계: 결제 처리
+      const payment = await createPayment({
+        orderId: order.id,
+        amount: order.totalPrice,
+        paymentMethod: "CARD",
+      });
 
-            dispatch(updateUser(updatedUserData));
+      console.log("✅ 결제 생성 성공:", payment);
 
-            await alert(
-              `${hoursToAdd}시간이 충전되었습니다.\n결제 ID: ${payment.id}`
-            );
-          }
-          navigate("/credit");
-        },
-        onError: async (error: any) => {
-          console.error("결제 실패:", error);
-          await alert("충전에 실패했습니다. 다시 시도해주세요.");
-        },
+      // 3단계: 결제 성공 확인 (이 단계에서 백엔드가 지갑에 충전)
+      const confirmedPayment = await confirmPaymentSuccess({
+        paymentKey: payment.pgTransactionId,
+        orderId: order.id,
+      });
+
+      console.log("✅ 결제 확인 성공 (지갑 충전 완료):", confirmedPayment);
+
+      // 성공 메시지 표시
+      if (isStorage) {
+        await alert(
+          `${storagePackage.name} 구매가 완료되었습니다!\n결제 ID: ${confirmedPayment.id}`
+        );
+      } else {
+        await alert(
+          `${hoursToAdd}시간 충전이 완료되었습니다!\n결제 ID: ${confirmedPayment.id}`
+        );
       }
-    );
+
+      // React Query가 지갑 정보를 갱신할 시간을 준 후 페이지 이동
+      await new Promise((resolve) => setTimeout(resolve, 500));
+
+      // 크레딧 페이지로 이동
+      navigate("/credit");
+    } catch (error: any) {
+      console.error("❌ 결제 실패:", error);
+      await alert(
+        error?.response?.data?.errorMessage ||
+          "충전에 실패했습니다. 다시 시도해주세요."
+      );
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   const selectedPackage = packages.find((p) => p.hours === selectedAmount);
 
-  // 현재 남은 이용시간 계산 (totalMinutes 기준)
-  const totalMinutes = user?.totalMinutes || 0;
-  const remainingHours = Math.floor(totalMinutes / 60);
-  const remainingMinutes = totalMinutes % 60;
+  // 현재 남은 이용시간 계산 (백엔드 wallet API 우선 사용)
+  const creditBalance = wallet?.creditBalance ?? user?.totalMinutes ?? 0;
+  const remainingHours = Math.floor(creditBalance / 60);
+  const remainingMinutes = creditBalance % 60;
 
   // 충전 버튼 텍스트 결정
-  let chargeButtonText = "금액을 선택하요.";
+  let chargeButtonText = "금액을 선택하세요.";
   if (selectedStorage) {
     chargeButtonText = `${storagePackage.price.toLocaleString()}원 충전하기`;
   } else if (selectedPackage) {
@@ -203,7 +239,7 @@ export default function CreditPurchasePage() {
       {/* Section Title */}
       <div className="px-4 mt-8">
         <p className="font-['SF_Pro:Semibold',sans-serif] font-semibold text-[17px] text-[#111] leading-[22px]">
-          회의 간 충전
+          회의 시간 충전
         </p>
       </div>
 
@@ -278,7 +314,7 @@ export default function CreditPurchasePage() {
             }`}
           >
             <p className="font-['SF_Pro:Medium',sans-serif] font-medium text-[17px] leading-[22px]">
-              10간
+              10시간
             </p>
             <p
               className={`font-['SF_Pro:Semibold',sans-serif] font-semibold text-[17px] leading-[22px] ${
@@ -321,7 +357,7 @@ export default function CreditPurchasePage() {
 
         {/* Note */}
         <p className="font-['SF_Pro:Medium',sans-serif] font-medium text-[11px] text-[#868e96] leading-[22px] text-center mt-[6px]">
-          * 10시간 기준 19,800원으로 충전 가능합니
+          * 10시간 기준 19,800원으로 충전 가능합니다
         </p>
       </div>
 
@@ -355,7 +391,7 @@ export default function CreditPurchasePage() {
         <button
           type="button"
           onClick={handleCharge}
-          disabled={isPending || (!selectedAmount && !selectedStorage)}
+          disabled={isProcessing || (!selectedAmount && !selectedStorage)}
           className={`w-full h-[45px] rounded-[13px] flex items-center justify-center gap-[10px] ${
             selectedAmount || selectedStorage ? "bg-[#0088FF]" : "bg-[#ced4da]"
           } disabled:opacity-50`}
@@ -384,7 +420,7 @@ export default function CreditPurchasePage() {
             </svg>
           </div>
           <p className="font-['SF_Pro:Medium',sans-serif] font-medium text-[14px] text-white leading-[22px]">
-            {chargeButtonText}
+            {isProcessing ? "처리 중..." : chargeButtonText}
           </p>
         </button>
       </div>

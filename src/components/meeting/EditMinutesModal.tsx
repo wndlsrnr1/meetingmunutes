@@ -13,6 +13,7 @@ interface EditMinutesModalProps {
     meetingOverview?: string;
     decisions?: string[];
     schedules?: MinutesSchedule[];
+    participants?: string[];
   };
 }
 
@@ -30,6 +31,7 @@ export default function EditMinutesModal({
   const [author, setAuthor] = useState("");
   const [meetingOverview, setMeetingOverview] = useState("");
   const [decisions, setDecisions] = useState<string[]>([]);
+  const [participants, setParticipants] = useState<string[]>([]);
 
   useEffect(() => {
     if (minutesData) {
@@ -42,6 +44,7 @@ export default function EditMinutesModal({
     if (fullMinutesData) {
       setMeetingOverview(fullMinutesData.meetingOverview || "");
       setDecisions(fullMinutesData.decisions || []);
+      setParticipants(fullMinutesData.participants || []);
     }
   }, [minutesData, fullMinutesData]);
 
@@ -53,6 +56,7 @@ export default function EditMinutesModal({
       author,
       meetingOverview,
       decisions,
+      participants,
     };
     onSave(updatedData);
   };
@@ -73,6 +77,24 @@ export default function EditMinutesModal({
   const handleRemoveDecision = (index: number) => {
     const updated = decisions.filter((_, i) => i !== index);
     setDecisions(updated);
+  };
+
+  // 참가자 추가
+  const handleAddParticipant = () => {
+    setParticipants([...participants, ""]);
+  };
+
+  // 참가자 수정
+  const handleUpdateParticipant = (index: number, value: string) => {
+    const updated = [...participants];
+    updated[index] = value;
+    setParticipants(updated);
+  };
+
+  // 참가자 삭제
+  const handleRemoveParticipant = (index: number) => {
+    const updated = participants.filter((_, i) => i !== index);
+    setParticipants(updated);
   };
 
   if (!isOpen) return null;
@@ -145,6 +167,52 @@ export default function EditMinutesModal({
                   className="w-full h-[38px] px-3 py-2 bg-white rounded-[6px] border border-[#e9ecef] font-['Pretendard:Regular',sans-serif] text-[13px] text-[#111] placeholder:text-[#adb5bd] focus:outline-none focus:border-[#0088FF]"
                   disabled={isSaving}
                 />
+              </div>
+            </div>
+
+            {/* Participants */}
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block font-['Pretendard:Medium',sans-serif] text-[12px] text-[#495057]">
+                  참석자
+                </label>
+                <button
+                  onClick={handleAddParticipant}
+                  className="h-[24px] px-2 bg-[#0088FF] rounded-[5px] font-['Pretendard:Medium',sans-serif] text-[11px] text-white hover:bg-[#0077ee] transition-colors disabled:bg-[#adb5bd] disabled:cursor-not-allowed flex items-center gap-1"
+                  disabled={isSaving}
+                >
+                  <Plus className="w-3 h-3" />
+                  추가
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {participants.map((participant, index) => (
+                  <div key={index} className="flex items-center gap-1.5 mb-1">
+                    <input
+                      type="text"
+                      value={participant}
+                      onChange={(e) =>
+                        handleUpdateParticipant(index, e.target.value)
+                      }
+                      placeholder="참석자명"
+                      className="w-[170px] h-[34px] px-2.5 py-1.5 bg-white rounded-[5px] border border-[#e9ecef] font-['Pretendard:Regular',sans-serif] text-[13px] text-[#111] placeholder:text-[#adb5bd] focus:outline-none focus:border-[#0088FF]"
+                      disabled={isSaving}
+                    />
+                    <button
+                      onClick={() => handleRemoveParticipant(index)}
+                      className="w-[34px] h-[34px] flex items-center justify-center hover:bg-[#fee] rounded-[5px] transition-colors flex-shrink-0"
+                      aria-label="삭제"
+                      disabled={isSaving}
+                    >
+                      <Trash2 className="w-3.5 h-3.5 text-[#ff6b6b]" />
+                    </button>
+                  </div>
+                ))}
+                {participants.length === 0 && (
+                  <div className="w-full text-center py-2 text-[#adb5bd] text-[11px] bg-[#f8f9fa] rounded-[5px]">
+                    참석자 정보가 없습니다
+                  </div>
+                )}
               </div>
             </div>
 
