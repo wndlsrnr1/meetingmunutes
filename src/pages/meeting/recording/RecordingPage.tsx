@@ -347,9 +347,9 @@ export default function RecordingPage() {
               type="button"
               onClick={handlePlayPause}
               className="absolute left-1/2 -translate-x-[calc(50%+10px)] flex items-center justify-center w-[130px] h-[52px] bg-white rounded-[1000px] shadow-[0px_0px_0px_1px_rgba(0,0,0,0.04),0px_2px_4px_0px_rgba(0,0,0,0.08)]"
-              aria-label={isPaused ? "재생" : "일시정지"}
+              aria-label={!hasStarted || isPaused ? "재생" : "일시정지"}
             >
-              {isPaused ? (
+              {!hasStarted || isPaused ? (
                 <Play className="w-6 h-6 text-[#0088FF] fill-[#0088FF]" />
               ) : (
                 <div className="relative shrink-0 size-[24px]">
