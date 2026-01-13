@@ -1,28 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { float32ToInt16 } from "../utils/audio";
+import { float32ToInt16 } from "../../../../../utils/audio";
+import type { SttStatus, SttMessage, UseSttStreamResult } from "../types";
 
-type SttStatus = "idle" | "connecting" | "streaming" | "error";
-
-interface SttMessage {
-  type: "transcription" | "silence" | "connected" | "error";
-  text?: string;
-  is_final?: boolean;
-  is_flush?: boolean;
-  session_id?: string;
-  message?: string;
-}
-
-interface UseSttStreamResult {
-  status: SttStatus;
-  transcript: string;
-  partialText: string;
-  errorMessage: string;
-  sessionId: string | null;
-  start: () => Promise<void>;
-  stop: () => void;
-  sendControl: (action: string) => void;
-}
-
+/**
+ * useSttStream
+ * 
+ * WebSocket을 통해 실시간 STT(Speech-to-Text)를 처리하는 커스텀 훅입니다.
+ * 
+ * [데이터 흐름 - WebSocket 전송 경로]
+ * MediaStream -> AudioContext(16kHz) -> ScriptProcessor -> Int16 PCM -> WebSocket
+ */
 export function useSttStream(endpoint: string): UseSttStreamResult {
   const [status, setStatus] = useState<SttStatus>("idle");
   const [transcript, setTranscript] = useState<string>("");
@@ -34,11 +21,11 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
   const audioContextRef = useRef<AudioContext | null>(null);
   const processorRef = useRef<ScriptProcessorNode | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const isExternalStreamRef = useRef<boolean>(false);
+
   const cleanup = useCallback((): void => {
     setStatus("idle");
     setPartialText("");
-    // DON'T reset sessionId - we need it later to create minutes!
-    // setSessionId(null);
 
     if (socketRef.current) {
       socketRef.current.onopen = null;
@@ -65,10 +52,11 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
       audioContextRef.current = null;
     }
 
-    if (streamRef.current) {
+    if (streamRef.current && !isExternalStreamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
-      streamRef.current = null;
     }
+    streamRef.current = null;
+    isExternalStreamRef.current = false;
   }, []);
 
   const handleMessage = useCallback((event: MessageEvent): void => {
@@ -77,15 +65,12 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
       
       switch (data.type) {
         case "connected":
-          // Clear timeout since we got "connected" message
           if (socketRef.current && (socketRef.current as any)._connectTimeout) {
             clearTimeout((socketRef.current as any)._connectTimeout);
           }
           
           if (!data.session_id) {
             console.error("❌ WebSocket connected but no session_id received!");
-            
-            // FALLBACK: Generate temporary session_id
             const tempSessionId = `temp-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
             console.warn("⚠️ Using temporary session_id:", tempSessionId);
             setSessionId(tempSessionId);
@@ -109,18 +94,15 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
           
         case "transcription":
           if (data.is_final && data.text) {
-            // Append to final transcript with flush flag
             const textWithFlush = data.is_flush ? `[FLUSH]${data.text}` : data.text;
             setTranscript((prev) => (prev ? `${prev}\n${textWithFlush}` : textWithFlush));
             setPartialText("");
           } else if (data.text) {
-            // Show partial (ephemeral, will be overwritten)
             setPartialText(data.text);
           }
           break;
           
         case "silence":
-          // Clear partial text on silence
           setPartialText("");
           break;
           
@@ -164,7 +146,7 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
     streamRef.current = stream;
   }, []);
 
-  const start = useCallback(async (): Promise<void> => {
+  const start = useCallback(async (externalStream?: MediaStream): Promise<void> => {
     if (status === "connecting" || status === "streaming") {
       return;
     }
@@ -173,9 +155,17 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
     setErrorMessage("");
 
     try {
-      const stream: MediaStream = await navigator.mediaDevices.getUserMedia({
-        audio: true,
-      });
+      let stream: MediaStream;
+      
+      if (externalStream) {
+        stream = externalStream;
+        isExternalStreamRef.current = true;
+      } else {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: true,
+        });
+        isExternalStreamRef.current = false;
+      }
       
       streamRef.current = stream;
       
@@ -183,7 +173,6 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
       socketRef.current = socket;
 
       socket.onopen = (): void => {
-        // Safety timeout: If we don't get "connected" message in 3 seconds, start anyway
         const timeoutId = setTimeout(() => {
           console.warn("⏰ No 'connected' message in 3s, starting with temp session_id");
           
@@ -242,4 +231,3 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
     sendControl,
   };
 }
-
