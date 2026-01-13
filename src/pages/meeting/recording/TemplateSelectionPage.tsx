@@ -20,6 +20,15 @@ interface TranscriptItem {
   endTime: number;
 }
 
+/**
+ * 녹음 완료 후 회의록 양식을 선택하고 회의록을 생성하는 페이지 컴포넌트입니다.
+ *
+ * 주요 기능:
+ * - 사용 가능한 회의록 템플릿 목록 조회 및 표시.
+ * - 선택된 템플릿과 녹음 데이터를 기반으로 회의록 생성.
+ * - 오디오 파일 업로드 및 백엔드 STT 변환 요청 (fallback 옵션).
+ * - AI를 통한 회의록 요약 생성 상태 표시.
+ */
 export default function TemplateSelectionPage() {
 
   const navigate = useNavigate();
@@ -50,7 +59,10 @@ export default function TemplateSelectionPage() {
   const { mutate: uploadAudioFile } = useUploadAudioFile();
   const { mutate: sttConvert } = useSTTConvert();
 
-  // 🧪 TEST: Direct AI summarize call (bypassing backend)
+  /**
+   * 🧪 테스트용 함수: 백엔드를 거치지 않고 AI 요약 API를 직접 호출합니다.
+   * (개발 및 디버깅 목적으로 사용됨)
+   */
   const handleGenerateMeetingTest = async () => {
     if (!selectedTemplateId) {
       await alert("템플릿을 선택해주세요.");
@@ -169,7 +181,15 @@ export default function TemplateSelectionPage() {
     }
   };
 
-  // 📤 Upload audio to backend (same flow as file upload)
+  /**
+   * 오디오 파일을 직접 업로드하고 백엔드에서 STT 변환을 수행합니다.
+   * (실시간 WebSocket 변환 실패 시의 백업 수단)
+   *
+   * 1. 오디오 파일 업로드 (uploadAudioFile)
+   * 2. 업로드된 세션 ID로 STT 변환 요청 (sttConvert)
+   * 3. STT 완료 여부 폴링 (pollStatus)
+   * 4. 완료 시 회의록 생성 (createMinutes)
+   */
   const handleUploadAudio = async () => {
     if (!selectedTemplateId) {
       await alert("템플릿을 선택해주세요.");
@@ -291,6 +311,14 @@ export default function TemplateSelectionPage() {
     }
   };
 
+  /**
+   * 실시간 WebSocket으로 수신된 Transcript 데이터를 사용하여 회의록을 생성합니다.
+   *
+   * 1. 템플릿 ID 및 세션 ID 유효성 검사.
+   * 2. 회의록 생성 API 호출 (createMinutes).
+   * 3. 템플릿 로고 정보 로컬 저장.
+   * 4. 생성된 회의록 상세 페이지로 이동.
+   */
   const handleGenerateMeeting = async () => {
     if (!selectedTemplateId) {
       await alert("템플릿을 선택해주세요.");

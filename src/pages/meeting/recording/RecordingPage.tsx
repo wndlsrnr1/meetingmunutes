@@ -11,6 +11,17 @@ import {
   getSpeakerColor,
 } from './audio';
 
+/**
+ * 실시간 음성 녹음 및 STT 변환을 수행하는 페이지 컴포넌트입니다.
+ *
+ * 주요 기능:
+ * - 녹음 시작/중지/일시정지/재개 제어.
+ * - 실시간 STT 결과(Transcript) 시각화.
+ * - 오디오 파형 애니메이션 표시.
+ * - 현재 발화자 및 발화 내용 실시간 표시.
+ * - 터치 제스처를 통한 뷰 전환(화자 보기 <-> 전체 기록 보기).
+ * - 녹음 종료 시 템플릿 선택 페이지로 이동.
+ */
 export default function RecordingPage() {
   const navigate = useNavigate();
   const user = useAppSelector((state) => state.user.currentUser);
@@ -50,6 +61,13 @@ export default function RecordingPage() {
   // 또는 visibleTranscript 길이가 0보다 크거나 recordingTime이 0보다 크면 시작된 것
   const hasStarted = wsStatus === 'streaming' || wsStatus === 'error' || recordingTime > 0 || isPaused;
 
+  /**
+   * 녹음을 종료하고 다음 단계(템플릿 선택)로 이동합니다.
+   *
+   * 1. 사용자 크레딧(분 단위)을 차감합니다.
+   * 2. 녹음 세션을 중지하고 오디오 Blob을 생성합니다.
+   * 3. 템플릿 선택 페이지로 이동하며 녹음 데이터(transcript, audioBlob, sessionId)를 전달합니다.
+   */
   const handleStopRecording = async () => {
     // 사용자 크레딧 차감
     const elapsedMinutes = Math.ceil(recordingTime / 60);
@@ -76,18 +94,29 @@ export default function RecordingPage() {
     });
   };
 
+  /**
+   * 터치 시작 지점을 기록합니다.
+   */
   const handleTouchStart = (e: React.TouchEvent) => {
     if (e.touches[0]) {
       touchStartX.current = e.touches[0].clientX;
     }
   };
 
+  /**
+   * 터치 이동 지점을 기록합니다.
+   */
   const handleTouchMove = (e: React.TouchEvent) => {
     if (e.touches[0]) {
       touchEndX.current = e.touches[0].clientX;
     }
   };
 
+  /**
+   * 터치 종료 시 제스처 방향을 판단하여 뷰를 전환합니다.
+   * - 왼쪽으로 스와이프: 전체 기록 보기 (transcript)
+   * - 오른쪽으로 스와이프: 화자 보기 (speaker)
+   */
   const handleTouchEnd = () => {
     if (touchStartX.current - touchEndX.current > 50) {
       setCurrentView("transcript");
@@ -97,6 +126,13 @@ export default function RecordingPage() {
     }
   };
 
+  /**
+   * 재생/일시정지 버튼 클릭 핸들러.
+   *
+   * - 시작 전: 녹음 시작 (startSession).
+   * - 녹음 중: 일시정지 (pauseSession).
+   * - 일시정지 중: 재개 (resumeSession).
+   */
   const handlePlayPause = async () => {
     if (!hasStarted) {
       // 처음 시작
@@ -329,6 +365,7 @@ export default function RecordingPage() {
                       stroke="#0088FF"
                       strokeLinecap="round"
                       strokeLinejoin="round"
+                      strokeWidth="2"
                       strokeWidth="2"
                     />
                     <path

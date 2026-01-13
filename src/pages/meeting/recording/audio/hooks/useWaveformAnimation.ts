@@ -2,9 +2,16 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import type { UseWaveformAnimationResult } from "../types";
 
 /**
- * useWaveformAnimation
- * 
- * 오디오 스트림에서 주파수 데이터를 추출하여 파형 레벨을 계산하는 커스텀 훅입니다.
+ * 오디오 스트림에서 주파수 데이터를 추출하여 실시간 파형 애니메이션을 위한 레벨 데이터를 계산합니다.
+ *
+ * Web Audio API의 AnalyserNode를 사용하여 오디오 주파수를 분석하고, 50개의 막대로 시각화할 수 있도록 정규화된 값을 반환합니다.
+ *
+ * Args:
+ *   isActive: 애니메이션 활성화 여부 (스트리밍 중일 때 true).
+ *   isPaused: 일시정지 여부 (일시정지 시 애니메이션 멈춤).
+ *
+ * Returns:
+ *   UseWaveformAnimationResult 객체 (오디오 레벨 배열 및 제어 함수).
  */
 export function useWaveformAnimation(
   isActive: boolean,
@@ -16,7 +23,12 @@ export function useWaveformAnimation(
   const analyserRef = useRef<AnalyserNode | null>(null);
   const animationFrameRef = useRef<number | null>(null);
 
-  // 파형 애니메이션 설정
+  /**
+   * 오디오 스트림을 분석하기 위한 AudioContext 및 AnalyserNode를 설정합니다.
+   *
+   * Args:
+   *   stream: 분석할 MediaStream 객체.
+   */
   const setupWaveform = useCallback((stream: MediaStream) => {
     try {
       if (audioContextRef.current) return; // 이미 설정된 경우 무시
@@ -35,7 +47,9 @@ export function useWaveformAnimation(
     }
   }, []);
 
-  // 리소스 정리
+  /**
+   * 애니메이션 루프를 중지하고 오디오 리소스를 정리합니다.
+   */
   const cleanup = useCallback(() => {
     if (animationFrameRef.current) {
       cancelAnimationFrame(animationFrameRef.current);

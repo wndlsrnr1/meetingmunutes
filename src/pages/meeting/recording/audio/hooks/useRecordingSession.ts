@@ -7,9 +7,16 @@ import { useTranscript } from './useTranscript';
 import type { UseRecordingSessionResult } from '../types';
 
 /**
- * useRecordingSession
- * 
  * 녹음, STT, 파형 애니메이션, Transcript 관리를 통합하는 최상위 커스텀 훅입니다.
+ *
+ * 내부적으로 useAudioRecorder, useSttStream, useWaveformAnimation, useTranscript 훅을 조합하여
+ * 녹음 세션의 전체 수명 주기를 관리합니다.
+ *
+ * Args:
+ *   wsEndpoint: STT 서비스를 위한 WebSocket 엔드포인트 URL.
+ *
+ * Returns:
+ *   UseRecordingSessionResult 객체 (녹음 상태, 제어 함수, 데이터 등).
  */
 export function useRecordingSession(wsEndpoint: string): UseRecordingSessionResult {
   const [hasStarted, setHasStarted] = useState(false);

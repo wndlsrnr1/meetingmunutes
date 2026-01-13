@@ -2,20 +2,19 @@ import api from "../axiosInstance";
 import { urlSettings } from "../../settings/url-settings";
 
 /**
- * STT 변환 응답 타입 (Swagger 스키마 기준)
- * POST /api/v1/stt/sessions/{sessionId}/convert → 200 OK
- * GET /api/v1/stt/sessions/{sessionId} → 200 OK
+ * STT 변환 결과 내의 개별 세그먼트 정보.
  *
- * 실제 백엔드 응답:
- * {
- *   "body": {
- *     "text": "string",
- *     "segments": [...]
- *   },
- *   "speakers": [...],
- *   "language": "string",
- *   "duration": 0
- * }
+ * Properties:
+ *   id: 세그먼트 ID.
+ *   seek: 오디오 내 탐색 위치.
+ *   start: 시작 시간 (초).
+ *   end: 종료 시간 (초).
+ *   text: 변환된 텍스트.
+ *   tokens: 토큰 배열.
+ *   temperature: 모델 온도 값.
+ *   avgLogprob: 평균 로그 확률.
+ *   compressionRatio: 압축 비율.
+ *   noSpeechProb: 무음 확률.
  */
 export interface STTSegment {
   id: number;
@@ -30,12 +29,29 @@ export interface STTSegment {
   noSpeechProb: number;
 }
 
+/**
+ * 화자 정보.
+ *
+ * Properties:
+ *   speaker: 화자 식별자.
+ *   start: 발화 시작 시간.
+ *   end: 발화 종료 시간.
+ */
 export interface STTSpeaker {
   speaker: string;
   start: number;
   end: number;
 }
 
+/**
+ * STT 변환 응답 데이터 구조.
+ *
+ * Properties:
+ *   body: 변환 결과 본문 (fullText, segments).
+ *   speakers: 화자 분리 정보.
+ *   language: 감지된 언어.
+ *   duration: 오디오 전체 길이.
+ */
 export interface STTResponse {
   body: {
     fullText: string; // 백엔드가 fullText로 보냄! (text 아님)
@@ -47,28 +63,20 @@ export interface STTResponse {
 }
 
 /**
- * STT 변환 시작
+ * 특정 세션에 대한 STT 변환을 요청합니다.
+ * 
  * POST /api/v1/stt/sessions/{sessionId}/convert
  *
- * Swagger 스펙:
- * - Parameters: sessionId (required, integer, path)
- * - Request Body: 없음
- * - Response: 200/204 - Conversion successful
+ * Args:
+ *   sessionId: STT 변환을 수행할 세션 ID.
  *
- * 중요 사항:
- * ✅ 필수 조건:
- *    1. 세션(sessionId)이 존재해야 함
- *    2. 세���은 인증된 사용자(토큰의 user_id)의 소유여야 함
- *    3. Authorization 헤더에 유효한 Bearer 토큰 필수
+ * Returns:
+ *   STTResponse 객체.
+ *   - 200 OK: 변환이 즉시 완료되었거나 이미 완료된 경우 결과 반환.
+ *   - 204 No Content: 비동기 변환이 시작됨 (빈 결과 반환).
  *
- * ⚠️ 에러 케이스:
- *    - 401 Unauthorized: 토큰이 없거나 만료됨
- *    - 403 Forbidden: 세션이 다른 사용자 소유 (권한 없음)
- *    - 404 Not Found: 세션이 존재하지 않음
- *
- * 📝 응답:
- *    - 204 No Content: STT 변환 요청이 성공적으로 접수됨 (비동기 처리 시작)
- *    - 폴링으로 GET /stt/sessions/{sessionId}를 호출하여 변환 완료 여부 확인
+ * Throws:
+ *   Error: 401(인증 실패), 403(권한 없음), 404(세션 없음) 등의 에러.
  */
 export const convertSTT = async (sessionId: number): Promise<STTResponse> => {
   console.log("");
@@ -234,14 +242,20 @@ export const convertSTT = async (sessionId: number): Promise<STTResponse> => {
 };
 
 /**
- * STT 상태 확인 및 결과 조회
+ * STT 변환 상태를 확인하고 결과를 조회합니다.
+ * 
  * GET /api/v1/stt/sessions/{sessionId}
  *
- * Swagger 스펙:
- * - Parameters: sessionId (required, integer, path)
- * - Response: 200 - Get session STT result
- * - 중요: STT 변환이 완료되어야 200 OK를 반환함
- * - 변환 진행 중이거나 미완료 시 404 Not Found를 반환할 수 있음 (정상 동작)
+ * Args:
+ *   sessionId: 상태를 확인할 세션 ID.
+ *
+ * Returns:
+ *   STTResponse 객체.
+ *   - 200 OK: 변환 완료, 결과 반환.
+ *   - 404 Not Found: 아직 처리 중이거나 세션이 없음 (처리 중일 때는 빈 결과 반환).
+ *
+ * Throws:
+ *   Error: 네트워크 에러 등 (404는 예외로 던지지 않고 빈 결과로 처리).
  */
 export const getSTTStatus = async (sessionId: number): Promise<STTResponse> => {
   console.log("");
@@ -292,7 +306,7 @@ export const getSTTStatus = async (sessionId: number): Promise<STTResponse> => {
       console.log("📌 대응: 폴링을 계속 진행하여 200 OK를 기다립니다");
       console.log("⏳".repeat(30));
 
-      // 404는 "아직 처리 중"을 의미하므로 특별한 ��답 반환
+      // 404는 "아직 처리 중"을 의미하므로 특별한 답 반환
       return {
         body: {
           fullText: "",
@@ -329,7 +343,13 @@ export const getSTTStatus = async (sessionId: number): Promise<STTResponse> => {
 };
 
 /**
- * STT 결과 회 (getSTTStatus와 동일)
+ * STT 변환 결과를 조회합니다 (getSTTStatus의 alias).
+ * 
+ * Args:
+ *   sessionId: 세션 ID.
+ * 
+ * Returns:
+ *   STTResponse 결과.
  */
 export const getSTTResult = async (sessionId: number): Promise<STTResponse> => {
   return getSTTStatus(sessionId);

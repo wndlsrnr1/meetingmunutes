@@ -2,12 +2,16 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import type { UseAudioRecorderResult } from "../types";
 
 /**
- * useAudioRecorder
- * 
  * MediaRecorder API를 사용하여 오디오를 녹음하고 Blob으로 변환하는 커스텀 훅입니다.
- * 
- * [데이터 흐름 - Memory 저장 경로]
- * MediaStream -> MediaRecorder -> ondataavailable(chunks) -> recordedChunksRef(메모리) -> stop -> Blob -> File
+ *
+ * 브라우저의 MediaRecorder를 제어하여 녹음 시작, 중지, 일시정지, 재개 기능을 제공합니다.
+ * 녹음된 데이터는 청크(chunk) 단위로 수집되어 메모리에 저장되며, 중지 시 하나의 Blob으로 병합됩니다.
+ *
+ * Data Flow:
+ *   MediaStream -> MediaRecorder -> ondataavailable(chunks) -> recordedChunksRef(메모리) -> stop -> Blob
+ *
+ * Returns:
+ *   UseAudioRecorderResult 객체 (녹음 제어 함수 및 상태).
  */
 export function useAudioRecorder(): UseAudioRecorderResult {
   // 녹음 상태
@@ -49,7 +53,12 @@ export function useAudioRecorder(): UseAudioRecorderResult {
     };
   }, [isRecording, isPaused]);
 
-  // 녹음 시작
+  /**
+   * 녹음을 시작합니다.
+   *
+   * Args:
+   *   stream: 녹음할 MediaStream 객체 (마이크 입력).
+   */
   const startRecording = useCallback((stream: MediaStream) => {
     try {
       recordedChunksRef.current = [];
@@ -96,7 +105,12 @@ export function useAudioRecorder(): UseAudioRecorderResult {
     }
   };
 
-  // 녹음 중지
+  /**
+   * 녹음을 중지하고 결과 Blob을 반환합니다.
+   *
+   * Returns:
+   *   녹음된 오디오 Blob 객체 (성공 시) 또는 null (실패 또는 녹음 중이 아닐 때).
+   */
   const stopRecording = useCallback(async (): Promise<Blob | null> => {
     return new Promise((resolve) => {
       if (
@@ -136,7 +150,9 @@ export function useAudioRecorder(): UseAudioRecorderResult {
     });
   }, []);
 
-  // 일시정지
+  /**
+   * 녹음을 일시정지합니다.
+   */
   const pauseRecording = useCallback(() => {
     if (
       mediaRecorderRef.current &&
@@ -147,7 +163,9 @@ export function useAudioRecorder(): UseAudioRecorderResult {
     }
   }, []);
 
-  // 재개
+  /**
+   * 일시정지된 녹음을 재개합니다.
+   */
   const resumeRecording = useCallback(() => {
     if (
       mediaRecorderRef.current &&

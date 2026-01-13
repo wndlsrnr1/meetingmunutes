@@ -1,6 +1,14 @@
 import api from "../axiosInstance";
 
 // 오디오 파일 업로드 응답 타입 (실제 백엔드 응답 기준)
+/**
+ * 오디오 업로드 API 응답 구조.
+ *
+ * Properties:
+ *   errorCode: 에러 코드 (성공 시 null).
+ *   errorMessage: 에러 메시지 (성공 시 null).
+ *   body: 업로드된 세션 및 파일 정보.
+ */
 export interface AudioUploadResponse {
   errorCode: string | null;
   errorMessage: string | null;
@@ -28,16 +36,19 @@ export interface AudioUploadResponse {
 }
 
 /**
- * 오디오 파일 업로드
+ * 오디오 파일을 서버에 업로드하고 세션을 생성하거나 기존 세션에 추가합니다.
+ * 
  * POST /api/v1/sessions/audio/upload
  *
- * Swagger 스펙:
- * - Parameters: sessionId (optional, integer, formData)
- * - Request Body: multipart/form-data
- *   - audio: file (required)
+ * Args:
+ *   file: 업로드할 오디오 파일 객체.
+ *   sessionId: 기존 세션에 추가할 경우 세션 ID (optional).
  *
- * Response:
- * - 200: Upload successful
+ * Returns:
+ *   AudioUploadResponse 객체 (생성된 세션 ID 및 파일 정보 포함).
+ *
+ * Throws:
+ *   Error: 업로드 실패 또는 응답 데이터 누락 시 에러.
  */
 export const uploadAudioFile = async (
   file: File,

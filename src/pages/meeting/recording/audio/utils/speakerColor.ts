@@ -1,5 +1,11 @@
 /**
- * 화자 번호에 따른 색상 반환
+ * 화자 번호에 대응하는 색상 코드를 반환합니다.
+ *
+ * Args:
+ *   speakerNumber: 화자 식별 번호 (1, 2, 3 등).
+ *
+ * Returns:
+ *   해당 화자의 HEX 색상 코드 문자열. 매칭되는 화자가 없으면 기본 색상(#868E96)을 반환합니다.
  */
 export function getSpeakerColor(speakerNumber: number): string {
   switch (speakerNumber) {
