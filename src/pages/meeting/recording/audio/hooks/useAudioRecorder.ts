@@ -78,8 +78,9 @@ export function useAudioRecorder(): UseAudioRecorderResult {
       const mediaRecorder = new MediaRecorder(stream, options);
 
       mediaRecorder.ondataavailable = (event) => {
-        if (event.data && event.data.size > 0) {
-          recordedChunksRef.current.push(event.data);
+        const blobData: Blob = event.data;
+        if (blobData && blobData.size > 0) {
+          recordedChunksRef.current.push(blobData);
         }
       };
 
@@ -126,7 +127,7 @@ export function useAudioRecorder(): UseAudioRecorderResult {
       mediaRecorderRef.current.onstop = () => {
         try {
           const mimeType = mediaRecorderRef.current?.mimeType || "audio/webm";
-          const blob = createSafeBlob(recordedChunksRef.current, mimeType);
+          const blob: Blob | null = createSafeBlob(recordedChunksRef.current, mimeType);
           
           if (!blob) {
             throw new Error("Failed to create audio blob");

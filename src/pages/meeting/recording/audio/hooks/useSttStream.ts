@@ -76,27 +76,45 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
    *   stream: 오디오 MediaStream.
    *   socket: 연결된 WebSocket 인스턴스.
    */
+  /**
+   * 오디오 스트림을 설정하고 WebSocket을 통해 데이터를 전송합니다.
+   * @param stream 마이크 미디어 스트림
+   * @param socket 데이터를 전송할 웹소켓 객체
+   */
   const setupAudio = useCallback((stream: MediaStream, socket: WebSocket): void => {
+    // 1. STT 엔진이 요구하는 16kHz 샘플레이트로 오디오 컨텍스트 생성
     const audioContext: AudioContext = new AudioContext({ sampleRate: 16000 });
+
+    // 2. 입력받은 미디어 스트림을 오디오 소스로 변환
     const source: MediaStreamAudioSourceNode =
       audioContext.createMediaStreamSource(stream);
+
+    // 3. 오디오 데이터를 처리할 프로세서 생성 (버퍼 크기 2048, 입력/출력 채널 1)
     const processor: ScriptProcessorNode = audioContext.createScriptProcessor(
       2048,
       1,
       1
     );
 
+    // 4. 실제 오디오 데이터가 들어올 때 실행될 이벤트 핸들러 정의
     processor.onaudioprocess = (event: AudioProcessingEvent): void => {
+      // Float32 형식의 원본 오디오 채널 데이터 추출
       const float32: Float32Array = event.inputBuffer.getChannelData(0);
+
+      // 서버 전송을 위해 PCM 16-bit 형식(Int16)으로 데이터 변환
       const int16: Int16Array = float32ToInt16(float32);
+
+      // 소켓 연결이 열려있는 경우에만 바이너리 데이터 전송
       if (socket.readyState === WebSocket.OPEN) {
         socket.send(int16.buffer);
       }
     };
 
+    // 5. 오디오 그래프 연결: 소스 -> 프로세서 -> 스피커(Destination)
     source.connect(processor);
     processor.connect(audioContext.destination);
 
+    // 6. 메모리 관리 및 정리를 위해 레퍼런스에 객체 저장
     audioContextRef.current = audioContext;
     processorRef.current = processor;
     streamRef.current = stream;
@@ -186,6 +204,7 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
     try {
       let stream: MediaStream;
       
+      // user MediaStream 을 얻지 못하면 
       if (externalStream) {
         stream = externalStream;
         isExternalStreamRef.current = true;
