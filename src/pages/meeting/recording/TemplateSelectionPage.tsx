@@ -2,14 +2,16 @@ import { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { ChevronLeft, FileText, Loader2 } from "lucide-react";
 
-
 import { useTemplates } from "../../../hooks/templates/useTemplates";
-import { createMinutes, getMinutesList, CreateMinutesRequest } from "../../../api/modules/minutes";
+import {
+  createMinutes,
+  getMinutesList,
+  CreateMinutesRequest,
+} from "../../../api/modules/minutes";
 import { alert } from "../../../utils/alertService";
 import { useUploadAudioFile } from "../../../hooks/audio/useAudioUpload";
 import { useSTTConvert } from "../../../hooks/stt/useSTTConvert";
 import { getSTTStatus } from "../../../api/modules/stt";
-
 
 interface TranscriptItem {
   id: string;
@@ -21,7 +23,6 @@ interface TranscriptItem {
 }
 
 export default function TemplateSelectionPage() {
-
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -32,20 +33,19 @@ export default function TemplateSelectionPage() {
   const [isGenerating, setIsGenerating] = useState(false);
 
   // 녹음 페이지에서 전달받은 데이터
-  const { transcriptText, sessionId, audioBlob } =
-    (location.state as {
-      transcript: TranscriptItem[];
-      transcriptText: string;
-      sessionId?: string; // UUID from WebSocket
-      sttError?: string;
-      audioBlob?: Blob; // Recorded audio file
-    }) || {
-      transcript: [],
-      transcriptText: "",
-      sessionId: undefined,
-      sttError: undefined,
-      audioBlob: undefined,
-    };
+  const { transcriptText, sessionId, audioBlob } = (location.state as {
+    transcript: TranscriptItem[];
+    transcriptText: string;
+    sessionId?: string; // UUID from WebSocket
+    sttError?: string;
+    audioBlob?: Blob; // Recorded audio file
+  }) || {
+    transcript: [],
+    transcriptText: "",
+    sessionId: undefined,
+    sttError: undefined,
+    audioBlob: undefined,
+  };
 
   const { mutate: uploadAudioFile } = useUploadAudioFile();
   const { mutate: sttConvert } = useSTTConvert();
@@ -78,16 +78,16 @@ export default function TemplateSelectionPage() {
       const aiRequest = {
         language: "ko",
         summary_model: "qwen2.5:7b",
-        system_prompt: 
+        system_prompt:
           "You are a meeting analysis assistant. Return ONLY valid JSON matching this schema: " +
-          "{\"title\": string, \"summary\": string, \"decisions\": array, \"action_items\": array}",
+          '{"title": string, "summary": string, "decisions": array, "action_items": array}',
         transcript: transcriptText,
-        user_prompt: 
+        user_prompt:
           "Extract the following from this Korean meeting transcript:\n" +
           "1. Meeting title (short, descriptive)\n" +
           "2. Summary of key discussion points\n" +
           "3. Decisions made\n" +
-          "4. Action items with assignees and deadlines"
+          "4. Action items with assignees and deadlines",
       };
 
       console.log("📤 Calling AI:", {
@@ -96,13 +96,16 @@ export default function TemplateSelectionPage() {
         model: aiRequest.summary_model,
       });
 
-      const response = await fetch("https://dev.weble.or.kr/ai/api/v1/summarize", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(aiRequest),
-      });
+      const response = await fetch(
+        "https://dev.weble.or.kr/ai/api/v1/summarize",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(aiRequest),
+        }
+      );
 
       if (!response.ok) {
         throw new Error(`AI API error: ${response.status}`);
@@ -116,9 +119,9 @@ export default function TemplateSelectionPage() {
       if (!sessionId) {
         await alert(
           "🧪 AI 테스트 성공!\n\n" +
-          "하지만 세션 ID가 없어 백엔드에 저장할 수 없습니다.\n" +
-          `제목: ${aiResult.summaries?.title || 'N/A'}\n` +
-          `처리 시간: ${aiResult.metadata?.processing_time?.toFixed(2)}초`
+            "하지만 세션 ID가 없어 백엔드에 저장할 수 없습니다.\n" +
+            `제목: ${aiResult.summaries?.title || "N/A"}\n` +
+            `처리 시간: ${aiResult.metadata?.processing_time?.toFixed(2)}초`
         );
         return;
       }
@@ -132,7 +135,7 @@ export default function TemplateSelectionPage() {
         sessionId: sessionId,
         templateId: templateIdNumber,
         meetingStartTime: meetingStartTime,
-        transcriptText: transcriptText || '',
+        transcriptText: transcriptText || "",
       };
 
       const minutesResponse = await createMinutes(request);
@@ -154,13 +157,12 @@ export default function TemplateSelectionPage() {
 
       await alert(
         "✅ 테스트 완료!\n\n" +
-        "AI 요약 생성 및 백엔드 저장 성공!\n" +
-        `제목: ${aiResult.summaries?.title || 'N/A'}\n` +
-        `처리 시간: ${aiResult.metadata?.processing_time?.toFixed(2)}초`
+          "AI 요약 생성 및 백엔드 저장 성공!\n" +
+          `제목: ${aiResult.summaries?.title || "N/A"}\n` +
+          `처리 시간: ${aiResult.metadata?.processing_time?.toFixed(2)}초`
       );
 
       navigate(`/meeting/detail/${minutesId}`, { replace: true });
-
     } catch (error: any) {
       console.error("❌ AI Test failed:", error);
       await alert(`AI 요약 생성 실패:\n${error.message}`);
@@ -192,12 +194,14 @@ export default function TemplateSelectionPage() {
 
       const templateIdNumber = parseInt(selectedTemplate.id, 10);
       if (isNaN(templateIdNumber)) {
-        throw new Error(`템플릿 ID가 올바르지 않습니다: ${selectedTemplate.id}`);
+        throw new Error(
+          `템플릿 ID가 올바르지 않습니다: ${selectedTemplate.id}`
+        );
       }
 
       // Convert Blob to File
       const audioFile = new File([audioBlob], `recording-${Date.now()}.webm`, {
-        type: 'audio/webm'
+        type: "audio/webm",
       });
 
       // 1단계: Upload audio file
@@ -206,7 +210,7 @@ export default function TemplateSelectionPage() {
         {
           onSuccess: async (uploadResponse) => {
             const backendSessionId = uploadResponse.body?.session?.id;
-            
+
             if (!backendSessionId) {
               throw new Error("세션 ID를 받지 못했습니다.");
             }
@@ -221,7 +225,7 @@ export default function TemplateSelectionPage() {
                 const pollStatus = async (): Promise<void> => {
                   try {
                     attempts++;
-                    
+
                     if (attempts > maxAttempts) {
                       throw new Error("STT 변환 시간이 초과되었습니다.");
                     }
@@ -255,7 +259,9 @@ export default function TemplateSelectionPage() {
                       }
 
                       await alert("회의록이 성공적으로 생성되었습니다.");
-                      navigate(`/meeting/detail/${minutesId}`, { replace: true });
+                      navigate(`/meeting/detail/${minutesId}`, {
+                        replace: true,
+                      });
                     } else {
                       // Still processing - poll again
                       setTimeout(pollStatus, 5000);
@@ -272,14 +278,18 @@ export default function TemplateSelectionPage() {
               },
               onError: async (error: any) => {
                 console.error("❌ STT 변환 시작 실패:", error);
-                await alert(`STT 변환 시작 실패:\n${error.message || '알 수 없는 오류'}`);
+                await alert(
+                  `STT 변환 시작 실패:\n${error.message || "알 수 없는 오류"}`
+                );
                 setIsGenerating(false);
               },
             });
           },
           onError: async (error: any) => {
             console.error("❌ 오디오 업로드 실패:", error);
-            await alert(`오디오 업로드 실패:\n${error.message || '알 수 없는 오류'}`);
+            await alert(
+              `오디오 업로드 실패:\n${error.message || "알 수 없는 오류"}`
+            );
             setIsGenerating(false);
           },
         }
@@ -301,11 +311,11 @@ export default function TemplateSelectionPage() {
     if (!sessionId) {
       await alert(
         "세션 ID가 없습니다.\n\n" +
-        "실시간 녹음 중 WebSocket 연결에서 세션 ID를 받지 못했습니다.\n" +
-        "녹음을 다시 시작해주세요.\n\n" +
-        "문제가 계속되면 관리자에게 문의해주세요."
+          "실시간 녹음 중 WebSocket 연결에서 세션 ID를 받지 못했습니다.\n" +
+          "녹음을 다시 시작해주세요.\n\n" +
+          "문제가 계속되면 관리자에게 문의해주세요."
       );
-      navigate('/recording', { replace: true });
+      navigate("/recording", { replace: true });
       return;
     }
 
@@ -322,14 +332,16 @@ export default function TemplateSelectionPage() {
       const templateIdNumber = parseInt(selectedTemplate.id, 10);
 
       if (isNaN(templateIdNumber)) {
-        throw new Error(`템플릿 ID가 올바르지 않습니다: ${selectedTemplate.id}`);
+        throw new Error(
+          `템플릿 ID가 올바르지 않습니다: ${selectedTemplate.id}`
+        );
       }
 
       const request: CreateMinutesRequest = {
         sessionId: sessionId,
         templateId: templateIdNumber,
         meetingStartTime: meetingStartTime,
-        transcriptText: transcriptText || '', // Send transcript from AI Model WebSocket
+        transcriptText: transcriptText || "", // Send transcript from AI Model WebSocket
       };
 
       console.log("📤 Sending to backend:", {
@@ -342,7 +354,7 @@ export default function TemplateSelectionPage() {
       const minutesResponse = await createMinutes(request);
 
       let minutesId = minutesResponse.body?.id;
-      
+
       if (!minutesId) {
         // Fallback: Query minutes list to find the created minutes
         try {
@@ -350,14 +362,16 @@ export default function TemplateSelectionPage() {
           const latestMinutes = minutesList.results.find(
             (m) => m.sessionId === sessionId
           );
-          
+
           if (latestMinutes) {
             minutesId = latestMinutes.id;
           } else {
             throw new Error("생성된 회의록을 찾을 수 없습니다.");
           }
         } catch (fallbackError) {
-          throw new Error("회의록이 생성되었지만 ID를 받지 못했습니다. 잠시 후 대시보드에서 확인해주세요.");
+          throw new Error(
+            "회의록이 생성되었지만 ID를 받지 못했습니다. 잠시 후 대시보드에서 확인해주세요."
+          );
         }
       }
 
@@ -402,15 +416,15 @@ export default function TemplateSelectionPage() {
       console.error("❌ 회의록 생성 실패");
       console.error("  - error 객체:", error);
 
-
       // 201 응답이지만 body가 null인 경우 특별 처리
       if (error?.response?.status === 201) {
         console.warn("⚠️ 201 Created 응답이지만 에러로 처리됨");
         console.warn("  - 응답 데이터:", error?.response?.data);
-        
+
         // Location 헤더에서 ID 추출 시도
-        const locationHeader = error?.response?.headers?.["location"] || 
-                              error?.response?.headers?.["Location"];
+        const locationHeader =
+          error?.response?.headers?.["location"] ||
+          error?.response?.headers?.["Location"];
         if (locationHeader) {
           const idMatch = locationHeader.match(/\/(\d+)$/);
           if (idMatch) {
@@ -571,9 +585,7 @@ export default function TemplateSelectionPage() {
                           </div>
 
                           <p className="text-xs text-gray-500 mb-1">
-                            {template.departmentName ||
-                             
-                              "부서 미지정"}
+                            {template.departmentName || "부서 미지정"}
                           </p>
 
                           <p className="text-xs text-gray-600 mb-2">
@@ -685,7 +697,7 @@ export default function TemplateSelectionPage() {
                     disabled={!selectedTemplateId || isGenerating}
                     className={`w-full py-4 rounded-lg font-semibold text-white flex items-center justify-center gap-2 transition-colors ${
                       selectedTemplateId && !isGenerating
-                        ? "bg-green-500 hover:bg-green-600"
+                        ? "bg-[#0088FF] hover:bg-[#0077DD]"
                         : "bg-gray-300 cursor-not-allowed"
                     }`}
                   >
@@ -706,7 +718,7 @@ export default function TemplateSelectionPage() {
                   disabled={!selectedTemplateId || isGenerating}
                   className={`w-full py-3 rounded-lg font-semibold text-white flex items-center justify-center gap-2 transition-colors ${
                     selectedTemplateId && !isGenerating
-                      ? "bg-purple-500 hover:bg-purple-600"
+                      ? "bg-[#0088FF] hover:bg-[#0077DD]"
                       : "bg-gray-300 cursor-not-allowed"
                   }`}
                 >
