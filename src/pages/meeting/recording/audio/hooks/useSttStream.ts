@@ -29,6 +29,7 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
   const processorRef = useRef<ScriptProcessorNode | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const isExternalStreamRef = useRef<boolean>(false);
+  const sessionIdRef = useRef<string | null>(null);
 
   /**
    * 모든 리소스를 정리하고 초기 상태로 되돌립니다.
@@ -36,6 +37,7 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
   const cleanup = useCallback((): void => {
     setStatus("idle");
     setPartialText("");
+    sessionIdRef.current = null;
 
     if (socketRef.current) {
       socketRef.current.onopen = null;
@@ -140,6 +142,7 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
             console.error("❌ WebSocket connected but no session_id received!");
             const tempSessionId = `temp-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
             console.warn("⚠️ Using temporary session_id:", tempSessionId);
+            sessionIdRef.current = tempSessionId;
             setSessionId(tempSessionId);
             
             if (socketRef.current && streamRef.current) {
@@ -148,7 +151,9 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
             }
           } else {
             console.log("✅ WebSocket connected, session_id:", data.session_id);
-            setSessionId(String(data.session_id));
+            const newSessionId = String(data.session_id);
+            sessionIdRef.current = newSessionId;
+            setSessionId(newSessionId);
             
             if (socketRef.current && streamRef.current) {
               setupAudio(streamRef.current, socketRef.current);
@@ -224,8 +229,9 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
         const timeoutId = setTimeout(() => {
           console.warn("⏰ No 'connected' message in 3s, starting with temp session_id");
           
-          if (!sessionId && socketRef.current && streamRef.current) {
+          if (!sessionIdRef.current && socketRef.current && streamRef.current) {
             const tempSessionId = `temp-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+            sessionIdRef.current = tempSessionId;
             setSessionId(tempSessionId);
             setupAudio(streamRef.current, socketRef.current);
             setStatus("streaming");
@@ -247,7 +253,7 @@ export function useSttStream(endpoint: string): UseSttStreamResult {
       setErrorMessage("마이크 권한을 확인해주세요.");
       cleanup();
     }
-  }, [cleanup, endpoint, handleMessage, setupAudio, status, sessionId]);
+  }, [cleanup, endpoint, handleMessage, setupAudio, status]);
 
   /**
    * STT 스트리밍을 중지합니다.
