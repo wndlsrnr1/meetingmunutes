@@ -18,7 +18,6 @@ import {
   deleteMinutes,
   updateMinutes,
   MinutesListItem,
-  MinutesSchedule,
   MinutesResponse,
 } from "../../../api/modules/minutes";
 import { alert, confirm } from "../../../utils/alertService";
@@ -28,7 +27,7 @@ import EditMinutesModal from "../../../components/meeting/EditMinutesModal";
 import DownloadFormatModal from "../../../components/meeting/DownloadFormatModal";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
-import calendar from "../../../api/modules/calendar";
+
 
 // File download helper function
 const downloadBlob = (blob: Blob, filename: string) => {
@@ -84,11 +83,7 @@ export default function RecordsPage() {
     },
   });
 
-  // 캘린더 생성 mutation
-  const createCalendarMutation = useMutation(calendar.createCalendar());
 
-  // 캘린더 삭제 mutation
-  const deleteCalendarMutation = useMutation(calendar.deleteCalendar());
 
   // 회의록 삭제
   const deleteMutation = useMutation({
