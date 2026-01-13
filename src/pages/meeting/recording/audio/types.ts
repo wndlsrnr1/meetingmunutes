@@ -55,3 +55,34 @@ export interface UseWaveformAnimationResult {
   setupWaveform: (stream: MediaStream) => void;
   cleanup: () => void;
 }
+
+// useTranscript 결과 타입
+export interface UseTranscriptResult {
+  transcript: TranscriptItem[];
+  visibleTranscript: TranscriptItem[];
+  currentSpeaker: string;
+  currentText: string;
+}
+
+// useRecordingSession 결과 타입
+export interface UseRecordingSessionResult {
+  // 상태
+  isRecording: boolean;
+  isPaused: boolean;
+  recordingTime: number;
+  wsStatus: SttStatus;
+  partialText: string;
+  errorMessage: string;
+  audioLevels: number[];
+  
+  // 데이터
+  transcriptData: UseTranscriptResult;
+  wsSessionId: string | null;
+  
+  // 액션
+  startSession: () => Promise<void>;
+  stopSession: (onStop?: (audioBlob: Blob | null) => void) => Promise<void>;
+  pauseSession: () => void;
+  resumeSession: () => void;
+  cleanupSession: () => void;
+}

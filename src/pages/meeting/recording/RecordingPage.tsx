@@ -1,19 +1,14 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Play } from 'lucide-react';
-import { alert } from '../../../utils/alertService';
 import { useAppSelector, useAppDispatch } from '../../../store/hooks';
 import { deductMinutes } from '../../../store/slices/userSlice';
 
 // Audio 모듈 import
 import {
-  useSttStream,
-  useAudioRecorder,
-  useWaveformAnimation,
+  useRecordingSession,
   formatTime,
   getSpeakerColor,
-  convertToTranscriptItems,
-  type TranscriptItem,
 } from './audio';
 
 export default function RecordingPage() {
@@ -21,112 +16,64 @@ export default function RecordingPage() {
   const user = useAppSelector((state) => state.user.currentUser);
   const dispatch = useAppDispatch();
   const [currentView, setCurrentView] = useState<"speaker" | "transcript">("speaker");
-  const [hasStarted, setHasStarted] = useState(false);
-
+  
+  // 터치 제스처용 Ref
   const touchStartX = useRef(0);
   const touchEndX = useRef(0);
-  const streamRef = useRef<MediaStream | null>(null);
-
-  // 커스텀 훅 사용
-  const { 
-    isPaused, 
-    recordingTime, 
-    startRecording, 
-    stopRecording, 
-    pauseRecording, 
-    resumeRecording,
-  } = useAudioRecorder();
 
   // WebSocket STT 엔드포인트 설정
   const wsEndpoint = useMemo(() => 'wss://dev.weble.or.kr/ws', []);
 
-  // WebSocket STT 스트림 훅 사용
-  const { 
-    status: wsStatus, 
-    transcript: wsTranscript, 
-    partialText, 
-    errorMessage, 
-    sessionId: wsSessionId, 
-    start: startWs, 
-    stop: stopWs, 
-    sendControl 
-  } = useSttStream(wsEndpoint);
+  // 녹음 세션 통합 훅 사용
+  const {
+    isPaused,
+    recordingTime,
+    wsStatus,
+    partialText,
+    audioLevels,
+    transcriptData,
+    wsSessionId,
+    startSession,
+    stopSession,
+    pauseSession,
+    resumeSession,
+  } = useRecordingSession(wsEndpoint);
 
-  // 파형 애니메이션 훅 사용
-  const { 
-    audioLevels, 
-    setupWaveform, 
-    cleanup: cleanupWaveform 
-  } = useWaveformAnimation(wsStatus === 'streaming', isPaused);
+  // Transcript 데이터 구조 분해 할당
+  const {
+    visibleTranscript,
+    currentSpeaker,
+    currentText,
+  } = transcriptData;
 
-  // Transcript 변환 로직
-  const transcriptItemsRef = useRef<TranscriptItem[]>([]);
-  const lastTranscriptLengthRef = useRef<number>(0);
-
-  const transcript: TranscriptItem[] = useMemo(() => {
-    if (!wsTranscript) return transcriptItemsRef.current;
-
-    const { items, newLength } = convertToTranscriptItems(
-      wsTranscript,
-      lastTranscriptLengthRef.current,
-      recordingTime
-    );
-
-    if (items.length > 0) {
-      transcriptItemsRef.current = [...transcriptItemsRef.current, ...items];
-      lastTranscriptLengthRef.current = newLength;
-    }
-    
-    return transcriptItemsRef.current;
-  }, [wsTranscript, recordingTime]);
-
-  const visibleTranscript = hasStarted ? transcript : [];
-  const currentTranscript = visibleTranscript[visibleTranscript.length - 1];
-  const currentSpeaker = currentTranscript?.speaker || "";
-  const currentText = currentTranscript?.text || "";
-
-  // WebSocket 상태 동기화
-  useEffect(() => {
-    if (wsStatus === 'streaming' && !hasStarted) {
-      setHasStarted(true);
-    }
-    if (wsStatus === 'error' && errorMessage) {
-      alert(errorMessage);
-      pauseRecording();
-    }
-  }, [wsStatus, errorMessage, hasStarted, pauseRecording]);
+  // 녹음 시작 여부 확인 (wsStatus가 idle/connecting이 아니면 시작된 것으로 간주)
+  // 또는 visibleTranscript 길이가 0보다 크거나 recordingTime이 0보다 크면 시작된 것
+  const hasStarted = wsStatus === 'streaming' || wsStatus === 'error' || recordingTime > 0 || isPaused;
 
   const handleStopRecording = async () => {
+    // 사용자 크레딧 차감
     const elapsedMinutes = Math.ceil(recordingTime / 60);
     if (elapsedMinutes > 0 && user) {
       dispatch(deductMinutes(elapsedMinutes));
     }
 
-    cleanupWaveform();
+    // 세션 중지 및 페이지 이동
+    await stopSession((audioBlob) => {
+      const transcriptText = visibleTranscript
+        .map(item => `${item.speaker}: ${item.text}`)
+        .join('\n\n');
 
-    if (wsStatus === 'streaming') {
-      sendControl('stop');
-    }
-    
-    stopWs();
-    setHasStarted(false);
-
-    const audioBlob = await stopRecording();
-
-    const transcriptText = visibleTranscript
-      .map(item => `${item.speaker}: ${item.text}`)
-      .join('\n\n');
-
-    setTimeout(() => {
-      navigate('/meeting/template-selection', {
-        state: {
-          transcript: visibleTranscript,
-          transcriptText,
-          sessionId: wsSessionId || undefined,
-          audioBlob: audioBlob || undefined,
-        },
-      });
-    }, 300);
+      setTimeout(() => {
+        navigate('/meeting/template-selection', {
+          state: {
+            transcript: visibleTranscript,
+            transcriptText,
+            sessionId: wsSessionId || undefined,
+            audioBlob: audioBlob || undefined,
+          },
+        });
+      }, 300);
+    });
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -152,52 +99,18 @@ export default function RecordingPage() {
 
   const handlePlayPause = async () => {
     if (!hasStarted) {
-      setHasStarted(true);
-      try {
-        if (!streamRef.current) {
-          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-          streamRef.current = stream;
-        }
-        
-        const stream = streamRef.current!;
-
-        await startWs(stream);
-        setupWaveform(stream);
-        startRecording(stream);
-
-      } catch (error) {
-        await alert(errorMessage || '마이크 권한이 필요합니다. 브라우저 설정에서 마이크 권한을 허용해주세요.');
-        setHasStarted(false);
-        return;
-      }
+      // 처음 시작
+      await startSession();
     } else {
       if (isPaused) {
-        try {
-          if (streamRef.current) {
-            await startWs(streamRef.current);
-          }
-          resumeRecording();
-        } catch (error) {
-          await alert(errorMessage || '녹음을 재개할 수 없습니다.');
-        }
+        // 일시정지 상태 -> 재개
+        await resumeSession();
       } else {
-        stopWs();
-        pauseRecording();
+        // 녹음 중 -> 일시정지
+        pauseSession();
       }
     }
   };
-
-  // 컴포넌트 언마운트 시 정리
-  useEffect(() => {
-    return () => {
-      stopWs();
-      cleanupWaveform();
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach(track => track.stop());
-        streamRef.current = null;
-      }
-    };
-  }, [stopWs, cleanupWaveform]);
 
   return (
     <div className="bg-[#f1f3f5] min-h-screen w-full relative overflow-x-hidden">

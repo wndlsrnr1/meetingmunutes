@@ -10,14 +10,23 @@ import type { UseAudioRecorderResult } from "../types";
  * MediaStream -> MediaRecorder -> ondataavailable(chunks) -> recordedChunksRef(메모리) -> stop -> Blob -> File
  */
 export function useAudioRecorder(): UseAudioRecorderResult {
+  // 녹음 상태
   const [isRecording, setIsRecording] = useState(false);
+  // 일시정지 상태
   const [isPaused, setIsPaused] = useState(false);
+  // 녹음 시간
   const [recordingTime, setRecordingTime] = useState(0);
+  // 녹음된 오디오 Blob
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
+  // 에러 상태
   const [error, setError] = useState<Error | null>(null);
+  // MediaRecorder 인스턴스
 
+  // MediaRecorder 인스턴트 Ref 로 지정함
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  // 녹음된 오디오 Blob 배열
   const recordedChunksRef = useRef<Blob[]>([]);
+  // 타이머 Ref 로 지정함
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   // 타이머 관리
