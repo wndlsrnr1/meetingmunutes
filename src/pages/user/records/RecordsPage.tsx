@@ -66,7 +66,7 @@ export default function RecordsPage() {
     error,
   } = useQuery({
     queryKey: ["minutes"],
-    queryFn: getMinutesList,
+    queryFn: () => getMinutesList({ page: 0, size: 1000 }),
   });
 
   // 회의록 수정 mutation

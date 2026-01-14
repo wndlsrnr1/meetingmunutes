@@ -153,7 +153,7 @@ export interface MinutesListResponse {
 
 /**
  * 새로운 회의록을 생성합니다.
- * 
+ *
  * POST /api/v1/minutes
  *
  * Args:
@@ -187,7 +187,7 @@ export const createMinutes = async (
 
 /**
  * 회의록 목록을 조회합니다.
- * 
+ *
  * GET /api/v1/minutes
  *
  * Returns:
@@ -196,28 +196,34 @@ export const createMinutes = async (
  * Throws:
  *   Error: 목록 조회 실패 시 에러.
  */
-export const getMinutesList = async (): Promise<
-  MinutesListResponse["body"]
-> => {
-  try {
-    const response = await api.get<MinutesListResponse>("/minutes");
 
+export interface MinutesListParams {
+  page?: number;
+  size?: number;
+}
+
+export const getMinutesList = async (
+  params?: MinutesListParams
+): Promise<MinutesListResponse["body"]> => {
+  try {
+    const response = await api.get<MinutesListResponse>("/minutes", {
+      params: { page: params?.page ?? 0, size: params?.size ?? 20 },
+    });
     if (response.status === 204) {
       return { count: 0, results: [], previous: "", next: "" };
     }
-
     return (
       response.data.body || { count: 0, results: [], previous: "", next: "" }
     );
   } catch (error: any) {
-    console.error("❌ 회의록 목록 조회 실패:", error?.response?.status);
+    console.error(" 회의록 목록 조회 실패:", error?.response?.status);
     throw error;
   }
 };
 
 /**
  * 특정 회의록의 상세 정보를 조회합니다.
- * 
+ *
  * GET /api/v1/minutes/{id}
  *
  * Args:
@@ -243,7 +249,7 @@ export const getMinutesDetail = async (
 
 /**
  * 회의록 내용을 수정합니다.
- * 
+ *
  * PATCH /api/v1/minutes/{id}
  *
  * Args:
@@ -274,7 +280,7 @@ export const updateMinutes = async (
 
 /**
  * 회의록을 삭제합니다.
- * 
+ *
  * DELETE /api/v1/minutes/{id}
  *
  * Args:
@@ -308,9 +314,9 @@ const minutes = {
   }),
 
   // 회의록 목록 조회
-  getMinutesList: () => ({
-    queryKey: ["minutes"],
-    queryFn: () => getMinutesList(),
+  getMinutesList: (params?: MinutesListParams) => ({
+    queryKey: ["minutes", params],
+    queryFn: () => getMinutesList(params),
   }),
 
   // 회의록 상세 조회
