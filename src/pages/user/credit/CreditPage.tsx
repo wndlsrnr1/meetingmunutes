@@ -1,5 +1,12 @@
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Clock, MessageSquare, LogOut } from "lucide-react";
+import {
+  Clock,
+  MessageSquare,
+  LogOut,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 import { useAppSelector } from "../../../store/hooks";
 import { useLogout } from "../../../hooks/auth/useLogout";
 import { useWallet, useTransactions } from "../../../hooks/wallet/useWallet";
@@ -23,8 +30,10 @@ export default function CreditPage() {
   // 백엔드 지갑 API 호출
   const { data: wallet, isLoading: isLoadingWallet } = useWallet();
 
-  // 거래 내역 조회 (충전 내역만)
-  const { data: transactionsData } = useTransactions({ page: 0, size: 10 });
+  // 거래 내역 조회 (충전 내역만 필터링하기 위해 넉넉히 가져옴)
+  const { data: transactionsData } = useTransactions({ page: 0, size: 100 });
+  const [currentPage, setCurrentPage] = useState(1);
+  const ITEMS_PER_PAGE = 5;
 
   // 회의록 목록 조회
   const { data: minutesData } = useMinutesList();
@@ -144,6 +153,12 @@ export default function CreditPage() {
     transactionsData?.results?.filter(
       (tx) => tx.transactionType === "PURCHASE"
     ) || [];
+
+  const totalPages = Math.ceil(purchaseTransactions.length / ITEMS_PER_PAGE);
+  const paginatedTransactions = purchaseTransactions.slice(
+    (currentPage - 1) * ITEMS_PER_PAGE,
+    currentPage * ITEMS_PER_PAGE
+  );
 
   // Transaction 데이터를 UI용으로 변환
   const formatTransactionDisplay = (transaction: any) => {
@@ -430,7 +445,7 @@ export default function CreditPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {purchaseTransactions.map((transaction) => {
+                    {paginatedTransactions.map((transaction) => {
                       const { dateStr, timeStr, description, price } =
                         formatTransactionDisplay(transaction);
 
@@ -459,6 +474,52 @@ export default function CreditPage() {
               </div>
             )}
           </div>
+
+          {/* Pagination */}
+          {purchaseTransactions.length > ITEMS_PER_PAGE && (
+            <div className="flex items-center justify-center gap-4 mt-2">
+              <button
+                type="button"
+                onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
+                disabled={currentPage === 1}
+                className="p-1 rounded-full hover:bg-gray-200 disabled:opacity-30 transition-colors"
+                aria-label="이전 페이지"
+              >
+                <ChevronLeft className="w-5 h-5 text-[#111]" />
+              </button>
+
+              <div className="flex items-center gap-2">
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map(
+                  (pageNum) => (
+                    <button
+                      key={pageNum}
+                      type="button"
+                      onClick={() => setCurrentPage(pageNum)}
+                      className={`w-8 h-8 rounded-full flex items-center justify-center font-['SF_Pro:Medium',sans-serif] text-[13px] transition-colors ${
+                        currentPage === pageNum
+                          ? "bg-[#0088FF] text-white"
+                          : "text-[#868e96] hover:bg-gray-200"
+                      }`}
+                    >
+                      {pageNum}
+                    </button>
+                  )
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setCurrentPage((prev) => Math.min(totalPages, prev + 1))
+                }
+                disabled={currentPage === totalPages}
+                className="p-1 rounded-full hover:bg-gray-200 disabled:opacity-30 transition-colors"
+                aria-label="다음 페이지"
+              >
+                <ChevronRight className="w-5 h-5 text-[#111]" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>
