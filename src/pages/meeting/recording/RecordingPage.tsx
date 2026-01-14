@@ -1,15 +1,11 @@
-import { useState, useMemo, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Play } from 'lucide-react';
-import { useAppSelector, useAppDispatch } from '../../../store/hooks';
-import { deductMinutes } from '../../../store/slices/userSlice';
+import { useState, useMemo, useRef, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { Play } from "lucide-react";
+import { useAppSelector, useAppDispatch } from "../../../store/hooks";
+import { deductMinutes } from "../../../store/slices/userSlice";
 
 // Audio 모듈 import
-import {
-  useRecordingSession,
-  formatTime,
-  getSpeakerColor,
-} from './audio';
+import { useRecordingSession, formatTime, getSpeakerColor } from "./audio";
 
 /**
  * 실시간 음성 녹음 및 STT 변환을 수행하는 페이지 컴포넌트입니다.
@@ -26,14 +22,16 @@ export default function RecordingPage() {
   const navigate = useNavigate();
   const user = useAppSelector((state) => state.user.currentUser);
   const dispatch = useAppDispatch();
-  const [currentView, setCurrentView] = useState<"speaker" | "transcript">("speaker");
-  
+  const [currentView, setCurrentView] = useState<"speaker" | "transcript">(
+    "speaker"
+  );
+
   // 터치 제스처용 Ref
   const touchStartX = useRef(0);
   const touchEndX = useRef(0);
 
   // WebSocket STT 엔드포인트 설정
-  const wsEndpoint = useMemo(() => 'wss://dev.weble.or.kr/ws', []);
+  const wsEndpoint = useMemo(() => "wss://dev.weble.or.kr/ws", []);
 
   // 녹음 세션 통합 훅 사용
   const {
@@ -51,15 +49,31 @@ export default function RecordingPage() {
   } = useRecordingSession(wsEndpoint);
 
   // Transcript 데이터 구조 분해 할당
-  const {
-    visibleTranscript,
-    currentSpeaker,
-    currentText,
-  } = transcriptData;
+  const { visibleTranscript, currentSpeaker, currentText } = transcriptData;
 
   // 녹음 시작 여부 확인 (wsStatus가 idle/connecting이 아니면 시작된 것으로 간주)
   // 또는 visibleTranscript 길이가 0보다 크거나 recordingTime이 0보다 크면 시작된 것
-  const hasStarted = wsStatus === 'streaming' || wsStatus === 'error' || recordingTime > 0 || isPaused;
+  const hasStarted =
+    wsStatus === "streaming" ||
+    wsStatus === "error" ||
+    recordingTime > 0 ||
+    isPaused;
+
+  // 새로고침 방지 (녹음 중일 때)
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      // 녹음이 시작된 상태(진행 중이거나 일시정지 중)일 때만 경고
+      if (hasStarted && wsStatus !== "idle") {
+        e.preventDefault();
+        e.returnValue = ""; // 브라우저 권장 방식
+      }
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, [hasStarted, wsStatus]);
 
   /**
    * 녹음을 종료하고 다음 단계(템플릿 선택)로 이동합니다.
@@ -78,11 +92,11 @@ export default function RecordingPage() {
     // 세션 중지 및 페이지 이동
     await stopSession((audioBlob) => {
       const transcriptText = visibleTranscript
-        .map(item => `${item.speaker}: ${item.text}`)
-        .join('\n\n');
+        .map((item) => `${item.speaker}: ${item.text}`)
+        .join("\n\n");
 
       setTimeout(() => {
-        navigate('/meeting/template-selection', {
+        navigate("/meeting/template-selection", {
           state: {
             transcript: visibleTranscript,
             transcriptText,
@@ -158,7 +172,19 @@ export default function RecordingPage() {
             <div className="bg-white content-stretch flex gap-[12px] h-[44px] items-center justify-center min-w-[44px] mix-blend-multiply px-[2px] py-0 relative rounded-[296px] shrink-0">
               <button
                 type="button"
-                onClick={() => navigate("/dashboard")}
+                onClick={() => {
+                  if (hasStarted && wsStatus !== "idle") {
+                    if (
+                      window.confirm(
+                        "녹음이 진행 중입니다. 페이지를 벗어나면 녹음 데이터가 저장되지 않습니다. 정말 나가시겠습니까?"
+                      )
+                    ) {
+                      navigate("/dashboard");
+                    }
+                  } else {
+                    navigate("/dashboard");
+                  }
+                }}
                 className="content-stretch flex h-[36px] items-center justify-center min-w-[36px] px-[8px] py-0 relative rounded-[100px] shrink-0"
                 aria-label="뒤로가기"
               >
@@ -198,7 +224,9 @@ export default function RecordingPage() {
               type="button"
               onClick={() => setCurrentView("transcript")}
               className={`rounded-[50px] shrink-0 size-[8px] transition-opacity ${
-                currentView === "transcript" ? "bg-black" : "bg-black opacity-30"
+                currentView === "transcript"
+                  ? "bg-black"
+                  : "bg-black opacity-30"
               }`}
               aria-label="전체 기록 보기"
             />
@@ -221,7 +249,7 @@ export default function RecordingPage() {
           ) : currentView === "speaker" ? (
             <div className="flex flex-col items-center justify-center min-h-full">
               <div className="flex flex-col items-center justify-center text-center mb-[120px]">
-                {(currentSpeaker || partialText) ? (
+                {currentSpeaker || partialText ? (
                   <>
                     {currentSpeaker && (
                       <p className="font-['Pretendard:SemiBold',sans-serif] leading-[1.2] text-[#111] text-[22px] text-center text-nowrap mb-12">
@@ -250,7 +278,9 @@ export default function RecordingPage() {
                 <div key={index} className="flex gap-[8px]">
                   <div
                     className="w-[4px] rounded-full flex-shrink-0 self-stretch"
-                    style={{ backgroundColor: getSpeakerColor(item.speakerNumber) }}
+                    style={{
+                      backgroundColor: getSpeakerColor(item.speakerNumber),
+                    }}
                   />
                   <div className="flex-1">
                     <p
@@ -262,12 +292,14 @@ export default function RecordingPage() {
                     >
                       {item.speaker} {item.time}
                     </p>
-                    <p 
+                    <p
                       className="font-['Pretendard:Regular',sans-serif] text-[14px] text-[#111] leading-[1.4] whitespace-pre-line"
                       style={{
-                        backgroundColor: item.isFlush ? '#ffffcc' : 'transparent',
-                        padding: item.isFlush ? '4px 8px' : '0',
-                        borderRadius: item.isFlush ? '4px' : '0',
+                        backgroundColor: item.isFlush
+                          ? "#ffffcc"
+                          : "transparent",
+                        padding: item.isFlush ? "4px 8px" : "0",
+                        borderRadius: item.isFlush ? "4px" : "0",
                       }}
                     >
                       {item.text}
@@ -275,16 +307,16 @@ export default function RecordingPage() {
                   </div>
                 </div>
               ))}
-              
+
               {partialText && (
                 <div className="flex gap-[8px] mt-2">
                   <div
                     className="w-[4px] rounded-full flex-shrink-0 self-stretch"
-                    style={{ backgroundColor: '#868E96' }}
+                    style={{ backgroundColor: "#868E96" }}
                   />
                   <div className="flex-1">
-                    <p 
-                      className="font-['SF_Pro:Regular',sans-serif] font-normal text-[9px] leading-[1.2] tracking-[-0.08px] mb-[4px] text-[#868E96]" 
+                    <p
+                      className="font-['SF_Pro:Regular',sans-serif] font-normal text-[9px] leading-[1.2] tracking-[-0.08px] mb-[4px] text-[#868E96]"
                       style={{ fontVariationSettings: "'wdth' 100" }}
                     >
                       Unknown (임시)

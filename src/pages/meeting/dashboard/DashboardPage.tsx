@@ -63,6 +63,46 @@ export default function DashboardPage() {
   });
   const [showProcessMonitor, setShowProcessMonitor] = useState(false);
 
+  // 새로고침 방지 (파일 업로드/STT 변환 중일 때)
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (isProcessingAudio) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, [isProcessingAudio]);
+
+  /**
+   * 진행 중인 작업이 있을 때 페이지 이동을 확인하는 유틸리티 함수입니다.
+   */
+  const handleProtectedNavigate = (path: string | (() => void)) => {
+    if (isProcessingAudio) {
+      if (
+        window.confirm(
+          "현재 파일 업로드 또는 STT 변환이 진행 중입니다. 페이지를 벗어나면 작업이 중단될 수 있습니다. 정말 이동하시겠습니까?"
+        )
+      ) {
+        if (typeof path === "string") {
+          navigate(path);
+        } else {
+          path();
+        }
+      }
+    } else {
+      if (typeof path === "string") {
+        navigate(path);
+      } else {
+        path();
+      }
+    }
+  };
+
   // 디버깅: templates 로딩 상태 확인
   console.log("DashboardPage - templates loading:", isLoading);
   console.log("DashboardPage - templates error:", isError, error);
@@ -128,7 +168,7 @@ export default function DashboardPage() {
         <div className="flex items-center justify-between px-4 pt-4 pb-3">
           <button
             type="button"
-            onClick={() => navigate("/main")}
+            onClick={() => handleProtectedNavigate("/main")}
             className="flex items-center"
           >
             <img
@@ -140,7 +180,7 @@ export default function DashboardPage() {
           <div className="flex items-center gap-3">
             <button
               type="button"
-              onClick={() => navigate("/profile")}
+              onClick={() => handleProtectedNavigate("/profile")}
               className="w-6 h-6 flex items-center justify-center"
               aria-label="프로필"
             >
@@ -170,7 +210,7 @@ export default function DashboardPage() {
             </button>
             <button
               type="button"
-              onClick={() => logout()}
+              onClick={() => handleProtectedNavigate(() => logout())}
               className="w-6 h-6 flex items-center justify-center"
               aria-label="로그아웃"
             >
@@ -184,7 +224,7 @@ export default function DashboardPage() {
           <div className="w-full">
             {/* Time Usage Card */}
             <div
-              onClick={() => navigate("/credit/purchase")}
+              onClick={() => handleProtectedNavigate("/credit/purchase")}
               className="bg-white rounded-[13px] p-4 cursor-pointer h-[177px] flex flex-col"
             >
               <div className="flex items-center justify-between mb-6">
@@ -218,7 +258,7 @@ export default function DashboardPage() {
         <div className="px-4 mt-6">
           <button
             type="button"
-            onClick={() => navigate("/records")}
+            onClick={() => handleProtectedNavigate("/records")}
             className="w-full bg-white rounded-[13px] px-4 py-3 flex items-center justify-between hover:bg-neutral-50 transition-colors"
           >
             <p className="font-['SF_Pro:Medium',sans-serif] font-medium text-[14px] text-[#111] leading-[1.2]">
@@ -243,7 +283,7 @@ export default function DashboardPage() {
               </button>
               <button
                 type="button"
-                onClick={() => navigate("/templates")}
+                onClick={() => handleProtectedNavigate("/templates")}
                 className="bg-white rounded-[20px] px-12 py-4 hover:bg-neutral-50 transition-colors border border-[#dee2e6] min-w-[200px]"
               >
                 <p className="font-['SF_Pro:Medium',sans-serif] font-medium text-[14px] text-[#111] leading-[1.2]">
