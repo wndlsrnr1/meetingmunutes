@@ -1,0 +1,5 @@
+{
+  "name": "Copy of ZipMind - AI Zip Explorer",
+  "description": "Upload existing ZIP files, explore their contents in the browser, and use Gemini AI to analyze code or summarize documents within the archive.",
+  "requestFramePermissions": []
+}
