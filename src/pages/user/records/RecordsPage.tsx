@@ -351,6 +351,18 @@ export default function RecordsPage() {
             }
           </div>
         </div>
+
+        ${Object.entries(detail.customFields || {})
+          .map(
+            ([name, value]) => `
+          <div class="section">
+            <div class="section-title">${name}</div>
+            <hr class="section-divider" />
+            <div class="section-content">${value || `${name} 내용이 없습니다.`}</div>
+          </div>
+        `
+          )
+          .join("")}
       </body>
       </html>
     `;
@@ -574,6 +586,16 @@ export default function RecordsPage() {
       `;
       await addSectionToPDF(createSection(schedulesHtml));
       yPosition += 5;
+
+      // 커스텀 섹션 추가
+      if (detail.customFields && Object.keys(detail.customFields).length > 0) {
+        for (const [name, value] of Object.entries(detail.customFields)) {
+          await addContentSection(
+            name,
+            (value as string) || `${name} 내용이 없습니다.`
+          );
+        }
+      }
 
       pdf.save(`${detail.title || "회의록"}.pdf`);
       alert("PDF 파일 다운로드가 완료되었습니다.");

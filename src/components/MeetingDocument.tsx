@@ -241,7 +241,8 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
           {decisions.length > 0 ? (
             <ul
               style={{
-                fontFamily: "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif",
+                fontFamily:
+                  "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif",
                 fontSize: "12px",
                 fontWeight: "400",
                 lineHeight: "1.6",
@@ -259,7 +260,8 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
           ) : (
             <p
               style={{
-                fontFamily: "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif",
+                fontFamily:
+                  "'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif",
                 fontSize: "12px",
                 fontWeight: "400",
                 lineHeight: "1.6",
@@ -385,6 +387,8 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
 
     // 커스텀 섹션 (기본 섹션이 아닌 경우)
     if (!standardSections.includes(sectionName)) {
+      const customValue = meeting.customFields?.[sectionName];
+
       return (
         <div key={index} className="mb-[20px]">
           <p
@@ -406,10 +410,11 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
               fontSize: "12px",
               fontWeight: "400",
               lineHeight: "1.6",
-              color: "#495057",
+              color: customValue ? "#495057" : "#adb5bd",
+              whiteSpace: "pre-wrap",
             }}
           >
-            {sectionName} 내용이 표시됩니다.
+            {customValue || `${sectionName} 내용이 없습니다.`}
           </p>
         </div>
       );

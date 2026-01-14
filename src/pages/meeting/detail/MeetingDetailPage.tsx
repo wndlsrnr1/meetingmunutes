@@ -78,7 +78,16 @@ export default function MeetingDetailPage() {
             schedule: true,
             meetingDate: true,
           },
-          sections: [],
+          sections: [
+            ...(minutesData.participants && minutesData.participants.length > 0
+              ? ["참석자"]
+              : []),
+            ...(minutesData.meetingOverview ? ["회의 개요"] : []),
+            "주요 요약",
+            "결정 사항",
+            "향후 일정",
+            ...Object.keys(minutesData.customFields || {}),
+          ],
         },
       }
     : null;
