@@ -154,9 +154,14 @@ export default function RecordsPage() {
     }
   };
 
-  // Word 다운로드 (HTML 기반)
+  // Word 다운로드 (HTML 기반) - 상세보기 디자인과 통일
   const downloadAsWord = async (detail: any) => {
-    // HTML 문서 생성
+    const formatDateFull = (dateStr: string) => {
+      if (!dateStr) return "";
+      const date = new Date(dateStr);
+      return `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일`;
+    };
+
     const htmlContent = `
       <!DOCTYPE html>
       <html>
@@ -165,120 +170,197 @@ export default function RecordsPage() {
         <title>${detail.title || "회의록"}</title>
         <style>
           body {
-            font-family: 'Malgun Gothic', '맑은 고딕', Arial, sans-serif;
-            margin: 40px;
+            font-family: 'Malgun Gothic', '맑은 고딕', 'Apple SD Gothic Neo', sans-serif;
+            margin: 50px;
             line-height: 1.6;
+            color: #495057;
+            font-size: 12px;
           }
-          h1 {
+          .title-main {
             text-align: center;
-            font-size: 24px;
-            margin-bottom: 10px;
+            font-size: 18px;
+            font-weight: 600;
+            color: #111;
+            margin-bottom: 8px;
           }
-          h2 {
+          .title-sub {
             text-align: center;
-            font-size: 20px;
+            font-size: 13px;
+            font-weight: 400;
+            margin-bottom: 16px;
+            color: #495057;
+          }
+          .main-divider {
+            width: 100%;
+            height: 1.5pt;
+            background-color: #868E96;
+            margin-bottom: 12px;
+            border: none;
+          }
+          .meta-container {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 24px;
+            font-size: 11px;
+          }
+          .meta-date {
+            font-weight: 500;
+          }
+          .meta-author {
+            text-align: right;
+          }
+          .author-label {
+            font-weight: 600;
+            font-size: 11px;
+            color: #212529;
+            display: block;
+          }
+          .author-value {
+            font-weight: 400;
+            font-size: 10px;
+          }
+          .section {
             margin-bottom: 20px;
           }
-          h3 {
-            font-size: 16px;
-            margin-top: 20px;
+          .section-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: #212529;
+            margin-bottom: 8px;
+          }
+          .section-divider {
+            width: 100%;
+            height: 0.5pt;
+            background-color: #dee2e6;
             margin-bottom: 10px;
-            border-bottom: 2px solid #333;
-            padding-bottom: 5px;
+            border: none;
           }
-          .meta-info {
-            margin-bottom: 20px;
-          }
-          .meta-info p {
-            margin: 5px 0;
-          }
-          .content {
-            margin: 20px 0;
+          .section-content {
+            font-size: 12px;
+            white-space: pre-wrap;
           }
           ul {
-            margin: 10px 0;
+            margin: 8px 0;
             padding-left: 20px;
           }
           li {
-            margin: 5px 0;
+            margin-bottom: 8px;
+          }
+          .schedule-item {
+            background-color: #f8f9fa;
+            padding: 12px;
+            margin-bottom: 8px;
+            border-radius: 4px;
+          }
+          .schedule-title {
+            font-weight: 500;
+            font-size: 12px;
+            color: #212529;
+            margin: 0;
+          }
+          .schedule-date {
+            font-size: 11px;
+            color: #6c757d;
+            margin: 2px 0 0 0;
           }
         </style>
       </head>
       <body>
-        <h1>회의록</h1>
-        <h2>${detail.title || ""}</h2>
+        <div class="title-main">회의록</div>
+        <div class="title-sub">${detail.title || ""}</div>
+        <hr class="main-divider" />
         
-        <div class="meta-info">
-          <p><strong>회의 날짜:</strong> ${new Date(detail.meetingAt).toLocaleDateString("ko-KR")}</p>
-          ${detail.departmentName ? `<p><strong>부서:</strong> ${detail.departmentName}</p>` : ""}
-          ${detail.author ? `<p><strong>작성자:</strong> ${detail.author}</p>` : ""}
-          ${detail.participants && detail.participants.length > 0 ? `<p><strong>참석자:</strong> ${detail.participants.join(", ")}</p>` : ""}
-        </div>
-        
-        <h3>요약</h3>
-        <div class="content">
-          <p>${detail.summary || ""}</p>
-        </div>
-        
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom: 24px;">
+          <tr>
+            <td align="left" style="font-size: 11px; font-weight: 500; color: #495057;">
+              ${formatDateFull(detail.meetingAt)}
+            </td>
+            ${
+              detail.author
+                ? `
+            <td align="right" style="vertical-align: top;">
+              <span style="font-size: 11px; font-weight: 600; color: #212529;">작성자</span><br/>
+              <span style="font-size: 10px; font-weight: 400; color: #495057;">${detail.author}</span>
+            </td>
+            `
+                : ""
+            }
+          </tr>
+        </table>
+
+        ${
+          detail.participants && detail.participants.length > 0
+            ? `
+          <div class="section">
+            <div class="section-title">참석자</div>
+            <div class="section-content">${detail.participants.join(", ")}</div>
+          </div>
+        `
+            : ""
+        }
+
         ${
           detail.meetingOverview
             ? `
-          <h3>회의 개요</h3>
-          <div class="content">
-            <p>${detail.meetingOverview}</p>
+          <div class="section">
+            <div class="section-title">회의 개요</div>
+            <hr class="section-divider" />
+            <div class="section-content">${detail.meetingOverview}</div>
           </div>
         `
             : ""
         }
-        
-        ${
-          detail.fullContent
-            ? `
-          <h3>회의 내용</h3>
-          <div class="content">
-            <p>${detail.fullContent.replace(/\n/g, "<br>")}</p>
+
+        <div class="section">
+          <div class="section-title">주요 요약</div>
+          <hr class="section-divider" />
+          <div class="section-content">${detail.summary || "내용이 없습니다."}</div>
+        </div>
+
+        <div class="section">
+          <div class="section-title">결정 사항</div>
+          <hr class="section-divider" />
+          ${
+            detail.decisions && detail.decisions.length > 0
+              ? `
+            <ul class="section-content">
+              ${detail.decisions.map((d: string) => `<li>${d}</li>`).join("")}
+            </ul>
+          `
+              : `<div class="section-content" style="color: #adb5bd;">회의에서 결정된 사항이 없습니다.</div>`
+          }
+        </div>
+
+        <div class="section">
+          <div class="section-title">향후 일정</div>
+          <hr class="section-divider" />
+          <div>
+            ${
+              detail.schedules && detail.schedules.length > 0
+                ? detail.schedules
+                    .map(
+                      (s: any) => `
+                  <div class="schedule-item">
+                    <p class="schedule-title">${s.name || s.title}</p>
+                    <p class="schedule-date">${formatDateFull(s.dueAt || s.date)} (담당: ${s.assignee})</p>
+                  </div>
+                `
+                    )
+                    .join("")
+                : `<div class="section-content" style="color: #adb5bd;">등록된 일정이 없습니다.</div>`
+            }
           </div>
-        `
-            : ""
-        }
-        
-        ${
-          detail.decisions && detail.decisions.length > 0
-            ? `
-          <h3>결정 사항</h3>
-          <ul>
-            ${detail.decisions.map((decision: string) => `<li>${decision}</li>`).join("")}
-          </ul>
-        `
-            : ""
-        }
-        
-        ${
-          detail.schedules && detail.schedules.length > 0
-            ? `
-          <h3>일정</h3>
-          <ul>
-            ${detail.schedules
-              .map(
-                (schedule: any) =>
-                  `<li>${schedule.name} (담당: ${schedule.assignee}, 기한: ${new Date(schedule.dueAt).toLocaleDateString("ko-KR")})</li>`
-              )
-              .join("")}
-          </ul>
-        `
-            : ""
-        }
+        </div>
       </body>
       </html>
     `;
 
-    // HTML을 Blob으로 변환하여 다운로드
     const blob = new Blob([htmlContent], { type: "application/msword" });
     downloadBlob(blob, `${detail.title || "회의록"}.doc`);
     alert("워드 파일 다운로드가 완료되었습니다.");
   };
 
-  // PDF 다운로드 (html2canvas 사용 - 섹션별 처리)
+  // PDF 다운로드 - 상세보기 디자인과 완벽 통일
   const downloadAsPDF = async (detail: any) => {
     try {
       const pdf = new jsPDF({
@@ -289,26 +371,38 @@ export default function RecordsPage() {
 
       const pageWidth = pdf.internal.pageSize.getWidth();
       const pageHeight = pdf.internal.pageSize.getHeight();
-      const margin = 20;
+      const margin = 20; // 상세보기의 20mm 여백 반영
       const contentWidth = pageWidth - margin * 2;
-      let yPosition = margin;
+      let yPosition = 15; // 상단 여백 15mm
+
+      // 공통 날짜 포맷팅 함수
+      const formatDateFull = (dateStr: string) => {
+        if (!dateStr) {
+          const now = new Date();
+          return `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`;
+        }
+        const date = new Date(dateStr);
+        return `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일`;
+      };
 
       // 공통 스타일
       const commonStyle = `
-        font-family: 'Pretendard', 'Malgun Gothic', '맑은 고딕', sans-serif;
+        font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', '맑은 고딕', sans-serif;
         background-color: #ffffff;
         box-sizing: border-box;
+        width: ${contentWidth}mm;
+        color: #495057;
       `;
 
       // 섹션 생성 헬퍼 함수
-      const createSection = (content: string) => {
+      const createSection = (content: string, width?: string) => {
         const container = document.createElement("div");
         container.style.cssText = `
           ${commonStyle}
           position: absolute;
           left: -9999px;
-          width: ${contentWidth}mm;
-          padding: 10mm;
+          ${width ? `width: ${width};` : ""}
+          padding: 0;
         `;
         container.innerHTML = content;
         document.body.appendChild(container);
@@ -316,9 +410,12 @@ export default function RecordsPage() {
       };
 
       // 섹션을 PDF에 추가하는 함수
-      const addSectionToPDF = async (container: HTMLElement) => {
+      const addSectionToPDF = async (
+        container: HTMLElement,
+        customY?: number
+      ) => {
         const canvas = await html2canvas(container, {
-          scale: 2,
+          scale: 3, // 품질 향상을 위해 스케일 업
           useCORS: true,
           logging: false,
           backgroundColor: "#ffffff",
@@ -327,179 +424,156 @@ export default function RecordsPage() {
         document.body.removeChild(container);
 
         const imgData = canvas.toDataURL("image/png");
-        const imgWidth = contentWidth;
-        const imgHeight = (canvas.height * contentWidth) / canvas.width;
 
-        // 현재 페이지에 공간이 충분한지 확인
-        if (yPosition + imgHeight > pageHeight - margin) {
-          // 새 페이지 추가
+        // canvas.width가 0인 경우 방지
+        if (canvas.width === 0) return;
+
+        // 원본 비율 유지하면서 contentWidth에 맞춤
+        const finalWidth = contentWidth;
+        const finalHeight = (canvas.height * contentWidth) / canvas.width;
+
+        if (customY !== undefined) {
+          yPosition = customY;
+        }
+
+        if (yPosition + finalHeight > pageHeight - margin) {
           pdf.addPage();
           yPosition = margin;
         }
 
-        // 이미지가 한 페이지보다 크면 분할
-        if (imgHeight > pageHeight - margin * 2) {
-          let remainingHeight = imgHeight;
-          let sourceY = 0;
-
-          while (remainingHeight > 0) {
-            const availableHeight = pageHeight - yPosition - margin;
-            const sliceHeight = Math.min(availableHeight, remainingHeight);
-
-            // 원본 이미지에서 잘라낼 영역 계산
-            const sourceHeight = (sliceHeight * canvas.height) / imgHeight;
-
-            // 임시 canvas 생성하여 이미지 일부만 추출
-            const tempCanvas = document.createElement("canvas");
-            tempCanvas.width = canvas.width;
-            tempCanvas.height = sourceHeight;
-            const tempCtx = tempCanvas.getContext("2d");
-
-            if (tempCtx) {
-              tempCtx.drawImage(
-                canvas,
-                0,
-                sourceY,
-                canvas.width,
-                sourceHeight,
-                0,
-                0,
-                canvas.width,
-                sourceHeight
-              );
-
-              const slicedImgData = tempCanvas.toDataURL("image/png");
-              pdf.addImage(
-                slicedImgData,
-                "PNG",
-                margin,
-                yPosition,
-                imgWidth,
-                sliceHeight
-              );
-            }
-
-            remainingHeight -= sliceHeight;
-            sourceY += sourceHeight;
-
-            if (remainingHeight > 0) {
-              pdf.addPage();
-              yPosition = margin;
-            } else {
-              yPosition += sliceHeight;
-            }
-          }
-        } else {
-          pdf.addImage(imgData, "PNG", margin, yPosition, imgWidth, imgHeight);
-          yPosition += imgHeight + 5; // 섹션 간 여백
-        }
+        pdf.addImage(
+          imgData,
+          "PNG",
+          margin,
+          yPosition,
+          finalWidth,
+          finalHeight
+        );
+        yPosition += finalHeight;
       };
 
-      // 1. 헤더 (제목)
+      // 1. 헤더 (디테일 뷰의 제목 스타일)
       const headerSection = createSection(`
-        <div>
-          <h1 style="text-align: center; font-size: 24px; font-weight: 600; margin: 0 0 8px 0; color: #111;">
-            회의록
-          </h1>
-          <h2 style="text-align: center; font-size: 20px; font-weight: 500; margin: 0 0 20px 0; color: #111;">
-            ${detail.title || ""}
-          </h2>
+        <div style="text-align: center; margin-bottom: 16px;">
+          <p style="font-size: 18px; font-weight: 600; color: #111; margin: 0 0 8px 0;">회의록</p>
+          <p style="font-size: 13px; font-weight: 400; color: #495057; margin: 0;">${detail.title || ""}</p>
         </div>
+        <div style="width: 100%; height: 1.5px; background-color: #868E96; margin-bottom: 12px;"></div>
       `);
       await addSectionToPDF(headerSection);
 
-      // 2. 메타 정보
+      // 2. 메타 정보 (날짜 및 작성자)
       const metaSection = createSection(`
-        <div style="font-size: 13px; color: #495057; line-height: 1.8;">
-          <p style="margin: 4px 0;"><strong>회의 날짜:</strong> ${new Date(detail.meetingAt).toLocaleDateString("ko-KR")}</p>
-          ${detail.departmentName ? `<p style="margin: 4px 0;"><strong>부서:</strong> ${detail.departmentName}</p>` : ""}
-          ${detail.author ? `<p style="margin: 4px 0;"><strong>작성자:</strong> ${detail.author}</p>` : ""}
-          ${detail.participants && detail.participants.length > 0 ? `<p style="margin: 4px 0;"><strong>참석자:</strong> ${detail.participants.join(", ")}</p>` : ""}
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; font-size: 11px;">
+          <div style="font-weight: 500;">${formatDateFull(detail.meetingAt)}</div>
+          ${
+            detail.author
+              ? `
+            <div style="text-align: right;">
+              <div style="font-size: 11px; font-weight: 600; color: #212529; margin-bottom: 4px;">작성자</div>
+              <div style="font-size: 10px; font-weight: 400;">${detail.author}</div>
+            </div>
+          `
+              : ""
+          }
         </div>
       `);
       await addSectionToPDF(metaSection);
+      yPosition += 10; // 메타 정보 후 여백
 
-      // 3. 요약
-      const summarySection = createSection(`
-        <div>
-          <h3 style="font-size: 16px; font-weight: 600; margin: 10px 0 10px 0; padding-bottom: 6px; border-bottom: 2px solid #333; color: #111;">
-            요약
-          </h3>
-          <p style="font-size: 13px; line-height: 1.7; color: #333; margin: 8px 0; white-space: pre-wrap;">
-            ${detail.summary || ""}
-          </p>
-        </div>
-      `);
-      await addSectionToPDF(summarySection);
+      // 3. 동적 섹션 렌더링 함수
+      const addContentSection = async (
+        title: string,
+        content: string | string[],
+        isList = false
+      ) => {
+        const isEmpty =
+          !isList &&
+          typeof content === "string" &&
+          (content.includes("않습니다") || content.includes("없습니다"));
+        const sectionHtml = `
+          <div style="margin-bottom: 20px;">
+            <p style="font-size: 13px; font-weight: 600; color: #212529; margin: 0 0 8px 0;">${title}</p>
+            <div style="width: 100%; height: 1px; background-color: #dee2e6; margin-bottom: 10px;"></div>
+            ${
+              isList && Array.isArray(content)
+                ? `
+              <ul style="margin: 0; padding-left: 20px; font-size: 12px; line-height: 1.6;">
+                ${content.map((item) => `<li style="margin-bottom: 8px;">${item}</li>`).join("")}
+              </ul>
+            `
+                : `
+              <p style="font-size: 12px; line-height: 1.6; margin: 0; white-space: pre-wrap; color: ${isEmpty ? "#adb5bd" : "#495057"};">${content}</p>
+            `
+            }
+          </div>
+        `;
+        const section = createSection(sectionHtml);
+        await addSectionToPDF(section);
+        yPosition += 5; // 섹션 간 간격
+      };
 
-      // 4. 회의 개요
+      // 참석자
+      if (detail.participants && detail.participants.length > 0) {
+        const participantsHtml = `
+          <div style="margin-bottom: 20px;">
+            <p style="font-size: 13px; font-weight: 600; color: #212529; margin: 0 0 8px 0;">참석자</p>
+            <p style="font-size: 12px; line-height: 1.6; margin: 0;">${detail.participants.join(", ")}</p>
+          </div>
+        `;
+        await addSectionToPDF(createSection(participantsHtml));
+        yPosition += 5;
+      }
+
+      // 회의 개요
       if (detail.meetingOverview) {
-        const overviewSection = createSection(`
-          <div>
-            <h3 style="font-size: 16px; font-weight: 600; margin: 10px 0 10px 0; padding-bottom: 6px; border-bottom: 2px solid #333; color: #111;">
-              회의 개요
-            </h3>
-            <p style="font-size: 13px; line-height: 1.7; color: #333; margin: 8px 0; white-space: pre-wrap;">
-              ${detail.meetingOverview}
-            </p>
-          </div>
-        `);
-        await addSectionToPDF(overviewSection);
+        await addContentSection("회의 개요", detail.meetingOverview);
       }
 
-      // 5. 회의 내용
-      if (detail.fullContent) {
-        const contentSection = createSection(`
-          <div>
-            <h3 style="font-size: 16px; font-weight: 600; margin: 10px 0 10px 0; padding-bottom: 6px; border-bottom: 2px solid #333; color: #111;">
-              회의 내용
-            </h3>
-            <p style="font-size: 13px; line-height: 1.7; color: #333; margin: 8px 0; white-space: pre-wrap;">
-              ${detail.fullContent}
-            </p>
-          </div>
-        `);
-        await addSectionToPDF(contentSection);
-      }
+      // 주요 요약
+      await addContentSection(
+        "주요 요약",
+        detail.summary || "내용이 없습니다."
+      );
 
-      // 6. 결정 사항
-      if (detail.decisions && detail.decisions.length > 0) {
-        const decisionsSection = createSection(`
-          <div>
-            <h3 style="font-size: 16px; font-weight: 600; margin: 10px 0 10px 0; padding-bottom: 6px; border-bottom: 2px solid #333; color: #111;">
-              결정 사항
-            </h3>
-            <ul style="margin: 8px 0; padding-left: 24px; font-size: 13px; line-height: 1.8; color: #333;">
-              ${detail.decisions.map((decision: string) => `<li style="margin: 6px 0;">${decision}</li>`).join("")}
-            </ul>
-          </div>
-        `);
-        await addSectionToPDF(decisionsSection);
-      }
+      // 결정 사항
+      await addContentSection(
+        "결정 사항",
+        detail.decisions && detail.decisions.length > 0
+          ? detail.decisions
+          : "회의에서 결정된 사항이 없습니다.",
+        detail.decisions && detail.decisions.length > 0
+      );
 
-      // 7. 일정
-      if (detail.schedules && detail.schedules.length > 0) {
-        const schedulesSection = createSection(`
-          <div>
-            <h3 style="font-size: 16px; font-weight: 600; margin: 10px 0 10px 0; padding-bottom: 6px; border-bottom: 2px solid #333; color: #111;">
-              일정
-            </h3>
-            <ul style="margin: 8px 0; padding-left: 24px; font-size: 13px; line-height: 1.8; color: #333;">
+      // 향후 일정
+      const schedulesHtml = `
+        <div style="margin-bottom: 20px;">
+          <p style="font-size: 13px; font-weight: 600; color: #212529; margin: 0 0 8px 0;">향후 일정</p>
+          <div style="width: 100%; height: 1px; background-color: #dee2e6; margin-bottom: 12px;"></div>
+          ${
+            detail.schedules && detail.schedules.length > 0
+              ? `
+            <div style="display: flex; flex-direction: column; gap: 8px;">
               ${detail.schedules
                 .map(
-                  (schedule: any) => `
-                <li style="margin: 6px 0;">
-                  ${schedule.name} 
-                  <span style="color: #666;">(담당: ${schedule.assignee}, 기한: ${new Date(schedule.dueAt).toLocaleDateString("ko-KR")})</span>
-                </li>
+                  (s: any) => `
+                <div style="background-color: #f8f9fa; border-radius: 4px; padding: 12px; display: flex; align-items: center; margin-bottom: 8px;">
+                  <div style="display: flex; flex-direction: column; gap: 2px;">
+                    <p style="font-size: 12px; font-weight: 500; color: #212529; margin: 0;">${s.name || s.title}</p>
+                    <p style="font-size: 11px; color: #6c757d; margin: 0;">${formatDateFull(s.dueAt || s.date)} (담당: ${s.assignee})</p>
+                  </div>
+                </div>
               `
                 )
                 .join("")}
-            </ul>
-          </div>
-        `);
-        await addSectionToPDF(schedulesSection);
-      }
+            </div>
+          `
+              : `<p style="font-size: 12px; color: #adb5bd; margin: 0;">등록된 일정이 없습니다.</p>`
+          }
+        </div>
+      `;
+      await addSectionToPDF(createSection(schedulesHtml));
+      yPosition += 5;
 
       pdf.save(`${detail.title || "회의록"}.pdf`);
       alert("PDF 파일 다운로드가 완료되었습니다.");
