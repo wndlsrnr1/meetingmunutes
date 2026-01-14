@@ -14,6 +14,7 @@ interface EditMinutesModalProps {
     decisions?: string[];
     schedules?: MinutesSchedule[];
     participants?: string[];
+    customFields?: Record<string, string>;
   };
 }
 
@@ -32,6 +33,7 @@ export default function EditMinutesModal({
   const [meetingOverview, setMeetingOverview] = useState("");
   const [decisions, setDecisions] = useState<string[]>([]);
   const [participants, setParticipants] = useState<string[]>([]);
+  const [customFields, setCustomFields] = useState<Record<string, string>>({});
 
   useEffect(() => {
     if (minutesData) {
@@ -45,6 +47,7 @@ export default function EditMinutesModal({
       setMeetingOverview(fullMinutesData.meetingOverview || "");
       setDecisions(fullMinutesData.decisions || []);
       setParticipants(fullMinutesData.participants || []);
+      setCustomFields(fullMinutesData.customFields || {});
     }
   }, [minutesData, fullMinutesData]);
 
@@ -57,8 +60,17 @@ export default function EditMinutesModal({
       meetingOverview,
       decisions,
       participants,
+      customFields,
     };
     onSave(updatedData);
+  };
+
+  // 커스텀 필드 수정
+  const handleUpdateCustomField = (key: string, value: string) => {
+    setCustomFields((prev) => ({
+      ...prev,
+      [key]: value,
+    }));
   };
 
   // 결정사항 추가
@@ -291,6 +303,23 @@ export default function EditMinutesModal({
                 )}
               </div>
             </div>
+
+            {/* Custom Fields */}
+            {Object.keys(customFields).map((key) => (
+              <div key={key}>
+                <label className="block font-['Pretendard:Medium',sans-serif] text-[12px] text-[#495057] mb-1">
+                  {key}
+                </label>
+                <textarea
+                  value={customFields[key] || ""}
+                  onChange={(e) => handleUpdateCustomField(key, e.target.value)}
+                  placeholder={`${key} 내용을 입력하세요`}
+                  rows={5}
+                  className="w-full px-3 py-2 bg-white rounded-[6px] border border-[#e9ecef] font-['Pretendard:Regular',sans-serif] text-[13px] text-[#111] placeholder:text-[#adb5bd] focus:outline-none focus:border-[#0088FF] resize-none"
+                  disabled={isSaving}
+                />
+              </div>
+            ))}
           </div>
         </div>
 

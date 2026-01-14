@@ -126,7 +126,10 @@ function templateFormReducer(
         // ✅ 백엔드 응답에 배열로 온 경우
         action.template.fieldsSchemaJson.forEach((field: any) => {
           if (field.name) {
-            sections.push({ name: field.name, selected: true });
+            sections.push({
+              name: field.name,
+              selected: field.visible !== false, // visible이 명시적으로 false가 아니면 true
+            });
           }
         });
       } else if (action.template.fieldsSchemaJsonString) {
@@ -138,7 +141,10 @@ function templateFormReducer(
           if (Array.isArray(customFields)) {
             customFields.forEach((field: any) => {
               if (field.name) {
-                sections.push({ name: field.name, selected: true });
+                sections.push({
+                  name: field.name,
+                  selected: field.visible !== false, // visible이 명시적으로 false가 아니면 true
+                });
               }
             });
           }
@@ -259,7 +265,7 @@ function templateFormReducer(
     case "UPDATE_SECTION": {
       const newSections = [...state.formData.sections];
       newSections[action.index] = {
-        ...newSections[action.index] ,
+        ...newSections[action.index],
         name: action.value,
       };
       return {
@@ -380,25 +386,21 @@ export default function TemplatesPage() {
       }
     });
 
-    // 커스텀 섹션들 수집 (표준 섹션이 아닌 것들)
+    // 커스텀 섹션들 수집 (표준 섹션이 아닌 것들 중 선택된 것만)
     const standardSectionNames = Object.keys(sectionMap);
-    const customSections = selectedSections.filter(
+    const selectedCustomSections = selectedSections.filter(
       (name) => !standardSectionNames.includes(name)
     );
 
-    // fieldsSchemaJsonString - 선택 필드 (커스텀 섹션이 있을 때만 전송)
-    if (customSections.length > 0) {
-      const fieldsSchema = customSections.map((name) => ({
-        name,
-        type: "text",
-        required: false,
-      }));
-      formData.append("fieldsSchemaJsonString", JSON.stringify(fieldsSchema));
-      console.log("커스텀 섹션:", customSections);
-      console.log("fieldsSchemaJsonString:", JSON.stringify(fieldsSchema));
-    } else {
-      console.log("⚠️ 커스텀 섹션 없음 - fieldsSchemaJsonString 전송 안 함");
-    }
+    // fieldsSchemaJsonString - 선택된 커스텀 섹션만 전송 (체크 해제된 것은 회의록에 안 나타남)
+    const fieldsSchema = selectedCustomSections.map((name) => ({
+      name,
+      type: "text",
+      required: false,
+    }));
+    formData.append("fieldsSchemaJsonString", JSON.stringify(fieldsSchema));
+    console.log("선택된 커스텀 섹션:", selectedCustomSections);
+    console.log("fieldsSchemaJsonString:", JSON.stringify(fieldsSchema));
 
     // departmentName - 선택 필드 (값이 있을 때만 전송)
     if (state.formData.department?.trim()) {
@@ -575,9 +577,9 @@ export default function TemplatesPage() {
 
             if (
               !responseData.fieldsSchemaJsonString &&
-              customSections.length > 0
+              selectedCustomSections.length > 0
             ) {
-              const fieldsSchema = customSections.map((name) => ({
+              const fieldsSchema = selectedCustomSections.map((name) => ({
                 name,
                 type: "text",
                 required: false,
@@ -774,9 +776,9 @@ export default function TemplatesPage() {
 
           if (
             !responseData.fieldsSchemaJsonString &&
-            customSections.length > 0
+            selectedCustomSections.length > 0
           ) {
-            const fieldsSchema = customSections.map((name) => ({
+            const fieldsSchema = selectedCustomSections.map((name) => ({
               name,
               type: "text",
               required: false,

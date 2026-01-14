@@ -1032,6 +1032,7 @@ export default function RecordsPage() {
                 decisions: selectedMinutesDetail.decisions,
                 schedules: selectedMinutesDetail.schedules,
                 participants: selectedMinutesDetail.participants,
+                customFields: selectedMinutesDetail.customFields,
               }
             : undefined
         }
