@@ -29,6 +29,7 @@ export default function CalendarPage() {
   const [selectedMonth, setSelectedMonth] = useState(koreanDate.month);
   const [showEventModal, setShowEventModal] = useState(false);
   const [editingEvent, setEditingEvent] = useState<Calendar | null>(null);
+  const [showDayEventsModal, setShowDayEventsModal] = useState(false);
 
   // Event form states
   const [eventTitle, setEventTitle] = useState("");
@@ -111,7 +112,19 @@ export default function CalendarPage() {
   });
 
   const handleDateClick = (day: number) => {
-    setSelectedDate(day);
+    const hasEvents = calendars.some((event) => {
+      const eventDate = new Date(event.dueAt);
+      return (
+        eventDate.getFullYear() === selectedYear &&
+        eventDate.getMonth() + 1 === selectedMonth &&
+        eventDate.getDate() === day
+      );
+    });
+
+    if (hasEvents) {
+      setSelectedDate(day);
+      setShowDayEventsModal(true);
+    }
   };
 
   const handleYearMonthConfirm = () => {
@@ -495,6 +508,7 @@ export default function CalendarPage() {
               selectedDate={selectedDate}
               onDateClick={handleDateClick}
               isExpanded={isExpanded}
+              events={calendars}
             />
           </div>
         </div>
@@ -676,9 +690,113 @@ export default function CalendarPage() {
           </div>
         )}
 
+        {/* Day Events Modal - 일별 일정 모달 */}
+        {showDayEventsModal && (
+          <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center">
+            <div className="bg-white rounded-[16px] w-[340px] h-[600px] flex flex-col p-6">
+              <div className="flex items-center justify-between mb-4 shrink-0">
+                <h3
+                  className="font-['SF_Pro:Semibold',sans-serif] text-[20px] text-[#111]"
+                  style={{ fontVariationSettings: "'wdth' 100" }}
+                >
+                  {selectedMonth}월 {selectedDate}일 일정
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setShowDayEventsModal(false)}
+                  className="text-[#666]"
+                >
+                  <X className="w-6 h-6" />
+                </button>
+              </div>
+
+              <div className="overflow-y-auto flex-1 flex flex-col gap-[10px]">
+                {calendars
+                  .filter((event) => {
+                    const eventDate = new Date(event.dueAt);
+                    return (
+                      eventDate.getFullYear() === selectedYear &&
+                      eventDate.getMonth() + 1 === selectedMonth &&
+                      eventDate.getDate() === selectedDate
+                    );
+                  })
+                  .sort(
+                    (a, b) =>
+                      new Date(a.dueAt).getTime() - new Date(b.dueAt).getTime()
+                  )
+                  .map((event) => {
+                    const eventDate = new Date(event.dueAt);
+                    const timeStr = `${String(eventDate.getHours()).padStart(
+                      2,
+                      "0"
+                    )}:${String(eventDate.getMinutes()).padStart(2, "0")}`;
+
+                    return (
+                      <button
+                        key={event.id}
+                        type="button"
+                        onClick={() => {
+                          handleEditEvent(event);
+                        }}
+                        className="bg-[rgba(0,136,255,0.1)] min-h-[78px] relative rounded-[12px] w-full shrink-0 text-left mb-3"
+                      >
+                        <div className="flex flex-col justify-center size-full px-[16px] py-[12px]">
+                          <p
+                            className="font-['SF_Pro:Medium',sans-serif] font-[510] relative text-[#111] text-[16px] mb-1 line-clamp-1 break-all"
+                            style={{ fontVariationSettings: "'wdth' 100" }}
+                          >
+                            {event.name}
+                          </p>
+                          <div className="flex items-center gap-2">
+                            {timeStr !== "00:00" && (
+                              <div className="flex items-center gap-1">
+                                <div className="relative shrink-0 size-[11px]">
+                                  <svg
+                                    className="block size-full"
+                                    fill="none"
+                                    preserveAspectRatio="none"
+                                    viewBox="0 0 11 11"
+                                  >
+                                    <path
+                                      d={svgPaths.p1f658e00}
+                                      fill="white"
+                                      stroke="#343a40"
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      strokeWidth="2"
+                                    />
+                                    <path
+                                      d={svgPaths.p105d7900}
+                                      stroke="#343a40"
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                      strokeWidth="2"
+                                    />
+                                  </svg>
+                                </div>
+                                <p
+                                  className="font-['SF_Pro:Regular',sans-serif] font-normal text-[#343a40] text-[11px]"
+                                  style={{
+                                    fontVariationSettings: "'wdth' 100",
+                                  }}
+                                >
+                                  {timeStr}
+                                </p>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Event Modal */}
         {showEventModal && (
-          <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center">
+          <div className="fixed inset-0 bg-black/50 z-[100] flex items-center justify-center">
             <div className="bg-white rounded-[16px] w-[340px] p-6 max-h-[90vh] overflow-y-auto">
               <div className="flex items-center justify-between mb-6">
                 <h3
