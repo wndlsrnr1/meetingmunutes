@@ -11,7 +11,20 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
   const templateSections = template?.sections || [];
 
   // 로고 URL 변환 (백엔드 도메인 추가)
-  const logoUrl = getFullImageUrl(template?.logoPreview);
+  let logoUrl = getFullImageUrl(template?.logoPreview);
+
+  // 로컬 스토리지에서 복원 시도 (URL이 없거나 로드에 실패할 경우를 대비)
+  if (!logoUrl && meeting?.id) {
+    const meetingLogoKey = `meeting-logo-${meeting.id}`;
+    const cachedLogo = localStorage.getItem(meetingLogoKey);
+    if (cachedLogo) {
+      console.log(
+        `💾 MeetingDocument: 로컬 스토리지에서 로고 복원 (${meetingLogoKey})`
+      );
+      // getFullImageUrl을 다시 호출하여 절대 경로 보장
+      logoUrl = getFullImageUrl(cachedLogo);
+    }
+  }
 
   // 로고 위치 매핑 (한글 -> 영어, API 형식 -> 영어)
   const mapLogoPosition = (position?: string): string => {
@@ -42,22 +55,25 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
 
   // 여러 로고 위치들 가져오기
   const getLogoPositions = (): string[] => {
-    if (!template?.logoPreview) return [];
-
     // logoPositions 배열이 있으면 사용
-    if (template.logoPositions && template.logoPositions.length > 0) {
+    if (template?.logoPositions && template.logoPositions.length > 0) {
       return template.logoPositions.map((pos) => mapLogoPosition(pos));
     }
 
     // 없으면 기존 logoPosition 사용 (하위 호환성)
-    if (template.logoPosition) {
+    if (template?.logoPosition) {
       return [mapLogoPosition(template.logoPosition)];
+    }
+
+    // 로고 미리보기가 있다면 기본 위치 반환
+    if (template?.logoPreview) {
+      return ["top-left"];
     }
 
     return [];
   };
 
-  // 로고 위치 스타��� 계산
+  // 로고 위치 스타일 계산
   const getLogoPositionStyle = (position: string): React.CSSProperties => {
     const positions: Record<string, React.CSSProperties> = {
       "top-left": { top: "20px", left: "20px" },
@@ -438,53 +454,89 @@ export default function MeetingDocument({ meeting }: MeetingDocumentProps) {
       data-name="A4 - 1"
     >
       {/* 로고들 - 선택된 모든 위치에 표시 */}
-      {template?.logoPreview &&
-        getLogoPositions().map((position, index) => (
-          <div
-            key={index}
-            className="absolute w-[50px] h-[35px] z-10"
-            style={getLogoPositionStyle(position)}
-          >
-            <img
-              src={logoUrl}
-              alt={`Company Logo ${index + 1}`}
-              className="w-full h-full object-contain"
-              onError={(e) => {
-                // localStorage에서 복원 시도
-                const meetingId = meeting?.id;
-                if (meetingId) {
-                  const storageKey = `meeting-logo-${meetingId}`;
-                  let cachedLogo = localStorage.getItem(storageKey);
+      {(template?.logoPreview ||
+        logoUrl ||
+        template?.logoPosition ||
+        (template?.logoPositions && template.logoPositions.length > 0)) &&
+        getLogoPositions().map((position, index) => {
+          return (
+            <div
+              key={index}
+              className="absolute w-[50px] h-[35px] z-10"
+              style={getLogoPositionStyle(position)}
+            >
+              <img
+                src={logoUrl || ""}
+                alt={`Company Logo ${index + 1}`}
+                className="w-full h-full object-contain"
+                onLoad={(e) => {
+                  // 성공적으로 로드되면 style 초기화
+                  const img = e.currentTarget;
+                  img.style.backgroundColor = "transparent";
+                  img.style.border = "none";
+                }}
+                onError={(e) => {
+                  console.log("🖼️ 로고 로드 실패, 복원 시도 중...");
+                  const imgElement = e.currentTarget;
 
-                  if (!cachedLogo) {
-                    // 템플릿 로고도 시도
-                    const templateIdMatch =
-                      template?.logoPreview?.match(/templates\/(\d+)\//);
-                    if (templateIdMatch) {
-                      const templateId = templateIdMatch[1];
-                      const templateStorageKey = `template-logo-${templateId}`;
-                      cachedLogo = localStorage.getItem(templateStorageKey);
+                  // 1. 회의록 ID 기반 복원
+                  const meetingId = meeting?.id;
+                  if (meetingId) {
+                    const meetingLogoKey = `meeting-logo-${meetingId}`;
+                    const cachedMeetingLogo =
+                      localStorage.getItem(meetingLogoKey);
+                    if (cachedMeetingLogo) {
+                      const absoluteCachedUrl =
+                        getFullImageUrl(cachedMeetingLogo);
+                      if (imgElement.src !== absoluteCachedUrl) {
+                        console.log(
+                          `✅ 회의록 로고 복원 성공 (meetingId: ${meetingId})`
+                        );
+                        imgElement.src = absoluteCachedUrl;
+                        return;
+                      }
                     }
                   }
 
-                  if (cachedLogo) {
-                    e.currentTarget.src = cachedLogo;
-                    return;
+                  // 2. 템플릿 ID 추출 기반 복원 (URL 패턴 분석)
+                  const templateIdMatch =
+                    template?.logoPreview?.match(/templates\/(\d+)\//);
+                  if (templateIdMatch) {
+                    const templateId = templateIdMatch[1];
+                    const templateStorageKey = `template-logo-${templateId}`;
+                    const cachedTemplateLogo =
+                      localStorage.getItem(templateStorageKey);
+                    if (cachedTemplateLogo) {
+                      const absoluteCachedUrl =
+                        getFullImageUrl(cachedTemplateLogo);
+                      if (imgElement.src !== absoluteCachedUrl) {
+                        console.log(
+                          `✅ 템플릿 로고 복원 성공 (templateId: ${templateId})`
+                        );
+                        imgElement.src = absoluteCachedUrl;
+                        return;
+                      }
+                    }
                   }
-                }
 
-                // 플레이스홀더로 대체
-                e.currentTarget.style.backgroundColor = "#f3f4f6";
-                e.currentTarget.style.border = "2px dashed #d1d5db";
-                e.currentTarget.style.display = "flex";
-                e.currentTarget.style.alignItems = "center";
-                e.currentTarget.style.justifyContent = "center";
-                e.currentTarget.alt = "로고";
-                e.currentTarget.title = "로고 이미지를 불러올 수 없습니다";
-              }}
-            />
-          </div>
-        ))}
+                  // 플레이스홀더로 대체 (복원 실패 시)
+                  // 깨진 이미지 아이콘을 숨기기 위해 투명한 픽셀로 src 변경
+                  imgElement.src =
+                    "data:image/svg+xml;charset=utf-8,%3Csvg xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' width%3D'50' height%3D'35'%2F%3E";
+                  imgElement.style.backgroundColor = "#f3f4f6";
+                  imgElement.style.border = "1px dashed #d1d5db";
+                  imgElement.style.display = "flex";
+                  imgElement.style.alignItems = "center";
+                  imgElement.style.justifyContent = "center";
+                  imgElement.style.fontSize = "10px";
+                  imgElement.style.color = "#9ca3af";
+                  imgElement.alt = "로고";
+                  imgElement.title = "로고 이미지를 불러올 수 없습니다";
+                }}
+              />
+            </div>
+          );
+        })}
 
       {/* 제목 */}
       <p

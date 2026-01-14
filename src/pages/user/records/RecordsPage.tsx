@@ -24,6 +24,7 @@ import {
 import { alert, confirm } from "../../../utils/alertService";
 import { useLogout } from "../../../hooks/auth/useLogout";
 import svgPaths from "../../../imports/svg-tmpp8oqopu";
+import { getFullImageUrl } from "../../../utils/imageUrl";
 import EditMinutesModal from "../../../components/meeting/EditMinutesModal";
 import DownloadFormatModal from "../../../components/meeting/DownloadFormatModal";
 import jsPDF from "jspdf";
@@ -266,10 +267,42 @@ export default function RecordsPage() {
         </style>
       </head>
       <body>
-        <div class="title-main">회의록</div>
+        ${(() => {
+          let logoUrl = getFullImageUrl(detail.logoFileUrl);
+
+          // 로컬 스토리지에서 복원 시도
+          if (!logoUrl && detail.id) {
+            const meetingLogoKey = `meeting-logo-${detail.id}`;
+            const cachedLogo = localStorage.getItem(meetingLogoKey);
+            if (cachedLogo) {
+              logoUrl = getFullImageUrl(cachedLogo);
+            }
+          }
+
+          if (!logoUrl) return "";
+
+          const rawPos = (detail.logPosition || "TOP_LEFT").toUpperCase();
+          const isBottom = rawPos.includes("BOTTOM") || rawPos.includes("하단");
+          const isRight = rawPos.includes("RIGHT") || rawPos.includes("우");
+          const isCenter = rawPos.includes("CENTER") || rawPos.includes("중");
+          const align = isRight ? "right" : isCenter ? "center" : "left";
+
+          if (isBottom) return "";
+
+          return `
+            <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom: 20px;">
+              <tr>
+                <td align="${align}" style="text-align: ${align}; padding-top: 10px;">
+                  <img src="${logoUrl}" width="80" height="50" style="width: 60pt; height: 40pt; display: inline-block;">
+                </td>
+              </tr>
+            </table>
+          `;
+        })()}
+        <div class="title-main" style="${(detail.logPosition || "").includes("TOP_CENTER") ? "margin-top: 60px;" : ""}">회의록</div>
         <div class="title-sub">${detail.title || ""}</div>
         <hr class="main-divider" />
-        
+
         <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom: 24px;">
           <tr>
             <td align="left" style="font-size: 11px; font-weight: 500; color: #495057;">
@@ -363,6 +396,38 @@ export default function RecordsPage() {
         `
           )
           .join("")}
+
+        ${(() => {
+          let logoUrl = getFullImageUrl(detail.logoFileUrl);
+
+          if (!logoUrl && detail.id) {
+            const meetingLogoKey = `meeting-logo-${detail.id}`;
+            const cachedLogo = localStorage.getItem(meetingLogoKey);
+            if (cachedLogo) {
+              logoUrl = getFullImageUrl(cachedLogo);
+            }
+          }
+
+          if (!logoUrl) return "";
+
+          const rawPos = (detail.logPosition || "TOP_LEFT").toUpperCase();
+          if (!(rawPos.includes("BOTTOM") || rawPos.includes("하단")))
+            return "";
+
+          const isRight = rawPos.includes("RIGHT") || rawPos.includes("우");
+          const isCenter = rawPos.includes("CENTER") || rawPos.includes("중");
+          const align = isRight ? "right" : isCenter ? "center" : "left";
+
+          return `
+            <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top: 40px;">
+              <tr>
+                <td align="${align}" style="text-align: ${align};">
+                  <img src="${logoUrl}" width="80" height="50" style="width: 60pt; height: 40pt; display: inline-block;">
+                </td>
+              </tr>
+            </table>
+          `;
+        })()}
       </body>
       </html>
     `;
@@ -464,13 +529,61 @@ export default function RecordsPage() {
         yPosition += finalHeight;
       };
 
-      // 1. 헤더 (디테일 뷰의 제목 스타일)
+      const pos = (
+        detail.logoPosition ||
+        detail.logPosition ||
+        "TOP_LEFT"
+      ).toUpperCase();
+      const isBottom = pos.includes("BOTTOM") || pos.includes("하단");
+      const isRight = pos.includes("RIGHT") || pos.includes("우");
+      const isCenter = pos.includes("CENTER") || pos.includes("중");
+      const align = isRight ? "right" : isCenter ? "center" : "left";
+
+      // 0. 로고 데이터 가져오기 (Base64 변환하여 모든 보안 이슈 우회)
+      const logoSrc = await (async () => {
+        let url = getFullImageUrl(detail.logoFileUrl);
+        if (!url && detail.id) {
+          const cached = localStorage.getItem(`meeting-logo-${detail.id}`);
+          if (cached) url = getFullImageUrl(cached);
+        }
+        if (!url) return null;
+        if (url.startsWith("data:")) return url;
+
+        try {
+          const res = await fetch(url);
+          const blob = await res.blob();
+          return new Promise<string>((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(reader.result as string);
+            reader.readAsDataURL(blob);
+          });
+        } catch (e) {
+          return url;
+        }
+      })();
+
+      const logoImgHtml = logoSrc
+        ? `
+        <table width="100%" border="0" cellpadding="0" cellspacing="0" style="margin-bottom: 10px;">
+          <tr>
+            <td align="${align}" style="text-align: ${align};">
+              <img src="${logoSrc}" width="80" height="50" style="width: 80px; height: 50px; object-fit: contain; display: block;">
+            </td>
+          </tr>
+        </table>
+      `
+        : "";
+
+      // 1. 헤더 (디테일 뷰의 제목 스타일 + 로고 통합)
       const headerSection = createSection(`
-        <div style="text-align: center; margin-bottom: 16px;">
-          <p style="font-size: 18px; font-weight: 600; color: #111; margin: 0 0 8px 0;">회의록</p>
-          <p style="font-size: 13px; font-weight: 400; color: #495057; margin: 0;">${detail.title || ""}</p>
+        <div style="width: 100%;">
+          ${!isBottom ? logoImgHtml : ""}
+          <div style="text-align: center; margin-bottom: 16px;">
+            <p style="font-size: 18px; font-weight: 600; color: #111; margin: 0 0 8px 0;">회의록</p>
+            <p style="font-size: 13px; font-weight: 400; color: #495057; margin: 0;">${detail.title || ""}</p>
+          </div>
+          <div style="width: 100%; height: 1.5px; background-color: #868E96; margin-bottom: 12px;"></div>
         </div>
-        <div style="width: 100%; height: 1.5px; background-color: #868E96; margin-bottom: 12px;"></div>
       `);
       await addSectionToPDF(headerSection);
 
@@ -493,7 +606,7 @@ export default function RecordsPage() {
       await addSectionToPDF(metaSection);
       yPosition += 10; // 메타 정보 후 여백
 
-      // 3. 동적 섹션 렌더링 함수
+      // 1. 헤더 (디테일 뷰의 제목 스타일)
       const addContentSection = async (
         title: string,
         content: string | string[],
@@ -595,6 +708,16 @@ export default function RecordsPage() {
             (value as string) || `${name} 내용이 없습니다.`
           );
         }
+      }
+
+      // 마지막 단계: 하단 로고 통합 처리
+      if (isBottom && logoSrc) {
+        const footerSection = createSection(`
+          <div style="margin-top: 20px; width: 100%;">
+            ${logoImgHtml}
+          </div>
+        `);
+        await addSectionToPDF(footerSection);
       }
 
       pdf.save(`${detail.title || "회의록"}.pdf`);

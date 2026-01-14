@@ -12,8 +12,9 @@ import { alert } from "../../../utils/alertService";
 import { useUploadAudioFile } from "../../../hooks/audio/useAudioUpload";
 import { useSTTConvert } from "../../../hooks/stt/useSTTConvert";
 import { getSTTStatus } from "../../../api/modules/stt";
-import STTProcessMonitor, { type STTProcessState } from "../../../components/meeting/STTProcessMonitor";
-
+import STTProcessMonitor, {
+  type STTProcessState,
+} from "../../../components/meeting/STTProcessMonitor";
 
 interface TranscriptItem {
   id: string;
@@ -36,44 +37,45 @@ export default function TemplateSelectionPage() {
     null
   );
   const [isGenerating, setIsGenerating] = useState(false);
-  
+
   // 프로세스 모니터 상태 관리
   const [processState, setProcessState] = useState<STTProcessState>({
     currentStep: null,
-    upload: { status: 'waiting' },
-    convert: { status: 'waiting' },
-    polling: { status: 'waiting' },
-    minutes: { status: 'waiting' },
+    upload: { status: "waiting" },
+    convert: { status: "waiting" },
+    polling: { status: "waiting" },
+    minutes: { status: "waiting" },
   });
   const [showProcessMonitor, setShowProcessMonitor] = useState(false);
-  const [uploadedSessionId, setUploadedSessionId] = useState<number | null>(null);
+  const [uploadedSessionId, setUploadedSessionId] = useState<number | null>(
+    null
+  );
   const hasUploadStartedRef = useRef(false);
   const pollingTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const pollingAttemptsRef = useRef(0);
   const consecutive404CountRef = useRef(0);
 
   // 녹음 페이지에서 전달받은 데이터
-  const { transcriptText, sessionId, audioBlob } =
-    (location.state as {
-      transcript: TranscriptItem[];
-      transcriptText: string;
-      sessionId?: string;
-      sttError?: string;
-      audioBlob?: Blob;
-    }) || {
-      transcript: [],
-      transcriptText: "",
-      sessionId: undefined,
-      sttError: undefined,
-      audioBlob: undefined,
-    };
+  const { transcriptText, sessionId, audioBlob } = (location.state as {
+    transcript: TranscriptItem[];
+    transcriptText: string;
+    sessionId?: string;
+    sttError?: string;
+    audioBlob?: Blob;
+  }) || {
+    transcript: [],
+    transcriptText: "",
+    sessionId: undefined,
+    sttError: undefined,
+    audioBlob: undefined,
+  };
 
   const { mutateAsync: uploadAudioFile } = useUploadAudioFile();
   const { mutateAsync: sttConvert } = useSTTConvert();
 
   const pollStatus = async (sessionId: number): Promise<void> => {
     const maxAttempts = 120;
-    
+
     const poll = async () => {
       try {
         pollingAttemptsRef.current++;
@@ -243,7 +245,7 @@ export default function TemplateSelectionPage() {
   useEffect(() => {
     if (audioBlob && !hasUploadStartedRef.current) {
       hasUploadStartedRef.current = true;
-      
+
       // Blob을 File 객체로 변환
       const audioFile = new File([audioBlob], `recording-${Date.now()}.webm`, {
         type: "audio/webm",
@@ -252,15 +254,15 @@ export default function TemplateSelectionPage() {
       // 프로세스 모니터 표시 및 초기 상태 설정
       setShowProcessMonitor(true);
       setProcessState({
-        currentStep: 'upload',
+        currentStep: "upload",
         upload: {
-          status: 'processing',
+          status: "processing",
           fileName: audioFile.name,
           fileSize: audioFile.size,
         },
-        convert: { status: 'waiting' },
-        polling: { status: 'waiting' },
-        minutes: { status: 'waiting' },
+        convert: { status: "waiting" },
+        polling: { status: "waiting" },
+        minutes: { status: "waiting" },
       });
 
       // 업로드 시작
@@ -281,17 +283,17 @@ export default function TemplateSelectionPage() {
     }
 
     // 업로드에서 얻은 sessionId 우선 사용, 없으면 WebSocket sessionId 사용
-    const finalSessionId = uploadedSessionId 
-      ? String(uploadedSessionId) 
+    const finalSessionId = uploadedSessionId
+      ? String(uploadedSessionId)
       : sessionId;
 
     // Validate sessionId - Required by backend
     if (!finalSessionId) {
       await alert(
         "세션 ID가 없습니다.\n\n" +
-        "실시간 녹음 중 WebSocket 연결에서 세션 ID를 받지 못했고, 오디오 업로드도 완료되지 않았습니다.\n" +
-        "녹음을 다시 시작해주세요.\n\n" +
-        "문제가 계속되면 관리자에게 문의해주세요."
+          "실시간 녹음 중 WebSocket 연결에서 세션 ID를 받지 못했고, 오디오 업로드도 완료되지 않았습니다.\n" +
+          "녹음을 다시 시작해주세요.\n\n" +
+          "문제가 계속되면 관리자에게 문의해주세요."
       );
       navigate("/recording", { replace: true });
       return;
@@ -317,7 +319,7 @@ export default function TemplateSelectionPage() {
         sessionId: finalSessionId,
         templateId: templateIdNumber,
         meetingStartTime: meetingStartTime,
-        transcriptText: transcriptText || '',
+        transcriptText: transcriptText || "",
       };
 
       const minutesResponse = await createMinutes(request);
@@ -338,17 +340,27 @@ export default function TemplateSelectionPage() {
       }
 
       if (selectedTemplate.logoFileUrl || selectedTemplate.logoUrl) {
-        const templateId = selectedTemplate.id;
         const logoUrl =
           selectedTemplate.logoFileUrl || selectedTemplate.logoUrl;
 
-        const templateStorageKey = `template-logo-${templateId}`;
+        // 템플릿 로고 저장
+        const templateStorageKey = `template-logo-${selectedTemplate.id}`;
         try {
-          if (logoUrl?.startsWith("data:")) {
-            localStorage.setItem(templateStorageKey, logoUrl);
-          }
+          localStorage.setItem(templateStorageKey, logoUrl || "");
+          console.log(`💾 템플릿 로고 로컬 저장 완료: ${templateStorageKey}`);
         } catch (error) {
-          // localStorage 저장 실패는 무시
+          console.error("Template logo storage failed:", error);
+        }
+
+        // 회의록 로고 저장 (상세 페이지 복원용)
+        if (minutesId) {
+          const meetingLogoKey = `meeting-logo-${minutesId}`;
+          try {
+            localStorage.setItem(meetingLogoKey, logoUrl || "");
+            console.log(`💾 회의록 로고 로컬 저장 완료: ${meetingLogoKey}`);
+          } catch (error) {
+            console.error("Meeting logo storage failed:", error);
+          }
         }
       }
 
@@ -357,8 +369,9 @@ export default function TemplateSelectionPage() {
       });
     } catch (error: any) {
       if (error?.response?.status === 201) {
-        const locationHeader = error?.response?.headers?.["location"] || 
-                              error?.response?.headers?.["Location"];
+        const locationHeader =
+          error?.response?.headers?.["location"] ||
+          error?.response?.headers?.["Location"];
         if (locationHeader) {
           const idMatch = locationHeader.match(/\/(\d+)$/);
           if (idMatch) {
@@ -414,7 +427,10 @@ export default function TemplateSelectionPage() {
           isVisible={showProcessMonitor}
           onClose={() => {
             // 폴링 완료 후에만 닫기 허용
-            if (processState.polling.status === 'success' || processState.currentStep === null) {
+            if (
+              processState.polling.status === "success" ||
+              processState.currentStep === null
+            ) {
               setShowProcessMonitor(false);
             }
           }}
@@ -422,7 +438,7 @@ export default function TemplateSelectionPage() {
 
         {/* AI 생성 중 모달 */}
         {isGenerating && !showProcessMonitor && (
-          <div 
+          <div
             className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center"
             onClick={(e) => {
               e.preventDefault();
@@ -433,7 +449,7 @@ export default function TemplateSelectionPage() {
               e.stopPropagation();
             }}
           >
-            <div 
+            <div
               className="bg-white rounded-2xl p-8 max-w-sm mx-4 text-center"
               onClick={(e) => e.stopPropagation()}
             >

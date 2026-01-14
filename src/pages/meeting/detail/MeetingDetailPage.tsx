@@ -68,7 +68,8 @@ export default function MeetingDetailPage() {
           additionalEmail: "",
           logoPosition: minutesData.logPosition || "TOP_LEFT",
           logoPositions: [minutesData.logPosition || "TOP_LEFT"],
-          logoPreview: minutesData.logoFileUrl || "",
+          logoPreview:
+            minutesData.logoFileUrl || (minutesData as any).logoUrl || "",
           includeItems: {
             author: true,
             participants: true,
